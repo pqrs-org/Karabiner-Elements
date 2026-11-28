@@ -180,8 +180,6 @@ public:
   void post_deferred_modifier_key_up_events(const event_queue::entry& front_input_event,
                                             event_queue::queue& output_event_queue,
                                             deferred_modifier_key_up_event_scope scope) override {
-    std::optional<manipulated_original_event::from_event> excluded_from_event;
-
     if (scope == deferred_modifier_key_up_event_scope::except_front_input_event) {
       if (front_input_event.get_event_type() != event_type::key_down) {
         return;
@@ -196,10 +194,6 @@ public:
            !momentary_switch_event->pointing_button())) {
         return;
       }
-
-      excluded_from_event.emplace(front_input_event.get_device_id(),
-                                  front_input_event.get_event(),
-                                  front_input_event.get_original_event());
     }
 
     absolute_time_duration time_stamp_delay(0);
@@ -208,10 +202,9 @@ public:
       // Generated events derived from the same physical input are part of the
       // same output operation. Do not release their output-only modifiers until
       // an event with a different origin arrives.
-      if (!excluded_from_event ||
-          (!e->from_event_exists(*excluded_from_event) &&
-           !e->from_event_origin_exists(front_input_event.get_device_id(),
-                                        front_input_event.get_original_event()))) {
+      if (scope == deferred_modifier_key_up_event_scope::all ||
+          !e->from_event_origin_exists(front_input_event.get_device_id(),
+                                       front_input_event.get_original_event())) {
         event_sender::post_events_at_key_up_when_other_key_is_pressed(
             *e,
             front_input_event.get_event_time_stamp(),
@@ -544,6 +537,75 @@ public:
 
           switch (front_input_event.get_event_type()) {
             case event_type::key_down: {
+              // Simple Modifications stage (shared by both examples)
+              // {
+              //   "type": "basic",
+              //   "from": { "key_code": "1", "modifiers": { "optional": ["any"] } },
+              //   "to": [{ "key_code": "1", "modifiers": ["left_shift"] }]
+              // }
+              //
+              // Complex Modifications stage (optional Shift)
+              // {
+              //   "type": "basic",
+              //   "from": { "key_code": "1", "modifiers": { "optional": ["shift"] } },
+              //   "to": [{ "key_code": "2" }]
+              // }
+              //
+              // Complex Modifications stage (mandatory Shift)
+              // {
+              //   "type": "basic",
+              //   "from": { "key_code": "1", "modifiers": { "mandatory": ["shift"] } },
+              //   "to": [{ "key_code": "2" }]
+              // }
+              //
+              // Test each Complex Modifications rule separately. In both
+              // cases, the physical input is 1 with no modifiers, and the
+              // output of Simple Modifications is Left Shift+1.
+              //
+              // carries_generated_modifiers selects the
+              // deferred_modifier_key_up_event_scope passed to post_output.
+              // It is true when at least one modifier generated upstream for
+              // this input is outside the current rule's mandatory modifier set.
+              // true selects deferred_modifier_key_up_event_scope::except_same_origin.
+              // false selects deferred_modifier_key_up_event_scope::all.
+              //
+              // | Complex rule    | carries_generated_modifiers | Initial output                 | Initial output  |
+              // |                 |                             | with scope::except_same_origin | with scope::all |
+              // |-----------------|-----------------------------|--------------------------------|-----------------|
+              // | Optional Shift  | true                        | Left Shift+2 (selected)        | 2 (unexpected)  |
+              // | Mandatory Shift | false                       | 2                              | 2 (selected)    |
+              //
+              // With deferred_modifier_key_up_event_scope::all, the pending
+              // Left Shift release is sent before 2. With
+              // deferred_modifier_key_up_event_scope::except_same_origin,
+              // that release stays pending. The mandatory rule still
+              // temporarily clears Shift while sending 2.
+              //
+              // With the mandatory Shift rule, hold 1 and then press Left
+              // Control. The virtual HID reports show why this case uses all.
+              //
+              // | Physical input        | Held with scope::except_same_origin    | Held with scope::all |
+              // |-----------------------|----------------------------------------|----------------------|
+              // | Press 1               | 2                                      | 2                    |
+              // | Press Left Control    | Left Control+Left Shift+2 (unexpected) | Left Control+2       |
+              //
+              // With deferred_modifier_key_up_event_scope::except_same_origin,
+              // the mandatory rule restores the generated Left Shift in the
+              // queue after sending 2. Pressing Left Control syncs that Shift
+              // to the virtual keyboard. Using
+              // deferred_modifier_key_up_event_scope::all for the mandatory
+              // case releases the generated Shift before sending 2, leaving
+              // nothing for the mandatory rule to restore.
+              //
+              // With the selected scopes in the first table, pressing B while
+              // holding 1 sends B without the generated Left Shift. For the
+              // optional Shift rule, carries_generated_modifiers is true and
+              // the pending Left Shift release is sent before B.
+              const auto carries_generated_modifiers = std::ranges::any_of(
+                  current_manipulated_original_event->get_output_only_modifier_flags(),
+                  [&](auto modifier) {
+                    return !current_manipulated_original_event->get_from_mandatory_modifiers().contains(modifier);
+                  });
               cancellation = event_sender::post_output(
                   to_,
                   condition_context,
@@ -580,7 +642,9 @@ public:
                     }
 
                     return result;
-                  });
+                  },
+                  carries_generated_modifiers ? deferred_modifier_key_up_event_scope::except_same_origin
+                                              : deferred_modifier_key_up_event_scope::all);
 
               break;
             }

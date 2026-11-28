@@ -6,20 +6,31 @@
 
 namespace krbn::manipulator::manipulators {
 
-// A generated output must release all deferred modifier key_up events.
-// A physical input event excludes deferred events associated with that same
-// source event, so the source key itself does not immediately release the
-// modifiers it generated.
+// Select which pending modifier key_up events can be sent early. A remapping
+// may keep its generated modifiers pressed for key repeat. Releasing them
+// before an unrelated key or click keeps those modifiers off the new output.
+// The two exception scopes identify the source by device_id and original_event.
 enum class deferred_modifier_key_up_event_scope {
+  // Before starting a new output operation, release every modifier eligible
+  // for early release, including modifiers from the same source.
   all,
+
+  // When forwarding an event as-is, release modifiers from other sources only
+  // for a key_down that interrupts repeat or a pointing button press.
   except_front_input_event,
+
+  // When a downstream rule carries optional modifiers generated upstream,
+  // release modifiers from other sources before producing the remapped output.
+  // For example, fn+F2 -> fn+F2 must carry Control from z -> fn+Control+F2.
+  except_same_origin,
 };
 
 class deferred_output_session final {
 public:
   struct callbacks final {
     std::function<void(const event_queue::entry&,
-                       event_queue::queue&)>
+                       event_queue::queue&,
+                       deferred_modifier_key_up_event_scope)>
         post_deferred_modifier_key_up_events;
     std::function<void(const event_queue::entry&)> cancel_to_if_alone;
   };
@@ -48,21 +59,25 @@ public:
   template <typename F>
   decltype(auto) post(const event_queue::entry& front_input_event,
                       event_queue::queue& output_event_queue,
-                      F&& post_events) const {
+                      F&& post_events,
+                      deferred_modifier_key_up_event_scope scope = deferred_modifier_key_up_event_scope::all) const {
     return post(true,
                 front_input_event,
                 output_event_queue,
-                std::forward<F>(post_events));
+                std::forward<F>(post_events),
+                scope);
   }
 
   template <typename F>
   decltype(auto) post(bool releases_deferred_modifiers,
                       const event_queue::entry& front_input_event,
                       event_queue::queue& output_event_queue,
-                      F&& post_events) const {
+                      F&& post_events,
+                      deferred_modifier_key_up_event_scope scope = deferred_modifier_key_up_event_scope::all) const {
     if (releases_deferred_modifiers) {
       callbacks_.post_deferred_modifier_key_up_events(front_input_event,
-                                                      output_event_queue);
+                                                      output_event_queue,
+                                                      scope);
     }
 
     return std::forward<F>(post_events)(output_event_queue);

@@ -241,7 +241,8 @@ public:
 
     return {
         .post_deferred_modifier_key_up_events = [weak_store](const event_queue::entry& event,
-                                                             event_queue::queue& queue) {
+                                                             event_queue::queue& queue,
+                                                             manipulators::deferred_modifier_key_up_event_scope scope) {
           if (auto store = weak_store.lock()) {
             std::lock_guard<std::recursive_mutex> lock(store->mutex);
 
@@ -249,7 +250,7 @@ public:
               manipulator->post_deferred_modifier_key_up_events(
                   event,
                   queue,
-                  manipulators::deferred_modifier_key_up_event_scope::all);
+                  scope);
             }
           } },
         .cancel_to_if_alone = [weak_store](const event_queue::entry& event) {

@@ -159,6 +159,8 @@ void run_manipulator_manager_test() {
   };
 
   "deferred output session callback uses the current manipulators"_test = [] {
+    using krbn::manipulator::manipulators::deferred_modifier_key_up_event_scope;
+
     auto manager = std::make_shared<krbn::manipulator::manipulator_manager>();
     auto callbacks = manager->make_deferred_output_session_callbacks();
     auto post_count = std::make_shared<std::size_t>(0);
@@ -177,7 +179,7 @@ void run_manipulator_manager_test() {
     });
     krbn::event_queue::queue queue;
 
-    callbacks.post_deferred_modifier_key_up_events(entry, queue);
+    callbacks.post_deferred_modifier_key_up_events(entry, queue, deferred_modifier_key_up_event_scope::all);
     callbacks.cancel_to_if_alone(entry);
     expect(*post_count == 0_i);
     expect(*cancellation_count == 0_i);
@@ -186,19 +188,19 @@ void run_manipulator_manager_test() {
         std::make_shared<deferred_modifier_key_up_events_test_manipulator>(post_count,
                                                                            cancellation_count));
 
-    callbacks.post_deferred_modifier_key_up_events(entry, queue);
+    callbacks.post_deferred_modifier_key_up_events(entry, queue, deferred_modifier_key_up_event_scope::all);
     callbacks.cancel_to_if_alone(entry);
     expect(*post_count == 1_i);
     expect(*cancellation_count == 1_i);
 
     manager->invalidate_manipulators();
-    callbacks.post_deferred_modifier_key_up_events(entry, queue);
+    callbacks.post_deferred_modifier_key_up_events(entry, queue, deferred_modifier_key_up_event_scope::all);
     callbacks.cancel_to_if_alone(entry);
     expect(*post_count == 1_i);
     expect(*cancellation_count == 1_i);
 
     manager = nullptr;
-    callbacks.post_deferred_modifier_key_up_events(entry, queue);
+    callbacks.post_deferred_modifier_key_up_events(entry, queue, deferred_modifier_key_up_event_scope::all);
     callbacks.cancel_to_if_alone(entry);
     expect(*post_count == 1_i);
     expect(*cancellation_count == 1_i);

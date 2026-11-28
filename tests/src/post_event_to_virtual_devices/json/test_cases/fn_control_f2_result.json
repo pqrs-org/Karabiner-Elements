@@ -1,0 +1,16 @@
+[
+    { "keyboard_input": {              "keys": [],                                            "modifiers": ["left_control"] }, "time_stamp": 10,  "type": "keyboard_input" },
+    { "apple_vendor_top_case_input": { "keys": [{ "apple_vendor_top_case_key_code": "keyboard_fn" }] },                        "time_stamp": 15,  "type": "apple_vendor_top_case_input" },
+    { "keyboard_input": {              "keys": [{ "key_code": "f2" }],                        "modifiers": ["left_control"] }, "time_stamp": 20,  "type": "keyboard_input" },
+    { "keyboard_input": {              "keys": [],                                            "modifiers": ["left_control"] }, "time_stamp": 50,  "type": "keyboard_input" },
+    { "keyboard_input": {              "keys": [],                                            "modifiers": [] },               "time_stamp": 80,  "type": "keyboard_input" },
+    { "apple_vendor_top_case_input": { "keys": [] },                                                                           "time_stamp": 85,  "type": "apple_vendor_top_case_input" },
+    { "keyboard_input": {              "keys": [],                                            "modifiers": ["left_control"] }, "time_stamp": 100, "type": "keyboard_input" },
+    { "apple_vendor_top_case_input": { "keys": [{ "apple_vendor_top_case_key_code": "keyboard_fn" }] },                        "time_stamp": 105, "type": "apple_vendor_top_case_input" },
+    { "keyboard_input": {              "keys": [{ "key_code": "f2" }],                        "modifiers": ["left_control"] }, "time_stamp": 110, "type": "keyboard_input" },
+    { "keyboard_input": {              "keys": [{ "key_code": "f2" }],                        "modifiers": [] },               "time_stamp": 140, "type": "keyboard_input" },
+    { "apple_vendor_top_case_input": { "keys": [] },                                                                           "time_stamp": 145, "type": "apple_vendor_top_case_input" },
+    { "keyboard_input": {              "keys": [ { "key_code": "f2" }, { "key_code": "b" } ], "modifiers": [] },               "time_stamp": 150, "type": "keyboard_input" },
+    { "keyboard_input": {              "keys": [{ "key_code": "f2" }],                        "modifiers": [] },               "time_stamp": 180, "type": "keyboard_input" },
+    { "keyboard_input": {              "keys": [],                                            "modifiers": [] },               "time_stamp": 220, "type": "keyboard_input" }
+]

@@ -146,12 +146,14 @@ public:
       auto deferred_output_session = std::make_shared<manipulators::deferred_output_session>(
           manipulators::deferred_output_session::callbacks{
               .post_deferred_modifier_key_up_events = [groups](const event_queue::entry& event,
-                                                               event_queue::queue& target_queue) {
+                                                               event_queue::queue& target_queue,
+                                                               manipulators::deferred_modifier_key_up_event_scope scope) {
                 for (const auto& group : groups) {
                   auto first_new_entry = target_queue.get_entries().size();
 
                   group.callbacks.post_deferred_modifier_key_up_events(event,
-                                                                        target_queue);
+                                                                        target_queue,
+                                                                        scope);
 
                   const auto& entries = target_queue.get_entries();
                   for (std::size_t i = first_new_entry; i < entries.size(); ++i) {

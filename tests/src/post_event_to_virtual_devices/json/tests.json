@@ -660,6 +660,24 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_chaining_result.json"
     },
     {
+        "description": "carry an optional generated Shift to the remapped key and release it before B",
+        "rules": [
+            "json/rules/repeat_modifier_scope_source.json",
+            "json/rules/repeat_modifier_scope_optional_shift.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_optional_shift_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_optional_shift_result.json"
+    },
+    {
+        "description": "release a mandatory generated Shift before the remapped key and keep it released when Control is pressed",
+        "rules": [
+            "json/rules/repeat_modifier_scope_source.json",
+            "json/rules/repeat_modifier_scope_mandatory_shift.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_mandatory_shift_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_mandatory_shift_result.json"
+    },
+    {
         "description": "preserve generated repeat modifiers through a modifier to_if_alone rule",
         "rules": [
             "json/rules/repeat.json",
@@ -693,7 +711,7 @@
             "json/rules/repeat_modifier_chaining_transform_modifier.json",
             "json/rules/repeat_modifier_chaining_after_modifier_change.json"
         ],
-        "input_event_queue": "json/test_cases/repeat_modifier_chaining_input.jsonc",
+        "input_event_queue": "json/test_cases/repeat_modifier_chaining_transformed_modifier_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_chaining_transformed_modifier_result.json"
     },
     {
@@ -722,7 +740,7 @@
             "json/rules/repeat_modifier_chaining_consume_modifier.json",
             "json/rules/repeat_modifier_chaining_after_modifier_change.json"
         ],
-        "input_event_queue": "json/test_cases/repeat_modifier_chaining_input.jsonc",
+        "input_event_queue": "json/test_cases/repeat_modifier_chaining_consumed_modifier_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_chaining_consumed_modifier_result.json"
     },
     {
@@ -743,7 +761,7 @@
             "json/rules/repeat_modifier_chaining_after_modifier_change.json",
             "json/rules/repeat_modifier_chaining_after_key_change.json"
         ],
-        "input_event_queue": "json/test_cases/repeat_modifier_chaining_input.jsonc",
+        "input_event_queue": "json/test_cases/repeat_modifier_chaining_after_key_change_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_chaining_after_key_change_result.json"
     },
     {
@@ -1051,6 +1069,15 @@
         "rules": ["json/rules/fn_function_keys.json"],
         "input_event_queue": "json/test_cases/fn_function_keys_1_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/fn_function_keys_1_result.json"
+    },
+    {
+        "description": "preserve Control on Fn+F2 through the function key rule",
+        "rules": [
+            "json/rules/fn_control_f2.json",
+            "json/rules/fn_f2_passthrough.json"
+        ],
+        "input_event_queue": "json/test_cases/fn_control_f2_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/fn_control_f2_result.json"
     },
     {
         "description": "sticky modifier",
