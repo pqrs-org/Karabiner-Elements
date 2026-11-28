@@ -123,6 +123,13 @@ public:
             case event_queue::event::type::stop_keyboard_repeat:
             case event_queue::event::type::caps_lock_state_changed:
             case event_queue::event::type::system_preferences_properties_changed: {
+              // Forward every suppression so the next queue can balance it.
+              // Only apply rules when the generated press actually changes.
+              if (front_input_event.get_modifier_suppression_id() &&
+                  !output_event_queue->modifier_suppression_changes_press(front_input_event)) {
+                break;
+              }
+
               bool skip = false;
 
               if (front_input_event.get_validity() == validity::valid) {

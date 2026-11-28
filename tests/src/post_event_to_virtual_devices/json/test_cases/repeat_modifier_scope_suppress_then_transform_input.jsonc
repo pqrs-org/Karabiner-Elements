@@ -1,0 +1,30 @@
+[
+    {
+        "device_id": 1,
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "1" } },
+        "event_time_stamp": { "time_stamp": 10 },
+        "event_type": "key_down",
+        "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "1" } }, "validity": true
+    },
+    {
+        "device_id": 1,
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "1" } },
+        "event_time_stamp": { "time_stamp": 100 },
+        "event_type": "key_up",
+        "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "1" } }, "validity": true
+    },
+    {
+        "device_id": 1,
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+        "event_time_stamp": { "time_stamp": 200 },
+        "event_type": "key_down",
+        "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } }, "validity": true
+    },
+    {
+        "device_id": 1,
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+        "event_time_stamp": { "time_stamp": 250 },
+        "event_type": "key_up",
+        "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } }, "validity": true
+    }
+]

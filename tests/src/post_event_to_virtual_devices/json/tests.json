@@ -678,6 +678,24 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_optional_shift_tap_result.json"
     },
     {
+        "description": "release optional generated Shift after a downstream tap followed by set_variable",
+        "rules": [
+            "json/rules/repeat_modifier_scope_source.json",
+            "json/rules/repeat_modifier_scope_optional_shift_tap_then_variable.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_optional_shift_tap_then_variable_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_optional_shift_tap_then_variable_result.json"
+    },
+    {
+        "description": "release optional generated Shift after a downstream tap followed by vk_none",
+        "rules": [
+            "json/rules/repeat_modifier_scope_source.json",
+            "json/rules/repeat_modifier_scope_optional_shift_tap_then_vk_none.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_optional_shift_tap_then_vk_none_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_optional_shift_tap_then_vk_none_result.json"
+    },
+    {
         "description": "release a mandatory generated Shift before the remapped key and keep it released when Control is pressed",
         "rules": [
             "json/rules/repeat_modifier_scope_source.json",
@@ -704,6 +722,47 @@
         ],
         "input_event_queue": "json/test_cases/repeat_modifier_scope_mixed_after_transform_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_mixed_after_transform_result.json"
+    },
+    {
+        "description": "suppress a generated modifier through a subsequent remapping",
+        "rules": [
+            "json/rules/repeat_modifier_scope_mixed_source.json",
+            "json/rules/repeat_modifier_scope_suppress_control.json",
+            "json/rules/repeat_modifier_scope_control_to_command.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_suppress_then_transform_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_suppress_then_transform_result.json"
+    },
+    {
+        "description": "restore a remapped modifier after temporary suppression while its source is held",
+        "rules": [
+            "json/rules/repeat_modifier_scope_mixed_source.json",
+            "json/rules/repeat_modifier_scope_tap_while_suppressing_control.json",
+            "json/rules/repeat_modifier_scope_control_to_command.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_suppress_then_restore_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_suppress_then_restore_result.json"
+    },
+    {
+        "description": "restoring an upstream suppression leaves the downstream suppression of the same generated Control active",
+        "rules": [
+            "json/rules/repeat_modifier_scope_overlapping_suppressions_source.json",
+            "json/rules/repeat_modifier_scope_overlapping_suppressions_tap.json",
+            "json/rules/repeat_modifier_scope_suppress_control.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_overlapping_suppressions_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_overlapping_suppressions_result.json"
+    },
+    {
+        "description": "restoring an upstream suppression does not remap Control while a downstream suppression remains active",
+        "rules": [
+            "json/rules/repeat_modifier_scope_overlapping_suppressions_source.json",
+            "json/rules/repeat_modifier_scope_overlapping_suppressions_tap.json",
+            "json/rules/repeat_modifier_scope_suppress_control.json",
+            "json/rules/repeat_modifier_scope_control_to_command.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_overlapping_suppressions_then_transform_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_overlapping_suppressions_then_transform_result.json"
     },
     {
         "description": "preserve generated repeat modifiers through a modifier to_if_alone rule",

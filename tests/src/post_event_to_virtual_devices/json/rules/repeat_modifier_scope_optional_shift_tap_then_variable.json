@@ -1,0 +1,10 @@
+[
+    {
+        "type": "basic",
+        "from": { "key_code": "1", "modifiers": { "optional": ["shift"] } },
+        "to": [
+            { "key_code": "2", "repeat": false },
+            { "set_variable": { "name": "example", "value": 1 } }
+        ]
+    }
+]

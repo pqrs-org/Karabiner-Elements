@@ -77,11 +77,19 @@ public:
   [[nodiscard]] deferred_modifier_release_ids find_deferred_modifier_releases(
       const entry& entry,
       const std::unordered_set<modifier_flag>& modifiers) const {
+    return find_deferred_modifier_releases(entry.get_device_id(), entry.get_original_event(), modifiers);
+  }
+
+  [[nodiscard]] deferred_modifier_release_ids find_deferred_modifier_releases(
+      device_id device_id,
+      const event& original_event,
+      const std::unordered_set<modifier_flag>& modifiers) const {
     deferred_modifier_release_ids result;
-    if (auto it = output_only_states_.find(make_output_only_state_key(entry)); it != output_only_states_.end()) {
-      for (const auto& [release_id, modifier] : it->second.releases) {
-        if (modifiers.contains(modifier) &&
-            it->second.modifiers.is_pressed(modifier)) {
+    if (auto it = output_only_states_.find({device_id, original_event}); it != output_only_states_.end()) {
+      for (const auto& [release_id, release] : it->second.releases) {
+        if (release.suppressions.empty() &&
+            modifiers.contains(release.modifier) &&
+            it->second.modifiers.is_pressed(release.modifier)) {
           result.insert(release_id);
         }
       }
@@ -89,19 +97,50 @@ public:
     return result;
   }
 
-  // Apply the modifier portion of an entry without enqueueing it.
-  //
-  // A deferred key_up event can be posted directly to a downstream queue. In
-  // that case, the queues it skipped must still update their modifier state so
-  // future output does not restore a modifier that has already been released.
-  void apply(const entry& entry) {
-    update_state(output_state_, entry);
+  [[nodiscard]] bool is_deferred_modifier_release_suspended(
+      device_id device_id,
+      const event& original_event,
+      const deferred_modifier_release_id& id,
+      const modifier_suppression_id& suppression_id) const {
+    if (auto it = output_only_states_.find({device_id, original_event}); it != output_only_states_.end()) {
+      auto release = it->second.releases.find(id);
+      return release != it->second.releases.end() &&
+             release->second.suppressions.contains(suppression_id);
+    }
+    return false;
+  }
 
+  [[nodiscard]] bool modifier_suppression_changes_press(const entry& entry) const {
+    const auto& suppression_id = entry.get_modifier_suppression_id();
+    if (suppression_id) {
+      if (auto state = output_only_states_.find(make_output_only_state_key(entry)); state != output_only_states_.end()) {
+        if (auto release = state->second.releases.find(entry.get_deferred_modifier_release_id()); release != state->second.releases.end()) {
+          const auto& suppressions = release->second.suppressions;
+          if (is_modifier_press(entry)) {
+            return suppressions.size() == 1 && suppressions.contains(suppression_id);
+          }
+          return suppressions.empty();
+        }
+      }
+    }
+    // A previous rule may have remapped this press. If it arrives here again,
+    // only an effective upstream transition can begin or end that mapping.
+    return entry.get_modifier_suppression_changes_press();
+  }
+
+  // Returns whether the entry changed a generated press in this queue when
+  // applying a suppression or restoration.
+  bool apply(const entry& entry) {
     if (entry.get_output_only_modifier()) {
-      update_output_only_state(entry);
+      if (!update_output_only_state(entry)) {
+        return false;
+      }
+      update_state(output_state_, entry);
     } else {
+      update_state(output_state_, entry);
       update_state(regular_matching_state_, entry);
     }
+    return true;
   }
 
   void erase_all_active_modifier_flags_except_lock_and_sticky(device_id device_id) {
@@ -158,35 +197,57 @@ private:
     };
   }
 
-  void update_output_only_state(const entry& entry) {
+  [[nodiscard]] static bool is_modifier_press(const entry& entry) {
+    // Caps Lock in to.modifiers is represented by sticky on/off events.
+    const auto sticky_modifier = entry.get_event().get_sticky_modifier();
+    return entry.get_event_type() == event_type::key_down ||
+           (sticky_modifier && sticky_modifier->second == sticky_modifier_type::on);
+  }
+
+  bool update_output_only_state(const entry& entry) {
     auto it = output_only_states_.try_emplace(make_output_only_state_key(entry)).first;
 
     auto& state = it->second;
+    bool update_modifiers = true;
     if (const auto& release_id = entry.get_deferred_modifier_release_id()) {
-      // Caps Lock in to.modifiers is represented by sticky on/off events.
-      const auto sticky_modifier = entry.get_event().get_sticky_modifier();
-      if (sticky_modifier &&
-          sticky_modifier->second == sticky_modifier_type::on) {
-        state.releases.emplace(release_id, sticky_modifier->first);
-      } else if (entry.get_event_type() == event_type::key_down) {
-        if (auto e = entry.get_event().get_if<momentary_switch_event>()) {
+      const bool pressed = is_modifier_press(entry);
+      const auto& suppression_id = entry.get_modifier_suppression_id();
+      auto release = state.releases.find(release_id);
+      if (suppression_id && release != state.releases.end()) {
+        auto& suppressions = release->second.suppressions;
+        const bool was_pressed = suppressions.empty();
+        if (pressed) {
+          suppressions.erase(suppression_id);
+        } else {
+          suppressions.insert(suppression_id);
+        }
+        update_modifiers = was_pressed != suppressions.empty();
+      } else if (pressed && (!suppression_id || entry.get_modifier_suppression_changes_press())) {
+        if (auto sticky_modifier = entry.get_event().get_sticky_modifier()) {
+          state.releases.emplace(release_id, tracked_release{sticky_modifier->first});
+        } else if (auto e = entry.get_event().get_if<momentary_switch_event>()) {
           if (auto modifier = e->make_modifier_flag()) {
-            state.releases.emplace(release_id, *modifier);
+            state.releases.emplace(release_id, tracked_release{*modifier});
           }
         }
+      } else if (release != state.releases.end()) {
+        // A real key_up during a tagged suspension needs no second decrement.
+        update_modifiers = release->second.suppressions.empty();
+        if (update_modifiers &&
+            entry.get_event_type() == event_type::key_up &&
+            !state.modifiers.is_pressed(release->second.modifier)) {
+          // Retain the balance for legacy temporary clears without an ID.
+          state.released_while_suppressed.insert(release->second.modifier);
+        }
+        state.releases.erase(release);
       } else {
-        if (auto release = state.releases.find(release_id); release != state.releases.end()) {
-          if (entry.get_event_type() == event_type::key_up &&
-              !state.modifiers.is_pressed(release->second)) {
-            // Its mandatory modifier was cleared temporarily. Keep the
-            // decrement until the temporary clear is balanced by a key_down.
-            state.released_while_suppressed.insert(release->second);
-          }
-          state.releases.erase(release);
-        }
+        // A stage that remapped the press never received this modifier down.
+        update_modifiers = false;
       }
     }
-    update_state(state.modifiers, entry);
+    if (update_modifiers) {
+      update_state(state.modifiers, entry);
+    }
     std::erase_if(state.released_while_suppressed, [&](auto modifier) {
       return std::ranges::none_of(state.modifiers.get_active_modifier_flags(), [&](const auto& flag) {
         return flag.get_modifier_flag() == modifier &&
@@ -201,6 +262,7 @@ private:
       state.modifiers.reset();
     }
     erase_empty_output_only_states();
+    return update_modifiers;
   }
 
   void erase_empty_output_only_states() {
@@ -235,7 +297,8 @@ private:
       }
 
     } else if (event.get_type() == event::type::sticky_modifier) {
-      if (event_type == event_type::key_down || event_type == event_type::single) {
+      if (event_type == event_type::key_down ||
+          event_type == event_type::single) {
         if (auto sticky_modifier = event.get_sticky_modifier()) {
           auto type = modifier_flag_manager::active_modifier_flag::type::increase_sticky;
 
@@ -352,6 +415,11 @@ private:
   // Modifier state used for matching unrelated subsequent input.
   modifier_flag_manager regular_matching_state_;
 
+  struct tracked_release final {
+    modifier_flag modifier;
+    std::unordered_set<modifier_suppression_id> suppressions;
+  };
+
   // State for generated modifiers belonging to one input source.
   struct output_only_state final {
     // Modifier changes at this queue. Pressed flags contribute to matching
@@ -362,26 +430,27 @@ private:
     // queue. Rules can select specific releases while keeping other generated
     // modifiers pressed. Multiple presses of one modifier have distinct IDs.
     // The corresponding key_up removes its ID, including on an early release.
+    // Each temporary key_up adds its own suppression. The press becomes
+    // active again when the last suppression is restored. A real key_up
+    // removes the press and all its suppressions, even if a restore is pending.
     // See the carries_generated_modifiers example in basic.hpp for a rule
     // that releases mandatory Control and carries optional Shift.
-    std::unordered_map<deferred_modifier_release_id, modifier_flag> releases;
+    std::unordered_map<deferred_modifier_release_id, tracked_release> releases;
 
-    // Modifiers that received their real key_up while temporarily cleared
-    // by a rule. Keep their negative counts in modifiers until the rule's
-    // restore key_down balances them. Dropping a count early would make
-    // the restore look like a new press.
+    // Modifiers that received a tracked key_up during an untagged temporary
+    // clear. Keep their negative counts in modifiers until the untagged
+    // restore key_down balances them.
     //
-    // For example, two generated Left Control presses share one source.
-    // The first passes through. A rule uses it as a mandatory modifier and
-    // remaps the second Left Control to Left Option. The table tracks the
-    // first Left Control in that rule's output queue.
+    // The table shows an untagged temporary clear of a generated Control.
+    // The real key_up carries the release ID, and the untagged restore
+    // key_down balances the decrement.
     //
     // | Event                           | Control count | Control releases | released_while_suppressed |
     // |---------------------------------|---------------|------------------|---------------------------|
-    // | First Control down              | +1            | id -> Control    | []                        |
-    // | Temporary Control up            | 0             | id -> Control    | []                        |
-    // | First Control's actual key_up   | -1            | []               | [Control]                 |
-    // | Restore after second Control up | 0             | []               | []                        |
+    // | Control down                    | +1            | id -> Control    | []                        |
+    // | Untagged temporary Control up   | 0             | id -> Control    | []                        |
+    // | Actual Control key_up           | -1            | []               | [Control]                 |
+    // | Untagged restore Control down   | 0             | []               | []                        |
     std::unordered_set<modifier_flag> released_while_suppressed;
   };
   std::unordered_map<output_only_state_key,

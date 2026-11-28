@@ -20,7 +20,11 @@ public:
 
     events_.emplace_back(parameters);
 
-    apply_modifier_state(events_.back());
+    auto& entry = events_.back();
+    const bool changed = modifier_state_manager_.apply(entry);
+    if (entry.get_modifier_suppression_id()) {
+      entry.modifier_suppression_changes_press_ = changed;
+    }
 
     const auto& event = parameters.event;
     auto event_type = parameters.event_type;
@@ -133,6 +137,8 @@ public:
         .validity = entry.get_validity(),
         .output_only_modifier = entry.get_output_only_modifier(),
         .deferred_modifier_release_id = entry.get_deferred_modifier_release_id(),
+        .modifier_suppression_id = entry.get_modifier_suppression_id(),
+        .modifier_suppression_changes_press = entry.get_modifier_suppression_changes_press(),
     });
   }
 
@@ -184,6 +190,25 @@ public:
       const entry& entry,
       const std::unordered_set<modifier_flag>& modifiers) const {
     return modifier_state_manager_.find_deferred_modifier_releases(entry, modifiers);
+  }
+
+  [[nodiscard]] deferred_modifier_release_ids find_deferred_modifier_releases(
+      device_id device_id,
+      const event& original_event,
+      const std::unordered_set<modifier_flag>& modifiers) const {
+    return modifier_state_manager_.find_deferred_modifier_releases(device_id, original_event, modifiers);
+  }
+
+  [[nodiscard]] bool is_deferred_modifier_release_suspended(
+      device_id device_id,
+      const event& original_event,
+      const deferred_modifier_release_id& id,
+      const modifier_suppression_id& suppression_id) const {
+    return modifier_state_manager_.is_deferred_modifier_release_suspended(device_id, original_event, id, suppression_id);
+  }
+
+  [[nodiscard]] bool modifier_suppression_changes_press(const entry& entry) const {
+    return modifier_state_manager_.modifier_suppression_changes_press(entry);
   }
 
   // Apply the modifier portion of an entry without enqueueing it.

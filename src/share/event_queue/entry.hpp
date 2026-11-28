@@ -19,7 +19,14 @@ struct deferred_modifier_release final {};
 using deferred_modifier_release_id = std::shared_ptr<const deferred_modifier_release>;
 using deferred_modifier_release_ids = std::unordered_set<deferred_modifier_release_id>;
 
+// A temporary key_up and its restoring key_down share this identity.
+// Several rules can suppress a single generated press at the same time.
+struct modifier_suppression final {};
+using modifier_suppression_id = std::shared_ptr<const modifier_suppression>;
+
 class entry final {
+  friend class queue;
+
 public:
   struct parameters final {
     krbn::device_id device_id{0};
@@ -33,6 +40,8 @@ public:
     krbn::validity validity{krbn::validity::valid};
     bool output_only_modifier{false};
     event_queue::deferred_modifier_release_id deferred_modifier_release_id;
+    event_queue::modifier_suppression_id modifier_suppression_id;
+    bool modifier_suppression_changes_press{true};
   };
 
   // Constructors
@@ -45,6 +54,8 @@ public:
         lazy_(parameters.lazy),
         output_only_modifier_(parameters.output_only_modifier),
         deferred_modifier_release_id_(parameters.deferred_modifier_release_id),
+        modifier_suppression_id_(parameters.modifier_suppression_id),
+        modifier_suppression_changes_press_(parameters.modifier_suppression_changes_press),
         event_(parameters.event),
         event_type_(parameters.event_type),
         event_integer_value_(parameters.event_integer_value),
@@ -59,6 +70,8 @@ public:
     lazy_ = other.lazy_;
     output_only_modifier_ = other.output_only_modifier_;
     deferred_modifier_release_id_ = other.deferred_modifier_release_id_;
+    modifier_suppression_id_ = other.modifier_suppression_id_;
+    modifier_suppression_changes_press_ = other.modifier_suppression_changes_press_;
     event_ = other.event_;
     event_type_ = other.event_type_;
     event_integer_value_ = other.event_integer_value_;
@@ -182,6 +195,14 @@ public:
     return deferred_modifier_release_id_;
   }
 
+  [[nodiscard]] const modifier_suppression_id& get_modifier_suppression_id() const {
+    return modifier_suppression_id_;
+  }
+
+  [[nodiscard]] bool get_modifier_suppression_changes_press() const {
+    return modifier_suppression_changes_press_;
+  }
+
   [[nodiscard]] const event& get_event() const {
     // We don't have to use mutex since there is not setter.
 
@@ -272,6 +293,10 @@ private:
   // matching unrelated subsequent input.
   bool output_only_modifier_;
   deferred_modifier_release_id deferred_modifier_release_id_;
+  modifier_suppression_id modifier_suppression_id_;
+  // Whether this suppression or restore changed the press in the queue that
+  // produced the entry. Other stages still receive it to balance the scope.
+  bool modifier_suppression_changes_press_;
 
   event event_;
   event_type event_type_;

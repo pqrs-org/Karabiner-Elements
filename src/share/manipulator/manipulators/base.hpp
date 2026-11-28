@@ -86,6 +86,7 @@ public:
     bool lazy{true};
     bool output_only_modifier{false};
     event_queue::deferred_modifier_release_id deferred_modifier_release_id;
+    event_queue::modifier_suppression_id modifier_suppression_id;
   };
 
   // Post a group of regular modifiers that all share the same handling.
@@ -124,6 +125,7 @@ public:
           .lazy = parameters.lazy,
           .output_only_modifier = parameters.output_only_modifier,
           .deferred_modifier_release_id = parameters.deferred_modifier_release_id,
+          .modifier_suppression_id = parameters.modifier_suppression_id,
       });
       parameters.output_event_queue.push_back_entry(entry);
     }

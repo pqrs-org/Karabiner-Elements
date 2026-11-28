@@ -4,6 +4,7 @@
 #include "events_at_key_up.hpp"
 #include "from_event.hpp"
 #include <algorithm>
+#include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
@@ -30,7 +31,12 @@ public:
     return from_mandatory_modifiers_;
   }
 
-  [[nodiscard]] std::unordered_set<modifier_flag>& get_key_up_posted_from_mandatory_modifiers() {
+  struct mandatory_modifier_key_up final {
+    event_queue::deferred_modifier_release_ids release_ids;
+    event_queue::modifier_suppression_id suppression_id;
+  };
+
+  [[nodiscard]] std::unordered_map<modifier_flag, mandatory_modifier_key_up>& get_key_up_posted_from_mandatory_modifiers() {
     return key_up_posted_from_mandatory_modifiers_;
   }
 
@@ -125,7 +131,7 @@ public:
 private:
   std::vector<from_event> from_events_;
   std::unordered_set<modifier_flag> from_mandatory_modifiers_;
-  std::unordered_set<modifier_flag> key_up_posted_from_mandatory_modifiers_;
+  std::unordered_map<modifier_flag, mandatory_modifier_key_up> key_up_posted_from_mandatory_modifiers_;
   absolute_time_point key_down_time_stamp_;
   std::unordered_set<modifier_flag> key_down_modifier_flags_;
 

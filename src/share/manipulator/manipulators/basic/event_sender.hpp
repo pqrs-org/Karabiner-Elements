@@ -139,11 +139,10 @@ inline void post_from_mandatory_modifiers_key_up(manipulated_original_event::man
   // Make target modifiers
 
   std::unordered_set<modifier_flag> modifiers;
+  auto& posted_key_ups = current_manipulated_original_event.get_key_up_posted_from_mandatory_modifiers();
 
   for (const auto& m : current_manipulated_original_event.get_from_mandatory_modifiers()) {
-    auto& key_up_posted_from_mandatory_modifiers = current_manipulated_original_event.get_key_up_posted_from_mandatory_modifiers();
-
-    if (key_up_posted_from_mandatory_modifiers.find(m) != std::end(key_up_posted_from_mandatory_modifiers)) {
+    if (posted_key_ups.contains(m)) {
       continue;
     }
 
@@ -170,22 +169,41 @@ inline void post_from_mandatory_modifiers_key_up(manipulated_original_event::man
     }
 
     modifiers.insert(m);
-    key_up_posted_from_mandatory_modifiers.insert(m);
   }
 
   // ----------------------------------------
 
   for (const auto& modifier : modifiers) {
-    base::post_lazy_modifier_key_event({
-        .momentary_switch_event = momentary_switch_event(modifier),
-        .event_type = event_type::key_up,
-        .device_id = device_id,
-        .event_time_stamp = event_time_stamp,
-        .time_stamp_delay = time_stamp_delay,
-        .original_event = original_event,
-        .output_event_queue = output_event_queue,
-        .output_only_modifier = current_manipulated_original_event.get_output_only_modifier_flags().contains(modifier),
-    });
+    const bool output_only = current_manipulated_original_event.get_output_only_modifier_flags().contains(modifier);
+    auto& [release_ids, suppression_id] = posted_key_ups[modifier];
+    if (output_only) {
+      release_ids = output_event_queue.find_deferred_modifier_releases(device_id, original_event, {modifier});
+      if (!release_ids.empty()) {
+        suppression_id = std::make_shared<const event_queue::modifier_suppression>();
+      }
+    }
+
+    const auto post = [&](const event_queue::deferred_modifier_release_id& id) {
+      base::post_lazy_modifier_key_event({
+          .momentary_switch_event = momentary_switch_event(modifier),
+          .event_type = event_type::key_up,
+          .device_id = device_id,
+          .event_time_stamp = event_time_stamp,
+          .time_stamp_delay = time_stamp_delay,
+          .original_event = original_event,
+          .output_event_queue = output_event_queue,
+          .output_only_modifier = output_only,
+          .deferred_modifier_release_id = id,
+          .modifier_suppression_id = suppression_id,
+      });
+    };
+    if (release_ids.empty()) {
+      post({});
+    } else {
+      for (const auto& id : release_ids) {
+        post(id);
+      }
+    }
   }
 }
 
@@ -199,31 +217,41 @@ inline void post_from_mandatory_modifiers_key_down(manipulated_original_event::m
   // Make target modifiers
 
   std::unordered_set<modifier_flag> modifiers;
+  auto& posted_key_ups = current_manipulated_original_event.get_key_up_posted_from_mandatory_modifiers();
 
   for (const auto& m : current_manipulated_original_event.get_from_mandatory_modifiers()) {
-    auto& key_up_posted_from_mandatory_modifiers = current_manipulated_original_event.get_key_up_posted_from_mandatory_modifiers();
-
-    if (key_up_posted_from_mandatory_modifiers.find(m) == std::end(key_up_posted_from_mandatory_modifiers)) {
-      continue;
+    if (posted_key_ups.contains(m)) {
+      modifiers.insert(m);
     }
-
-    modifiers.insert(m);
-    key_up_posted_from_mandatory_modifiers.erase(m);
   }
 
   // ----------------------------------------
 
   for (const auto& modifier : modifiers) {
-    base::post_lazy_modifier_key_event({
-        .momentary_switch_event = momentary_switch_event(modifier),
-        .event_type = event_type::key_down,
-        .device_id = device_id,
-        .event_time_stamp = event_time_stamp,
-        .time_stamp_delay = time_stamp_delay,
-        .original_event = original_event,
-        .output_event_queue = output_event_queue,
-        .output_only_modifier = current_manipulated_original_event.get_output_only_modifier_flags().contains(modifier),
-    });
+    auto [release_ids, suppression_id] = std::move(posted_key_ups.extract(modifier).mapped());
+    const auto post = [&](const event_queue::deferred_modifier_release_id& id) {
+      base::post_lazy_modifier_key_event({
+          .momentary_switch_event = momentary_switch_event(modifier),
+          .event_type = event_type::key_down,
+          .device_id = device_id,
+          .event_time_stamp = event_time_stamp,
+          .time_stamp_delay = time_stamp_delay,
+          .original_event = original_event,
+          .output_event_queue = output_event_queue,
+          .output_only_modifier = current_manipulated_original_event.get_output_only_modifier_flags().contains(modifier),
+          .deferred_modifier_release_id = id,
+          .modifier_suppression_id = suppression_id,
+      });
+    };
+    if (release_ids.empty()) {
+      post({});
+    } else {
+      for (const auto& id : release_ids) {
+        if (output_event_queue.is_deferred_modifier_release_suspended(device_id, original_event, id, suppression_id)) {
+          post(id);
+        }
+      }
+    }
   }
 }
 
@@ -283,11 +311,14 @@ inline void post_from_mandatory_modifiers_key_down(manipulated_original_event::m
       }
 
       const bool last_output = it == std::end(filtered_to_events) - 1;
-      result.ends_with_tap = last_output &&
-                             !to->get_repeat() &&
-                             momentary_event &&
-                             momentary_event->valid() &&
-                             !is_modifier_key_event;
+      // A variable update or vk_none leaves the preceding tap complete.
+      if (event->get_type() != event_queue::event::type::set_variable &&
+          (!momentary_event || momentary_event->valid())) {
+        result.ends_with_tap = (!last_output ||
+                                !to->get_repeat()) &&
+                               momentary_event &&
+                               !is_modifier_key_event;
+      }
       bool from_event_is_output_only_modifier = current_manipulated_original_event.from_event_is_output_only_modifier();
       bool output_only_modifier = from_event_is_output_only_modifier ||
                                   (last_output &&
