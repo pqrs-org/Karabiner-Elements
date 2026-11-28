@@ -194,7 +194,9 @@ public:
               for (auto&& m : manipulator_store_->manipulators) {
                 m->post_deferred_modifier_key_up_events(front_input_event,
                                                         *output_event_queue,
-                                                        manipulators::deferred_modifier_key_up_event_scope::except_front_input_event);
+                                                        {
+                                                            .scope = manipulators::deferred_modifier_key_up_event_scope::except_front_input_event,
+                                                        });
               }
             }
 
@@ -242,7 +244,7 @@ public:
     return {
         .post_deferred_modifier_key_up_events = [weak_store](const event_queue::entry& event,
                                                              event_queue::queue& queue,
-                                                             manipulators::deferred_modifier_key_up_event_scope scope) {
+                                                             const manipulators::deferred_modifier_key_up_event_filter& filter) {
           if (auto store = weak_store.lock()) {
             std::lock_guard<std::recursive_mutex> lock(store->mutex);
 
@@ -250,7 +252,7 @@ public:
               manipulator->post_deferred_modifier_key_up_events(
                   event,
                   queue,
-                  scope);
+                  filter);
             }
           } },
         .cancel_to_if_alone = [weak_store](const event_queue::entry& event) {

@@ -7,9 +7,17 @@
 #include "state.hpp"
 #include "types.hpp"
 #include <gsl/gsl>
+#include <memory>
 #include <pqrs/json.hpp>
+#include <unordered_set>
 
 namespace krbn::event_queue {
+
+// Each generated modifier press owns a distinct pending release. A remapping
+// of the modifier creates a new identity even when it uses the same key code.
+struct deferred_modifier_release final {};
+using deferred_modifier_release_id = std::shared_ptr<const deferred_modifier_release>;
+using deferred_modifier_release_ids = std::unordered_set<deferred_modifier_release_id>;
 
 class entry final {
 public:
@@ -24,6 +32,7 @@ public:
     bool lazy{false};
     krbn::validity validity{krbn::validity::valid};
     bool output_only_modifier{false};
+    event_queue::deferred_modifier_release_id deferred_modifier_release_id;
   };
 
   // Constructors
@@ -35,6 +44,7 @@ public:
         state_(parameters.state),
         lazy_(parameters.lazy),
         output_only_modifier_(parameters.output_only_modifier),
+        deferred_modifier_release_id_(parameters.deferred_modifier_release_id),
         event_(parameters.event),
         event_type_(parameters.event_type),
         event_integer_value_(parameters.event_integer_value),
@@ -48,6 +58,7 @@ public:
     state_ = other.state_;
     lazy_ = other.lazy_;
     output_only_modifier_ = other.output_only_modifier_;
+    deferred_modifier_release_id_ = other.deferred_modifier_release_id_;
     event_ = other.event_;
     event_type_ = other.event_type_;
     event_integer_value_ = other.event_integer_value_;
@@ -167,6 +178,10 @@ public:
     return output_only_modifier_;
   }
 
+  [[nodiscard]] const deferred_modifier_release_id& get_deferred_modifier_release_id() const {
+    return deferred_modifier_release_id_;
+  }
+
   [[nodiscard]] const event& get_event() const {
     // We don't have to use mutex since there is not setter.
 
@@ -256,6 +271,7 @@ private:
   // matching for output from the same source event, but are excluded from
   // matching unrelated subsequent input.
   bool output_only_modifier_;
+  deferred_modifier_release_id deferred_modifier_release_id_;
 
   event event_;
   event_type event_type_;

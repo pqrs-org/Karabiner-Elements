@@ -132,6 +132,7 @@ public:
         .lazy = entry.get_lazy(),
         .validity = entry.get_validity(),
         .output_only_modifier = entry.get_output_only_modifier(),
+        .deferred_modifier_release_id = entry.get_deferred_modifier_release_id(),
     });
   }
 
@@ -177,6 +178,12 @@ public:
 
   [[nodiscard]] std::unordered_set<modifier_flag> make_output_only_modifier_flags_for_manipulation(const entry& entry) const {
     return modifier_state_manager_.make_output_only_modifier_flags_for_manipulation(entry);
+  }
+
+  [[nodiscard]] deferred_modifier_release_ids find_deferred_modifier_releases(
+      const entry& entry,
+      const std::unordered_set<modifier_flag>& modifiers) const {
+    return modifier_state_manager_.find_deferred_modifier_releases(entry, modifiers);
   }
 
   // Apply the modifier portion of an entry without enqueueing it.

@@ -1,0 +1,10 @@
+[
+    {
+        "type": "basic",
+        "from": {
+            "key_code": "1",
+            "modifiers": { "mandatory": ["control"], "optional": ["shift"] }
+        },
+        "to": [{ "key_code": "2" }]
+    }
+]

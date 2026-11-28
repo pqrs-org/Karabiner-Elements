@@ -42,6 +42,7 @@ public:
       // held, breaking F3+B. Keep fn down until F3 is released. Set output_only_modifier to true
       // so B still does not match a Karabiner rule that requires fn+B.
       bool release_when_other_key_is_pressed;
+      event_queue::deferred_modifier_release_id deferred_modifier_release_id;
     };
 
     explicit entry(const parameters& parameters)
@@ -51,7 +52,8 @@ public:
           original_event_(parameters.original_event),
           lazy_(parameters.lazy),
           output_only_modifier_(parameters.output_only_modifier),
-          release_when_other_key_is_pressed_(parameters.release_when_other_key_is_pressed) {
+          release_when_other_key_is_pressed_(parameters.release_when_other_key_is_pressed),
+          deferred_modifier_release_id_(parameters.deferred_modifier_release_id) {
     }
 
     event_queue::entry make_entry(const event_queue::event_time_stamp& event_time_stamp,
@@ -65,6 +67,7 @@ public:
           .state = event_queue::state::manipulated,
           .lazy = force_non_lazy ? false : lazy_,
           .output_only_modifier = output_only_modifier_,
+          .deferred_modifier_release_id = deferred_modifier_release_id_,
           // release_when_other_key_is_pressed_ is only used to select pending releases for
           // early posting. The caller passes force_non_lazy for those releases so the virtual
           // device applies the modifier change before the next output.
@@ -75,6 +78,10 @@ public:
       return release_when_other_key_is_pressed_;
     }
 
+    [[nodiscard]] const event_queue::deferred_modifier_release_id& get_deferred_modifier_release_id() const {
+      return deferred_modifier_release_id_;
+    }
+
   private:
     device_id device_id_;
     event_queue::event event_;
@@ -83,6 +90,7 @@ public:
     bool lazy_;
     bool output_only_modifier_;
     bool release_when_other_key_is_pressed_;
+    event_queue::deferred_modifier_release_id deferred_modifier_release_id_;
   };
 
   [[nodiscard]] const std::vector<entry>& get_events() const {
@@ -93,12 +101,14 @@ public:
     events_.emplace_back(parameters);
   }
 
-  std::vector<entry> extract_events_when_other_key_is_pressed() {
+  std::vector<entry> extract_events_when_other_key_is_pressed(const event_queue::deferred_modifier_release_ids* selected_releases) {
     std::vector<entry> result;
 
     auto it = std::begin(events_);
     while (it != std::end(events_)) {
-      if (it->get_release_when_other_key_is_pressed()) {
+      if (it->get_release_when_other_key_is_pressed() &&
+          (!selected_releases ||
+           selected_releases->contains(it->get_deferred_modifier_release_id()))) {
         result.push_back(*it);
         it = events_.erase(it);
       } else {

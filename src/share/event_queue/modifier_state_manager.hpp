@@ -51,7 +51,7 @@ public:
     // no longer included when the associated `1` is matched downstream.
     auto it = output_only_states_.find(make_output_only_state_key(entry));
     if (it != std::end(output_only_states_)) {
-      return it->second.make_modifier_flags();
+      return it->second.modifiers.make_modifier_flags();
     }
 
     return {};
@@ -71,6 +71,21 @@ public:
       }
     }
 
+    return result;
+  }
+
+  [[nodiscard]] deferred_modifier_release_ids find_deferred_modifier_releases(
+      const entry& entry,
+      const std::unordered_set<modifier_flag>& modifiers) const {
+    deferred_modifier_release_ids result;
+    if (auto it = output_only_states_.find(make_output_only_state_key(entry)); it != output_only_states_.end()) {
+      for (const auto& [release_id, modifier] : it->second.releases) {
+        if (modifiers.contains(modifier) &&
+            it->second.modifiers.is_pressed(modifier)) {
+          result.insert(release_id);
+        }
+      }
+    }
     return result;
   }
 
@@ -94,7 +109,11 @@ public:
     regular_matching_state_.erase_all_active_modifier_flags_except_lock_and_sticky(device_id);
 
     for (auto& pair : output_only_states_) {
-      pair.second.erase_all_active_modifier_flags_except_lock_and_sticky(device_id);
+      pair.second.modifiers.erase_all_active_modifier_flags_except_lock_and_sticky(device_id);
+      if (pair.first.device_id == device_id) {
+        pair.second.releases.clear();
+        pair.second.released_while_suppressed.clear();
+      }
     }
     erase_empty_output_only_states();
   }
@@ -104,7 +123,11 @@ public:
     regular_matching_state_.erase_all_active_modifier_flags(device_id);
 
     for (auto& pair : output_only_states_) {
-      pair.second.erase_all_active_modifier_flags(device_id);
+      pair.second.modifiers.erase_all_active_modifier_flags(device_id);
+      if (pair.first.device_id == device_id) {
+        pair.second.releases.clear();
+        pair.second.released_while_suppressed.clear();
+      }
     }
     erase_empty_output_only_states();
   }
@@ -138,14 +161,54 @@ private:
   void update_output_only_state(const entry& entry) {
     auto it = output_only_states_.try_emplace(make_output_only_state_key(entry)).first;
 
-    update_state(it->second, entry);
+    auto& state = it->second;
+    if (const auto& release_id = entry.get_deferred_modifier_release_id()) {
+      // Caps Lock in to.modifiers is represented by sticky on/off events.
+      const auto sticky_modifier = entry.get_event().get_sticky_modifier();
+      if (sticky_modifier &&
+          sticky_modifier->second == sticky_modifier_type::on) {
+        state.releases.emplace(release_id, sticky_modifier->first);
+      } else if (entry.get_event_type() == event_type::key_down) {
+        if (auto e = entry.get_event().get_if<momentary_switch_event>()) {
+          if (auto modifier = e->make_modifier_flag()) {
+            state.releases.emplace(release_id, *modifier);
+          }
+        }
+      } else {
+        if (auto release = state.releases.find(release_id); release != state.releases.end()) {
+          if (entry.get_event_type() == event_type::key_up &&
+              !state.modifiers.is_pressed(release->second)) {
+            // Its mandatory modifier was cleared temporarily. Keep the
+            // decrement until the temporary clear is balanced by a key_down.
+            state.released_while_suppressed.insert(release->second);
+          }
+          state.releases.erase(release);
+        }
+      }
+    }
+    update_state(state.modifiers, entry);
+    std::erase_if(state.released_while_suppressed, [&](auto modifier) {
+      return std::ranges::none_of(state.modifiers.get_active_modifier_flags(), [&](const auto& flag) {
+        return flag.get_modifier_flag() == modifier &&
+               flag.get_type() == modifier_flag_manager::active_modifier_flag::type::decrease;
+      });
+    });
+    if (!state.releases.empty() &&
+        state.released_while_suppressed.empty() &&
+        state.modifiers.make_modifier_flags().empty()) {
+      // Keep release identities across a temporary modifier clear without
+      // retaining inactive modifier counts.
+      state.modifiers.reset();
+    }
     erase_empty_output_only_states();
   }
 
   void erase_empty_output_only_states() {
     std::erase_if(output_only_states_,
                   [](const auto& pair) {
-                    return pair.second.make_modifier_flags().empty();
+                    return pair.second.releases.empty() &&
+                           pair.second.released_while_suppressed.empty() &&
+                           pair.second.modifiers.make_modifier_flags().empty();
                   });
   }
 
@@ -203,53 +266,62 @@ private:
     }
   }
 
-  // The modifier state is split into effective output, regular matching, and
-  // source-specific output-only states. The following examples show why these
-  // states cannot be represented by a single modifier set.
+  // Each queue tracks effective HID output, regular matching, and output-only
+  // state grouped by (device_id, original_event). The output-only state also
+  // tracks pending releases and preserves the balance of modifier changes
+  // when a downstream rule temporarily suppresses a modifier.
   //
   // The modifiers used to match an entry are composed as follows:
   //
   //   regular_matching_state_
-  //     + output_only_states_ entries with the same device and original event
-  //
-  // `output_state_` is not used directly for matching.
+  //     + output_only_state::modifiers for the entry's device and original event
   //
   // Consider the following rules in two consecutive manipulator managers:
   //
   //   Simple Modifications:  1       -> shift+1
   //   Complex Modifications: shift+1 -> x
   //
-  // The shift and 1 generated by Simple Modifications have the same
-  // `original_event`. Before Complex Modifications matches the generated 1,
-  // the output queue of Simple Modifications contains:
+  // The shift and 1 generated by Simple Modifications share the original
+  // event. After the generated shift down is applied and before the
+  // generated 1 is matched, the queue state is:
   //
   // - output_state_:           [shift]
   // - regular_matching_state_: []
-  // - output_only_states_:     [shift (device:1, original event: 1)]
-  // - modifiers for matching:  [shift] (regular_matching_state_ + output_only_states_)
+  // - output_only_states_ for (device 1, original event 1):
+  //     modifiers: [shift]
+  //     releases:  [shift release ID -> shift]
+  // - modifiers for matching 1: [shift]
+  //     [] from regular_matching_state_
+  //     + [shift] from output_only_state::modifiers for (device 1, original event 1)
   //
-  // The selected output-only entry contributes shift to matching, so the
-  // second rule produces x.
+  // The matching entry contributes shift, so the second rule produces x.
+  // The release ID identifies which generated press to release before x.
+  // An intermediate modifier remapping assigns a new ID to its output, so
+  // later rules select the release for the modifier visible at their queue.
   //
   // In contrast, consider these rules:
   //
   //   Simple Modifications:  1       -> shift+1
   //   Complex Modifications: shift+b -> y
   //
-  // If a physical b is pressed while 1 is held for key repeat, b has a
-  // different `original_event`. Before Complex Modifications matches b, the
-  // output queue of Simple Modifications contains:
+  // While 1 repeats, just before Simple Modifications processes a physical b,
+  // its output queue contains:
   //
   // - output_state_:           [shift]
   // - regular_matching_state_: []
-  // - output_only_states_:     [shift (device:1, original event: 1)]
-  // - modifiers for matching:  [] (regular_matching_state_ + output_only_states_)
+  // - output_only_states_ for (device 1, original event 1):
+  //     modifiers: [shift]
+  //     releases:  [shift release ID -> shift]
+  // - modifiers for matching b: []
+  //     [] from regular_matching_state_
+  //     + [] from output_only_states_ (no entry for original event b)
   //
-  // Thus, the second rule does not produce y. The deferred generated shift is
-  // released before b is output, and its key_up removes it from
-  // `output_state_` and removes the output-only entry once no modifiers
-  // remain. A physically held shift is part of the regular matching state, so
-  // it still makes the second rule match and produce y.
+  // The generated shift belongs to 1. The physical b has a different
+  // original event, so its lookup contributes no output-only modifiers.
+  // Before b is forwarded, the generated shift up clears the HID modifier state
+  // and removes its release ID. The state for 1 is erased once it has no
+  // modifier flags or pending release bookkeeping. A physically held shift
+  // contributes through regular_matching_state_ and makes b match the rule.
   //
   // A standalone generated modifier is also different from an output-only
   // modifier. For example:
@@ -264,7 +336,9 @@ private:
   // - output_state_:           [shift]
   // - regular_matching_state_: [shift]
   // - output_only_states_:     []
-  // - modifiers for matching:  [shift] (regular_matching_state_ + output_only_states_)
+  // - modifiers for matching b: [shift]
+  //     [shift] from regular_matching_state_
+  //     + [] from output_only_states_ (no entry for original event b)
   //
   // Pressing physical b while holding 1 therefore matches the second rule and
   // produces y. In contrast, the shift kept pressed solely to accompany the
@@ -278,10 +352,40 @@ private:
   // Modifier state used for matching unrelated subsequent input.
   modifier_flag_manager regular_matching_state_;
 
-  // Source-specific modifiers used only when matching associated output.
-  // States are grouped by `(device_id, original_event)` and removed when empty.
+  // State for generated modifiers belonging to one input source.
+  struct output_only_state final {
+    // Modifier changes at this queue. Pressed flags contribute to matching
+    // only for the same input source.
+    modifier_flag_manager modifiers;
+
+    // Maps each tracked press's deferred release ID to its modifier at this
+    // queue. Rules can select specific releases while keeping other generated
+    // modifiers pressed. Multiple presses of one modifier have distinct IDs.
+    // The corresponding key_up removes its ID, including on an early release.
+    // See the carries_generated_modifiers example in basic.hpp for a rule
+    // that releases mandatory Control and carries optional Shift.
+    std::unordered_map<deferred_modifier_release_id, modifier_flag> releases;
+
+    // Modifiers that received their real key_up while temporarily cleared
+    // by a rule. Keep their negative counts in modifiers until the rule's
+    // restore key_down balances them. Dropping a count early would make
+    // the restore look like a new press.
+    //
+    // For example, two generated Left Control presses share one source.
+    // The first passes through. A rule uses it as a mandatory modifier and
+    // remaps the second Left Control to Left Option. The table tracks the
+    // first Left Control in that rule's output queue.
+    //
+    // | Event                           | Control count | Control releases | released_while_suppressed |
+    // |---------------------------------|---------------|------------------|---------------------------|
+    // | First Control down              | +1            | id -> Control    | []                        |
+    // | Temporary Control up            | 0             | id -> Control    | []                        |
+    // | First Control's actual key_up   | -1            | []               | [Control]                 |
+    // | Restore after second Control up | 0             | []               | []                        |
+    std::unordered_set<modifier_flag> released_while_suppressed;
+  };
   std::unordered_map<output_only_state_key,
-                     modifier_flag_manager,
+                     output_only_state,
                      output_only_state_key_hash>
       output_only_states_;
 };

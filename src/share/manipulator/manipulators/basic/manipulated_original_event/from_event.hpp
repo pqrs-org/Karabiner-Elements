@@ -10,9 +10,19 @@ public:
 
   from_event(device_id device_id,
              const event_queue::event& event,
-             const event_queue::event& original_event) : device_id_(device_id),
-                                                         event_(event),
-                                                         original_event_(original_event) {
+             const event_queue::event& original_event,
+             const event_queue::deferred_modifier_release_id& deferred_modifier_release_id = {})
+      : device_id_(device_id),
+        event_(event),
+        original_event_(original_event),
+        deferred_modifier_release_id_(deferred_modifier_release_id) {
+  }
+
+  explicit from_event(const event_queue::entry& entry)
+      : from_event(entry.get_device_id(),
+                   entry.get_event(),
+                   entry.get_original_event(),
+                   entry.get_deferred_modifier_release_id()) {
   }
 
   [[nodiscard]] device_id get_device_id() const {
@@ -27,16 +37,19 @@ public:
     return original_event_;
   }
 
-  bool operator==(const from_event& other) const {
-    return device_id_ == other.device_id_ &&
-           event_ == other.event_ &&
-           original_event_ == other.original_event_;
+  [[nodiscard]] const event_queue::deferred_modifier_release_id& get_deferred_modifier_release_id() const {
+    return deferred_modifier_release_id_;
   }
+
+  // Generated modifiers may share both the key code and the original event.
+  // Include the release ID so each key_up matches only its own key_down.
+  bool operator==(const from_event&) const = default;
 
 private:
   device_id device_id_{0};
   event_queue::event event_;
   event_queue::event original_event_;
+  event_queue::deferred_modifier_release_id deferred_modifier_release_id_;
 };
 } // namespace krbn::manipulator::manipulators::basic::manipulated_original_event
 
@@ -51,6 +64,7 @@ struct hash<from_event> final {
     pqrs::hash::combine(h, value.get_device_id());
     pqrs::hash::combine(h, value.get_event());
     pqrs::hash::combine(h, value.get_original_event());
+    pqrs::hash::combine(h, value.get_deferred_modifier_release_id());
 
     return h;
   }

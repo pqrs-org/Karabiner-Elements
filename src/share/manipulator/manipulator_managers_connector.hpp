@@ -147,13 +147,13 @@ public:
           manipulators::deferred_output_session::callbacks{
               .post_deferred_modifier_key_up_events = [groups](const event_queue::entry& event,
                                                                event_queue::queue& target_queue,
-                                                               manipulators::deferred_modifier_key_up_event_scope scope) {
+                                                               const manipulators::deferred_modifier_key_up_event_filter& filter) {
                 for (const auto& group : groups) {
                   auto first_new_entry = target_queue.get_entries().size();
 
                   group.callbacks.post_deferred_modifier_key_up_events(event,
                                                                         target_queue,
-                                                                        scope);
+                                                                        filter);
 
                   const auto& entries = target_queue.get_entries();
                   for (std::size_t i = first_new_entry; i < entries.size(); ++i) {

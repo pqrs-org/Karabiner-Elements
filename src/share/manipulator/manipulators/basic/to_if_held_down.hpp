@@ -109,7 +109,7 @@ public:
                                                                                 front_input_event_->get_original_event(),
                                                                                 queue);
 
-                      if (cancellation == event_sender::to_if_alone_cancellation::required) {
+                      if (cancellation.cancellation == event_sender::to_if_alone_cancellation::required) {
                         if (deferred_output_session_) {
                           deferred_output_session_->cancel_to_if_alone(*front_input_event_);
                         }

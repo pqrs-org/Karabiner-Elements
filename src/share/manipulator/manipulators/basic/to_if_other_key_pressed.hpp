@@ -141,9 +141,7 @@ public:
           continue;
         }
 
-        manipulated_original_event::from_event other_key_fe(front_input_event.get_device_id(),
-                                                            front_input_event.get_event(),
-                                                            front_input_event.get_original_event());
+        manipulated_original_event::from_event other_key_fe(front_input_event);
         std::vector<manipulated_original_event::from_event> other_key_from_events{other_key_fe};
 
         other_key_manipulated_original_event_ =
@@ -218,7 +216,7 @@ public:
                                                                          queue);
                   }
 
-                  return cancellation;
+                  return cancellation.cancellation;
                 });
           }
         }

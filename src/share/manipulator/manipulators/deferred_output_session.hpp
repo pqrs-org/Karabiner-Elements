@@ -19,10 +19,17 @@ enum class deferred_modifier_key_up_event_scope {
   // for a key_down that interrupts repeat or a pointing button press.
   except_front_input_event,
 
-  // When a downstream rule carries optional modifiers generated upstream,
-  // release modifiers from other sources before producing the remapped output.
-  // For example, fn+F2 -> fn+F2 must carry Control from z -> fn+Control+F2.
+  // A downstream rule can retain same-origin modifiers while releasing the
+  // same-origin modifiers it consumes. The filter identifies those releases.
   except_same_origin,
+
+  // After a tap, release only the selected modifiers carried by that output.
+  selected_releases,
+};
+
+struct deferred_modifier_key_up_event_filter final {
+  deferred_modifier_key_up_event_scope scope{deferred_modifier_key_up_event_scope::all};
+  event_queue::deferred_modifier_release_ids release_ids;
 };
 
 class deferred_output_session final {
@@ -30,7 +37,7 @@ public:
   struct callbacks final {
     std::function<void(const event_queue::entry&,
                        event_queue::queue&,
-                       deferred_modifier_key_up_event_scope)>
+                       const deferred_modifier_key_up_event_filter&)>
         post_deferred_modifier_key_up_events;
     std::function<void(const event_queue::entry&)> cancel_to_if_alone;
   };
@@ -60,12 +67,12 @@ public:
   decltype(auto) post(const event_queue::entry& front_input_event,
                       event_queue::queue& output_event_queue,
                       F&& post_events,
-                      deferred_modifier_key_up_event_scope scope = deferred_modifier_key_up_event_scope::all) const {
+                      const deferred_modifier_key_up_event_filter& filter = {}) const {
     return post(true,
                 front_input_event,
                 output_event_queue,
                 std::forward<F>(post_events),
-                scope);
+                filter);
   }
 
   template <typename F>
@@ -73,11 +80,11 @@ public:
                       const event_queue::entry& front_input_event,
                       event_queue::queue& output_event_queue,
                       F&& post_events,
-                      deferred_modifier_key_up_event_scope scope = deferred_modifier_key_up_event_scope::all) const {
+                      const deferred_modifier_key_up_event_filter& filter = {}) const {
     if (releases_deferred_modifiers) {
       callbacks_.post_deferred_modifier_key_up_events(front_input_event,
                                                       output_event_queue,
-                                                      scope);
+                                                      filter);
     }
 
     return std::forward<F>(post_events)(output_event_queue);
@@ -85,6 +92,20 @@ public:
 
   void cancel_to_if_alone(const event_queue::entry& front_input_event) const {
     callbacks_.cancel_to_if_alone(front_input_event);
+  }
+
+  void release_selected_modifiers(const event_queue::entry& event,
+                                  event_queue::queue& output_event_queue,
+                                  event_queue::deferred_modifier_release_ids release_ids) const {
+    if (!release_ids.empty()) {
+      callbacks_.post_deferred_modifier_key_up_events(
+          event,
+          output_event_queue,
+          {
+              .scope = deferred_modifier_key_up_event_scope::selected_releases,
+              .release_ids = std::move(release_ids),
+          });
+    }
   }
 
 private:

@@ -22,7 +22,7 @@ public:
 
   virtual void post_deferred_modifier_key_up_events(const event_queue::entry& front_input_event,
                                                     event_queue::queue& output_event_queue,
-                                                    deferred_modifier_key_up_event_scope scope) {
+                                                    const deferred_modifier_key_up_event_filter& filter) {
   }
 
   virtual manipulate_result manipulate(event_queue::entry& front_input_event,
@@ -85,6 +85,7 @@ public:
     event_queue::queue& output_event_queue;
     bool lazy{true};
     bool output_only_modifier{false};
+    event_queue::deferred_modifier_release_id deferred_modifier_release_id;
   };
 
   // Post a group of regular modifiers that all share the same handling.
@@ -122,6 +123,7 @@ public:
           .state = event_queue::state::manipulated,
           .lazy = parameters.lazy,
           .output_only_modifier = parameters.output_only_modifier,
+          .deferred_modifier_release_id = parameters.deferred_modifier_release_id,
       });
       parameters.output_event_queue.push_back_entry(entry);
     }

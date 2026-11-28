@@ -1,0 +1,18 @@
+[
+    {
+        "type": "basic",
+        "from": {
+            "key_code": "left_control",
+            "modifiers": { "optional": ["any"] }
+        },
+        "to": [{ "key_code": "left_option" }]
+    },
+    {
+        "type": "basic",
+        "from": {
+            "key_code": "left_shift",
+            "modifiers": { "optional": ["any"] }
+        },
+        "to": [{ "key_code": "left_control" }]
+    }
+]
