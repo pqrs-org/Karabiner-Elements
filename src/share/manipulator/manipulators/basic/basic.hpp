@@ -253,7 +253,7 @@ private:
     if (to_if_other_key_pressed_) {
       if (auto owner = output_state.find_replacement_owner(*this)) {
         const auto cancellation = to_if_other_key_pressed_->handle_other_key_pressed(*owner, input, modifier_flags, *output, session);
-        if (cancellation == event_sender::to_if_alone_cancellation::required && session) {
+        if (cancellation == pipeline_output_state::to_if_alone_cancellation::required && session) {
           session->cancel_to_if_alone(input);
         }
       }
@@ -311,7 +311,7 @@ private:
     }
     output->advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::last_output);
 
-    return cancellation == event_sender::to_if_alone_cancellation::required
+    return cancellation == pipeline_output_state::to_if_alone_cancellation::required
                ? manipulate_result::manipulated
                : manipulate_result::manipulated_without_cancelling_to_if_alone;
   }

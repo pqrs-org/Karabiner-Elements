@@ -354,7 +354,7 @@ void run_manipulator_manager_test() {
       };
       absolute_time_duration delay(0);
       expect(sender::post_key_down_output(definitions, condition_context, *match, nullptr, input, device, delay, output) ==
-             sender::to_if_alone_cancellation::required);
+             pipeline_output_state::to_if_alone_cancellation::required);
     };
 
     add_output(second_rule, "left_option");
@@ -429,7 +429,7 @@ void run_manipulator_manager_test() {
         absolute_time_duration delay(0);
         const auto conditions = manipulator::conditions::make_device_and_state_condition_context(source);
         expect(sender::post_key_down_output(definitions, conditions, *match, nullptr, source, device, delay, output) ==
-               sender::to_if_alone_cancellation::required);
+               pipeline_output_state::to_if_alone_cancellation::required);
       };
 
       add_output("left_shift");
@@ -947,7 +947,7 @@ void run_manipulator_manager_test() {
       };
       absolute_time_duration delay(0);
       expect(sender::post_key_down_output(definitions, condition_context, match, nullptr, input, device, delay, output) ==
-             sender::to_if_alone_cancellation::required);
+             pipeline_output_state::to_if_alone_cancellation::required);
       expect(output.get_output_modifier_flag_manager().is_pressed(flag) == !final_output_is_modifier);
 
       expect(pipeline_output_state::finish_source_output(match, input, delay, output));
@@ -990,7 +990,7 @@ void run_manipulator_manager_test() {
     sender::post_extra_output(definitions, condition_context, match, session, input, delay, output);
     const auto cancellation = sender::post_key_down_output(
         definitions, condition_context, match, session, input, device, delay, output);
-    expect(cancellation == sender::to_if_alone_cancellation::not_required);
+    expect(cancellation == pipeline_output_state::to_if_alone_cancellation::not_required);
     expect(early_release_requests == 1_u);
     expect(output.get_entries().size() == 2_u);
   };
@@ -1040,9 +1040,7 @@ void run_manipulator_manager_test() {
         .queue = output,
         .output_press_id = associated_press,
     };
-    pipeline_output_state::post_mandatory_modifier_change(match,
-                                                          event_type::key_up,
-                                                          suppress_context);
+    pipeline_output_state::suppress_mandatory_modifiers(match, suppress_context);
     expect(!output.get_output_modifier_flag_manager().is_pressed(shift_flag));
 
     const pipeline_output_state::modifier_output_context restore_context{
@@ -1051,9 +1049,7 @@ void run_manipulator_manager_test() {
         .delay = delay,
         .queue = output,
     };
-    pipeline_output_state::post_mandatory_modifier_change(match,
-                                                          event_type::key_down,
-                                                          restore_context);
+    pipeline_output_state::restore_mandatory_modifiers(match, restore_context);
     expect(output.get_output_modifier_flag_manager().is_pressed(shift_flag));
     const output_press_origin origin{
         .device_id = owner,
@@ -1062,6 +1058,20 @@ void run_manipulator_manager_test() {
     expect(output.find_deferred_modifier_releases(origin, modifiers).contains(release_id));
     expect(output.get_entries().back().get_device_id() == owner);
     expect(output.get_entries().back().get_output_press_id() == release_id);
+
+    pipeline_output_state::suppress_mandatory_modifiers(match, suppress_context);
+    output.emplace_back_entry({
+        .device_id = owner,
+        .event = shift,
+        .event_type = event_type::key_up,
+        .output_press = release_id,
+    });
+    output.clear_events();
+
+    pipeline_output_state::restore_mandatory_modifiers(match, restore_context);
+    expect(output.empty());
+    expect(!output.get_output_modifier_flag_manager().is_pressed(shift_flag));
+    expect(!output.find_deferred_modifier_releases(origin, modifiers).contains(release_id));
   };
 
   "generated modifier snapshot balances the same press ID"_test = [] {

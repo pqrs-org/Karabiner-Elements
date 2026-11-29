@@ -154,32 +154,25 @@ public:
     };
   }
 
-  struct post_modifier_parameters final {
-    const krbn::momentary_switch_event& momentary_switch_event;
-    krbn::event_type event_type;
-    krbn::device_id device_id;
-    const event_queue::event_time_stamp& event_time_stamp;
-    absolute_time_duration& time_stamp_delay;
-    event_queue::queue& output_event_queue;
-    modifier_report report{modifier_report::next_sync};
-    event_queue::output_press_event output_press;
-  };
-
-  static void post_modifier(const post_modifier_parameters& parameters) {
-    if (parameters.momentary_switch_event.valid()) {
-      const auto [event, event_type] = make_modifier_event(parameters.momentary_switch_event, parameters.event_type);
+  static void post_modifier(const momentary_switch_event& modifier,
+                            event_type type,
+                            const modifier_output_context& context,
+                            event_queue::output_press_event output_press = {},
+                            modifier_report report = modifier_report::next_sync) {
+    if (modifier.valid()) {
+      const auto [event, event_type] = make_modifier_event(modifier, type);
       post_timed_output(
           {
-              .device_id = parameters.device_id,
+              .device_id = context.device_id,
               .event = event,
               .event_type = event_type,
               .state = event_queue::state::manipulated,
-              .lazy = is_lazy(parameters.report),
-              .output_press = parameters.output_press,
+              .lazy = is_lazy(report),
+              .output_press = std::move(output_press),
           },
-          parameters.event_time_stamp,
-          parameters.time_stamp_delay,
-          parameters.output_event_queue);
+          context.time_stamp,
+          context.delay,
+          context.queue);
     }
   }
 
@@ -240,16 +233,7 @@ public:
                              ? make_deferred_modifier_press_id(associated_press)
                              : associated_press;
       const auto output_press = make_output_press_event(press, policy.output_only);
-      post_modifier(post_modifier_parameters{
-          .momentary_switch_event = modifier,
-          .event_type = event_type::key_down,
-          .device_id = context.device_id,
-          .event_time_stamp = context.time_stamp,
-          .time_stamp_delay = context.delay,
-          .output_event_queue = context.queue,
-          .report = policy.press_report,
-          .output_press = output_press,
-      });
+      post_modifier(modifier, event_type::key_down, context, output_press, policy.press_report);
       const auto [event, type] = make_modifier_event(modifier, event_type::key_up);
       releases.push_back({
           .event = {
@@ -274,14 +258,7 @@ public:
     const auto& regular = context.queue.get_regular_matching_modifier_flag_manager();
     const auto& effective = context.queue.get_output_modifier_flag_manager();
     auto send = [&](modifier_flag modifier, event_type type) {
-      post_modifier(post_modifier_parameters{
-          .momentary_switch_event = momentary_switch_event(modifier),
-          .event_type = type,
-          .device_id = context.device_id,
-          .event_time_stamp = context.time_stamp,
-          .time_stamp_delay = context.delay,
-          .output_event_queue = context.queue,
-      });
+      post_modifier(momentary_switch_event(modifier), type, context);
     };
 
     for (auto modifier : modifiers) {
@@ -475,12 +452,15 @@ public:
                              event_queue::queue& queue,
                              const event_queue::output_press_id& press_id)
         : flags_(snapshot.flags),
-          time_stamp_(time_stamp),
-          delay_(delay),
-          queue_(queue),
-          press_id_(press_id ? press_id : std::make_shared<const event_queue::output_press>()) {
+          context_{
+              .device_id = device_id(0),
+              .time_stamp = time_stamp,
+              .delay = delay,
+              .queue = queue,
+              .output_press_id = press_id ? press_id : std::make_shared<const event_queue::output_press>(),
+          } {
       for (const auto& press : snapshot.generated_presses) {
-        if (queue_.is_output_only_modifier_pressed(press)) {
+        if (context_.queue.is_output_only_modifier_pressed(press)) {
           active_generated_flags_.insert(press.modifier);
         }
       }
@@ -492,7 +472,7 @@ public:
 
       std::vector<modifier_flag_manager::active_modifier_flag> apply;
       {
-        modifier_flag_manager::scoped_modifier_flags scoped(queue_.get_output_modifier_flag_manager(), flags_);
+        modifier_flag_manager::scoped_modifier_flags scoped(context_.queue.get_output_modifier_flag_manager(), flags_);
         apply = scoped.get_scoped_active_modifier_flags();
         restore_ = scoped.get_inverse_active_modifier_flags();
       }
@@ -512,28 +492,34 @@ public:
 
   private:
     void post_changes(const std::vector<modifier_flag_manager::active_modifier_flag>& changes) {
+      auto context = context_;
       for (const auto& flag : changes) {
-        post_modifier(post_modifier_parameters{
-            .momentary_switch_event = momentary_switch_event(flag.get_modifier_flag()),
-            .event_type = flag.get_count() > 0 ? event_type::key_down : event_type::key_up,
-            .device_id = flag.get_device_id(),
-            .event_time_stamp = time_stamp_,
-            .time_stamp_delay = delay_,
-            .output_event_queue = queue_,
-            .output_press = active_generated_flags_.contains(flag.get_modifier_flag())
-                                ? make_output_press_event(press_id_, true)
-                                : event_queue::output_press_event{},
-        });
+        context.device_id = flag.get_device_id();
+        post_modifier(momentary_switch_event(flag.get_modifier_flag()),
+                      flag.get_count() > 0 ? event_type::key_down : event_type::key_up,
+                      context,
+                      active_generated_flags_.contains(flag.get_modifier_flag())
+                          ? make_output_press_event(context.output_press_id, true)
+                          : event_queue::output_press_event{});
       }
     }
 
     std::unordered_set<modifier_flag> flags_;
     std::unordered_set<modifier_flag> active_generated_flags_;
-    const event_queue::event_time_stamp& time_stamp_;
-    absolute_time_duration& delay_;
-    event_queue::queue& queue_;
-    event_queue::output_press_id press_id_;
+    modifier_output_context context_;
     std::vector<modifier_flag_manager::active_modifier_flag> restore_;
+  };
+
+  // An effective output interrupts a pending to_if_alone. Empty or filtered
+  // output and invalid events such as vk_none do not interrupt it.
+  enum class to_if_alone_cancellation {
+    not_required,
+    required,
+  };
+
+  struct key_down_output final {
+    to_if_alone_cancellation cancellation{to_if_alone_cancellation::not_required};
+    bool ends_with_tap{false};
   };
 
   struct key_down_event final {
@@ -631,147 +617,117 @@ public:
   }
 
 private:
-  template <typename Post>
-  static void change_mandatory_modifiers(output& output,
-                                         event_type type,
-                                         const event_queue::output_press_origin& origin,
-                                         const event_queue::queue& queue,
-                                         const std::unordered_set<modifier_flag>* snapshot_flags,
-                                         Post post) {
-    if (snapshot_flags) {
-      // A delayed action replays its saved modifier state. Balance that
-      // temporary state without opening or closing a live suppression.
-      for (auto modifier : output.mandatory_modifiers) {
-        if (snapshot_flags->contains(modifier)) {
-          post(modifier,
-               output.generated_modifiers.contains(modifier),
-               origin,
-               origin.output_press_id,
-               {});
-        }
+  static void post_snapshot_mandatory_modifiers(const output& output,
+                                                event_type type,
+                                                const modifier_output_context& context,
+                                                const std::unordered_set<modifier_flag>& snapshot_flags) {
+    // Balance the replayed modifier state without updating live suppressions.
+    for (auto modifier : output.mandatory_modifiers) {
+      if (snapshot_flags.contains(modifier)) {
+        post_modifier(momentary_switch_event(modifier),
+                      type,
+                      context,
+                      make_output_press_event(context.output_press_id, output.generated_modifiers.contains(modifier)));
       }
-      return;
     }
+  }
 
-    const bool restoring = type == event_type::key_down;
+  static void post_live_mandatory_modifier_change(
+      modifier_flag modifier,
+      bool generated,
+      event_type type,
+      const modifier_output_context& context,
+      const output::mandatory_modifier_key_up& change) {
+    // Use the origin of the suppression, even when a different input releases it.
+    auto source_context = context;
+    source_context.device_id = change.origin.device_id;
+    const auto post = [&](const event_queue::output_press_id& press) {
+      post_modifier(momentary_switch_event(modifier), type, source_context, make_output_press_event(press, generated));
+    };
+
+    if (change.release_ids.empty() && change.untracked_presses.empty()) {
+      post(change.origin.output_press_id);
+    }
+    for (const auto& press : change.untracked_presses) {
+      post(press);
+    }
+    for (const auto& release_id : change.release_ids) {
+      if (type == event_type::key_up ||
+          context.queue.is_deferred_modifier_release_suspended(change.origin, release_id, change.suppression_id)) {
+        post_modifier(momentary_switch_event(modifier), type, source_context,
+                      event_queue::modifier_suppression_event{
+                          .output_press_id = release_id,
+                          .suppression_id = change.suppression_id,
+                      });
+      }
+    }
+  }
+
+public:
+  static void suppress_mandatory_modifiers(match& value, const modifier_output_context& context) {
+    auto& output = value.output_;
     std::unordered_set<modifier_flag> modifiers;
     for (auto modifier : output.mandatory_modifiers) {
-      if (restoring) {
-        if (output.suppressed_mandatory_modifiers.contains(modifier)) {
-          modifiers.insert(modifier);
-        }
-      } else if (!output.suppressed_mandatory_modifiers.contains(modifier) &&
-                 queue.get_output_modifier_flag_manager().is_pressed(modifier)) {
-        // An extra output such as to_after_key_up can run after a mandatory
-        // modifier has already been released. Suppress only pressed modifiers.
+      // An extra output can run after a mandatory modifier was already released.
+      if (!output.suppressed_mandatory_modifiers.contains(modifier) &&
+          context.queue.get_output_modifier_flag_manager().is_pressed(modifier)) {
         modifiers.insert(modifier);
       }
     }
 
     for (auto modifier : modifiers) {
       const bool generated = output.generated_modifiers.contains(modifier);
-      // Restore against the origin that was suppressed, even if a different
-      // simultaneous input or replacement trigger is ending the output.
-      output::mandatory_modifier_key_up change{.origin = origin};
-      if (restoring) {
-        change = std::move(output.suppressed_mandatory_modifiers.extract(modifier).mapped());
-      } else {
-        if (generated) {
-          for (const auto& press : queue.capture_output_only_modifier_presses({modifier}, origin)) {
-            if (press.release_id) {
-              if (auto release = press.release_id->lock()) {
-                change.release_ids.insert(std::move(release));
-              }
-            } else {
-              change.untracked_presses.push_back(press.origin.output_press_id);
+      output::mandatory_modifier_key_up change{
+          .origin = {.device_id = context.device_id, .output_press_id = context.output_press_id},
+      };
+      if (generated) {
+        for (const auto& press : context.queue.capture_output_only_modifier_presses({modifier}, change.origin)) {
+          if (press.release_id) {
+            if (auto release = press.release_id->lock()) {
+              change.release_ids.insert(std::move(release));
             }
-          }
-          if (change.release_ids.empty() && change.untracked_presses.empty()) {
-            // The modifier on this press can already be gone while another press still holds it.
-            continue;
-          }
-          if (!change.release_ids.empty()) {
-            change.suppression_id = std::make_shared<const event_queue::modifier_suppression>();
+          } else {
+            change.untracked_presses.push_back(press.origin.output_press_id);
           }
         }
-        output.suppressed_mandatory_modifiers.emplace(modifier, change);
-      }
-
-      if (change.release_ids.empty() && change.untracked_presses.empty()) {
-        post(modifier,
-             generated,
-             change.origin,
-             change.origin.output_press_id,
-             {});
-      }
-      for (const auto& press : change.untracked_presses) {
-        post(modifier,
-             generated,
-             change.origin,
-             press,
-             {});
-      }
-      for (const auto& release_id : change.release_ids) {
-        if (!restoring || queue.is_deferred_modifier_release_suspended(change.origin,
-                                                                       release_id,
-                                                                       change.suppression_id)) {
-          post(modifier,
-               generated,
-               change.origin,
-               release_id,
-               change.suppression_id);
+        if (change.release_ids.empty() && change.untracked_presses.empty()) {
+          // Another press may still hold this modifier after this press has released it.
+          continue;
+        }
+        if (!change.release_ids.empty()) {
+          change.suppression_id = std::make_shared<const event_queue::modifier_suppression>();
         }
       }
+      output.suppressed_mandatory_modifiers.emplace(modifier, change);
+      post_live_mandatory_modifier_change(modifier, generated, event_type::key_up, context, change);
     }
   }
 
-public:
-  static void post_mandatory_modifier_change(match& value,
-                                             event_type type,
-                                             const modifier_output_context& context,
-                                             const std::unordered_set<modifier_flag>* snapshot_flags = nullptr) {
-    change_mandatory_modifiers(
-        value.output_,
-        type,
-        event_queue::output_press_origin{
-            .device_id = context.device_id,
-            .output_press_id = context.output_press_id,
-        },
-        context.queue,
-        snapshot_flags,
-        [&](modifier_flag modifier,
-            bool generated,
-            const event_queue::output_press_origin& source,
-            const event_queue::output_press_id& source_output_press_id,
-            const event_queue::modifier_suppression_id& suppression_id) {
-          auto output_press = make_output_press_event(source_output_press_id, generated);
-          if (suppression_id) {
-            output_press = event_queue::modifier_suppression_event{
-                .output_press_id = source_output_press_id,
-                .suppression_id = suppression_id,
-            };
-          }
-          post_modifier(post_modifier_parameters{
-              .momentary_switch_event = momentary_switch_event(modifier),
-              .event_type = type,
-              .device_id = source.device_id,
-              .event_time_stamp = context.time_stamp,
-              .time_stamp_delay = context.delay,
-              .output_event_queue = context.queue,
-              .output_press = std::move(output_press),
-          });
-        });
+  static void restore_mandatory_modifiers(match& value, const modifier_output_context& context) {
+    auto& output = value.output_;
+    std::unordered_set<modifier_flag> modifiers;
+    for (auto modifier : output.mandatory_modifiers) {
+      if (output.suppressed_mandatory_modifiers.contains(modifier)) {
+        modifiers.insert(modifier);
+      }
+    }
+
+    for (auto modifier : modifiers) {
+      auto change = output.suppressed_mandatory_modifiers.extract(modifier);
+      post_live_mandatory_modifier_change(
+          modifier, output.generated_modifiers.contains(modifier), event_type::key_down, context, change.mapped());
+    }
   }
 
   template <typename Post>
-  static auto with_key_down_output_modifiers(match& value,
-                                             const to_event_definitions& definitions,
-                                             const modifier_output_context& context,
-                                             Post&& post_events) {
-    post_mandatory_modifier_change(value, event_type::key_up, context);
-    auto result = std::forward<Post>(post_events)();
+  static key_down_output with_key_down_output_modifiers(match& value,
+                                                        const to_event_definitions& definitions,
+                                                        const modifier_output_context& context,
+                                                        Post&& post_events) {
+    suppress_mandatory_modifiers(value, context);
+    key_down_output result = std::forward<Post>(post_events)();
     if (restores_mandatory_modifiers_after_key_down(definitions)) {
-      post_mandatory_modifier_change(value, event_type::key_down, context);
+      restore_mandatory_modifiers(value, context);
     }
     return result;
   }
@@ -787,9 +743,7 @@ public:
     const auto context = modifier_output_context::from_entry(input,
                                                              delay,
                                                              queue);
-    post_mandatory_modifier_change(value,
-                                   event_type::key_down,
-                                   context);
+    restore_mandatory_modifiers(value, context);
   }
 
   struct replacement_owner final {
@@ -881,27 +835,27 @@ public:
                                           const modifier_output_context& context,
                                           extra_output_modifiers modifiers,
                                           Post post_events) {
-    const auto emit = [&](const std::unordered_set<modifier_flag>* snapshot_flags) {
-      const auto change = [&](event_type type) {
-        post_mandatory_modifier_change(value,
-                                       type,
-                                       context,
-                                       snapshot_flags);
-      };
-      change(event_type::key_up);
+    const auto post_with_live_modifiers = [&] {
+      suppress_mandatory_modifiers(value, context);
       post_events();
-      change(event_type::key_down);
+      restore_mandatory_modifiers(value, context);
     };
 
     if (modifiers == extra_output_modifiers::live) {
-      emit(nullptr);
+      post_with_live_modifiers();
+      return;
+    }
+    scoped_modifier_snapshot snapshot(value.output_.key_down_modifiers,
+                                      context.time_stamp,
+                                      context.delay,
+                                      context.queue,
+                                      context.output_press_id);
+    if (modifiers == extra_output_modifiers::key_down_snapshot) {
+      post_snapshot_mandatory_modifiers(value.output_, event_type::key_up, context, snapshot.get_flags());
+      post_events();
+      post_snapshot_mandatory_modifiers(value.output_, event_type::key_down, context, snapshot.get_flags());
     } else {
-      scoped_modifier_snapshot snapshot(value.output_.key_down_modifiers,
-                                        context.time_stamp,
-                                        context.delay,
-                                        context.queue,
-                                        context.output_press_id);
-      emit(modifiers == extra_output_modifiers::key_down_snapshot ? &snapshot.get_flags() : nullptr);
+      post_with_live_modifiers();
     }
   }
 
@@ -1399,17 +1353,17 @@ public:
     }
 
     template <typename ResolveDefinitions, typename Post>
-    auto post_key_down(const match& value,
-                       const event_queue::entry& input,
-                       event_queue::queue& queue,
-                       const absolute_time_duration& delay,
-                       ResolveDefinitions resolve_definitions,
-                       Post post_events) const {
+    key_down_output post_key_down(const match& value,
+                                  const event_queue::entry& input,
+                                  event_queue::queue& queue,
+                                  const absolute_time_duration& delay,
+                                  ResolveDefinitions resolve_definitions,
+                                  Post post_events) const {
       const auto inherited = inherit_modifiers(value.output_, input, queue);
       if (starts_new_output(value, resolve_definitions)) {
         router_.post_deferred_modifier_key_up_events(input, queue, inherited.before_output);
       }
-      auto result = post_events();
+      key_down_output result = post_events();
       finish_key_down_output(result.ends_with_tap,
                              value,
                              inherited,

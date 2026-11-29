@@ -7,20 +7,6 @@
 
 namespace krbn::manipulator::manipulators::basic::event_sender {
 
-// Describes whether `post_events_at_key_down` produced an effective output
-// that should interrupt a pending `to_if_alone`.
-// `not_required` includes empty or filtered output and invalid events such as `vk_none`.
-// `required` includes valid events and output modifiers.
-enum class to_if_alone_cancellation {
-  not_required,
-  required,
-};
-
-struct key_down_output final {
-  to_if_alone_cancellation cancellation{to_if_alone_cancellation::not_required};
-  bool ends_with_tap{false};
-};
-
 template <typename MatchPointer>
 struct pending_action_context final {
   event_queue::entry input;
@@ -55,11 +41,11 @@ struct pending_action_context final {
   return result;
 }
 
-[[nodiscard]] inline key_down_output post_events_at_key_down(
+[[nodiscard]] inline pipeline_output_state::key_down_output post_events_at_key_down(
     const to_event_definitions& resolved_definitions,
     pipeline_output_state::match& match,
     const pipeline_output_state::modifier_output_context& context) {
-  key_down_output result;
+  pipeline_output_state::key_down_output result;
 
   for (auto it = std::begin(resolved_definitions); it != std::end(resolved_definitions); std::advance(it, 1)) {
     auto to = *it;
@@ -69,7 +55,7 @@ struct pending_action_context final {
       auto to_modifier_events = to->make_modifier_events();
 
       if (!to_modifier_events.empty() || pipeline_output_state::cancels_to_if_alone(*event)) {
-        result.cancellation = to_if_alone_cancellation::required;
+        result.cancellation = pipeline_output_state::to_if_alone_cancellation::required;
       }
 
       const pipeline_output_state::key_down_event handling{
@@ -92,7 +78,7 @@ struct pending_action_context final {
   return result;
 }
 
-[[nodiscard]] inline to_if_alone_cancellation post_key_down_output(
+[[nodiscard]] inline pipeline_output_state::to_if_alone_cancellation post_key_down_output(
     const to_event_definitions& definitions,
     const conditions::condition_context& condition_context,
     pipeline_output_state::match& match,
@@ -112,7 +98,7 @@ struct pending_action_context final {
     return pipeline_output_state::with_key_down_output_modifiers(match, definitions, context, [&] {
       auto output_context = context;
       output_context.device_id = output_device_id;
-      return match.get_halted() ? key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
+      return match.get_halted() ? pipeline_output_state::key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
     });
   };
 

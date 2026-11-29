@@ -85,7 +85,7 @@ public:
               action->input.get_device_id(),
               delay,
               *queue);
-          if (cancellation == event_sender::to_if_alone_cancellation::required && action->session) {
+          if (cancellation == pipeline_output_state::to_if_alone_cancellation::required && action->session) {
             action->session->cancel_to_if_alone(action->input);
           }
 
