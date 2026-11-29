@@ -62,7 +62,8 @@ public:
       const event_queue::output_press_id& parent,
       const key_output_press_policy& policy) {
     event_queue::output_press_id press;
-    if (auto key = event.get_if<momentary_switch_event>(); key && key->valid() && !key->logitech_hidpp_button()) {
+    // vk_none can match an explicit downstream rule even without a HID report.
+    if (auto key = event.get_if<momentary_switch_event>(); key && !key->logitech_hidpp_button()) {
       if (policy.output_only_modifier && key->modifier_flag()) {
         const auto associated_press = parent ? parent : std::make_shared<const event_queue::output_press>();
         press = policy.defers_modifier_release ? make_deferred_modifier_press_id(associated_press) : associated_press;
@@ -445,8 +446,10 @@ public:
                              const event_queue::event_time_stamp& time_stamp,
                              absolute_time_duration& delay,
                              event_queue::queue& queue,
-                             const event_queue::output_press_id& press_id)
+                             const event_queue::output_press_id& press_id,
+                             std::optional<device_id> replay_released_generated_modifiers_on = std::nullopt)
         : flags_(snapshot.flags),
+          replay_released_generated_modifiers_on_(replay_released_generated_modifiers_on),
           context_{
               .device_id = device_id(0),
               .time_stamp = time_stamp,
@@ -455,12 +458,12 @@ public:
               .output_press_id = press_id ? press_id : std::make_shared<const event_queue::output_press>(),
           } {
       for (const auto& press : snapshot.generated_presses) {
-        if (context_.queue.is_output_only_modifier_pressed(press)) {
-          active_generated_flags_.insert(press.modifier);
+        if (replay_released_generated_modifiers_on_ || context_.queue.is_output_only_modifier_pressed(press)) {
+          generated_flags_.insert(press.modifier);
         }
       }
       for (const auto& press : snapshot.generated_presses) {
-        if (!active_generated_flags_.contains(press.modifier)) {
+        if (!generated_flags_.contains(press.modifier)) {
           flags_.erase(press.modifier);
         }
       }
@@ -489,18 +492,22 @@ public:
     void post_changes(const std::vector<modifier_flag_manager::active_modifier_flag>& changes) {
       auto context = context_;
       for (const auto& flag : changes) {
-        context.device_id = flag.get_device_id();
+        const bool generated = generated_flags_.contains(flag.get_modifier_flag());
+        context.device_id = generated
+                                ? replay_released_generated_modifiers_on_.value_or(flag.get_device_id())
+                                : flag.get_device_id();
         post_modifier(momentary_switch_event(flag.get_modifier_flag()),
                       flag.get_count() > 0 ? event_type::key_down : event_type::key_up,
                       context,
-                      active_generated_flags_.contains(flag.get_modifier_flag())
+                      generated
                           ? make_press_tracking_data(context.output_press_id, true)
                           : event_queue::press_tracking_data{});
       }
     }
 
     std::unordered_set<modifier_flag> flags_;
-    std::unordered_set<modifier_flag> active_generated_flags_;
+    std::unordered_set<modifier_flag> generated_flags_;
+    std::optional<device_id> replay_released_generated_modifiers_on_;
     modifier_output_context context_;
     std::vector<modifier_flag_manager::active_modifier_flag> restore_;
   };
@@ -837,11 +844,18 @@ public:
       post_with_live_modifiers();
       return;
     }
+    // to_if_alone uses the original modifiers even if a generated press
+    // ended early. Delayed output must not revive a released repeat modifier.
+    const auto replay_released_generated_modifiers_on =
+        modifiers == extra_output_modifiers::key_down_snapshot_with_live_suppression
+            ? std::optional(context.device_id)
+            : std::nullopt;
     scoped_modifier_snapshot snapshot(value.output_.key_down_modifiers,
                                       context.time_stamp,
                                       context.delay,
                                       context.queue,
-                                      context.output_press_id);
+                                      context.output_press_id,
+                                      replay_released_generated_modifiers_on);
     if (modifiers == extra_output_modifiers::key_down_snapshot) {
       post_snapshot_mandatory_modifiers(value.output_, event_type::key_up, context, snapshot.get_flags());
       post_events();

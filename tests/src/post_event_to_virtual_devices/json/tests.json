@@ -375,6 +375,15 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_alone_8_result.json"
     },
     {
+        "description": "use the key-down generated modifier snapshot for to_if_alone after an early release",
+        "rules": [
+            "json/rules/deferred_modifier_key_up_source.json",
+            "json/rules/to_if_alone_generated_modifier_snapshot.json"
+        ],
+        "input_event_queue": "json/test_cases/to_if_alone_generated_modifier_snapshot_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_alone_generated_modifier_snapshot_result.json"
+    },
+    {
         "description": "to_if_alone is not canceled by vk_none",
         "rules": ["json/rules/to_if_alone.json"],
         "input_event_queue": "json/test_cases/to_if_alone_vk_none_input.jsonc",
@@ -1374,6 +1383,15 @@
         "rules": ["json/rules/to_if_other_key_pressed.jsonc"],
         "input_event_queue": "json/test_cases/to_if_other_key_pressed_2_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_other_key_pressed_2_result.json"
+    },
+    {
+        "description": "match overlapping vk_none outputs as separate presses",
+        "rules": [
+            "json/rules/vk_none_overlapping_presses.json",
+            "json/rules/vk_none_downstream.json"
+        ],
+        "input_event_queue": "json/test_cases/vk_none_overlapping_presses_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/vk_none_overlapping_presses_result.json"
     },
     {
         "description": "A replacement modifier belongs only to the key press it accompanies",
