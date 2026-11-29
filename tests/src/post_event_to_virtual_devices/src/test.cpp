@@ -176,7 +176,7 @@ int main() {
         if (value.get_type() == event::type::device_ungrabbed) {
           input_presses.erase_device(device);
         }
-        parameters.output_press = input_presses.track(device, value, type).value_or(output_press_id{});
+        parameters.press_tracking = input_presses.track(device, value, type).value_or(output_press_id{});
         input->emplace_back_entry(parameters);
       }
       connector.manipulate(time_stamp,

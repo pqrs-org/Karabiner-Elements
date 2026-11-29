@@ -23,7 +23,7 @@ public:
 
     auto& entry = events_.back();
     const bool changed = modifier_state_manager_.apply(entry);
-    if (auto* suppression = std::get_if<modifier_suppression_event>(&entry.parameters_.output_press)) {
+    if (auto* suppression = std::get_if<modifier_suppression_event>(&entry.parameters_.press_tracking)) {
       suppression->changes_press = changed;
     }
 

@@ -47,16 +47,16 @@ struct output_only_modifier_event final {
   event_queue::output_press_id output_press_id;
 };
 
-using output_press_event = std::variant<output_press_id, output_only_modifier_event, modifier_suppression_event>;
+using press_tracking_data = std::variant<output_press_id, output_only_modifier_event, modifier_suppression_event>;
 
-[[nodiscard]] inline const output_press_id& get_output_press_id(const output_press_event& press) {
-  if (const auto* suppression = std::get_if<modifier_suppression_event>(&press)) {
+[[nodiscard]] inline const output_press_id& get_output_press_id(const press_tracking_data& tracking) {
+  if (const auto* suppression = std::get_if<modifier_suppression_event>(&tracking)) {
     return suppression->output_press_id;
   }
-  if (const auto* modifier = std::get_if<output_only_modifier_event>(&press)) {
+  if (const auto* modifier = std::get_if<output_only_modifier_event>(&tracking)) {
     return modifier->output_press_id;
   }
-  return std::get<output_press_id>(press);
+  return std::get<output_press_id>(tracking);
 }
 
 } // namespace krbn::event_queue

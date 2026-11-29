@@ -51,7 +51,7 @@ public:
   };
 
   struct key_output_press final {
-    event_queue::output_press_event event;
+    event_queue::press_tracking_data tracking;
     event_queue::output_press_id associated_press_id;
   };
 
@@ -71,7 +71,7 @@ public:
       }
     }
     return {
-        .event = make_output_press_event(press, policy.output_only_modifier),
+        .tracking = make_press_tracking_data(press, policy.output_only_modifier),
         .associated_press_id = event_queue::associated_output_press(press),
     };
   }
@@ -83,7 +83,7 @@ public:
         event_queue::output_press::kind::deferred_modifier);
   }
 
-  [[nodiscard]] static event_queue::output_press_event make_output_press_event(
+  [[nodiscard]] static event_queue::press_tracking_data make_press_tracking_data(
       const event_queue::output_press_id& press,
       bool output_only_modifier) {
     if (output_only_modifier && !event_queue::is_deferred_modifier_press(press)) {
@@ -115,7 +115,7 @@ public:
 
   [[nodiscard]] static event_queue::entry::parameters make_key_output_event_parameters(
       const event_queue::event& event,
-      const event_queue::output_press_event& output_press,
+      const event_queue::press_tracking_data& press_tracking,
       bool lazy,
       const modifier_output_context& context) {
     return {
@@ -124,14 +124,14 @@ public:
         .event_type = event_type::key_down,
         .state = event_queue::state::manipulated,
         .lazy = lazy,
-        .output_press = output_press,
+        .press_tracking = press_tracking,
     };
   }
 
   static void post_modifier(const momentary_switch_event& modifier,
                             event_type type,
                             const modifier_output_context& context,
-                            event_queue::output_press_event output_press = {},
+                            event_queue::press_tracking_data press_tracking = {},
                             modifier_report report = modifier_report::next_sync) {
     if (modifier.valid()) {
       const auto [event, event_type] = make_modifier_event(modifier, type);
@@ -142,7 +142,7 @@ public:
               .event_type = event_type,
               .state = event_queue::state::manipulated,
               .lazy = is_lazy(report),
-              .output_press = std::move(output_press),
+              .press_tracking = std::move(press_tracking),
           },
           context.time_stamp,
           context.delay,
@@ -208,8 +208,8 @@ public:
       const auto press = policy.keep_pressed && policy.output_only && (modifier.caps_lock() || modifier.make_modifier_flag())
                              ? make_deferred_modifier_press_id(associated_press)
                              : associated_press;
-      const auto output_press = make_output_press_event(press, policy.output_only);
-      post_modifier(modifier, event_type::key_down, context, output_press, policy.press_report);
+      const auto press_tracking = make_press_tracking_data(press, policy.output_only);
+      post_modifier(modifier, event_type::key_down, context, press_tracking, policy.press_report);
       const auto [event, type] = make_modifier_event(modifier, event_type::key_up);
       releases.push_back({
           .event = {
@@ -218,7 +218,7 @@ public:
               .event_type = type,
               .state = event_queue::state::manipulated,
               .lazy = !preserve_fn,
-              .output_press = output_press,
+              .press_tracking = press_tracking,
           },
           .timing = policy.output_only && !preserve_fn ? release_timing::before_unrelated_output : release_timing::source_key_up,
       });
@@ -494,8 +494,8 @@ public:
                       flag.get_count() > 0 ? event_type::key_down : event_type::key_up,
                       context,
                       active_generated_flags_.contains(flag.get_modifier_flag())
-                          ? make_output_press_event(context.output_press_id, true)
-                          : event_queue::output_press_event{});
+                          ? make_press_tracking_data(context.output_press_id, true)
+                          : event_queue::press_tracking_data{});
       }
     }
 
@@ -624,7 +624,7 @@ private:
         post_modifier(momentary_switch_event(modifier),
                       type,
                       context,
-                      make_output_press_event(context.output_press_id, output.generated_modifiers.contains(modifier)));
+                      make_press_tracking_data(context.output_press_id, output.generated_modifiers.contains(modifier)));
       }
     }
   }
@@ -643,7 +643,7 @@ private:
       post_modifier(momentary_switch_event(modifier), type, source_context, change.origin.output_press_id);
     }
     for (const auto& press : change.untracked_presses) {
-      post_modifier(momentary_switch_event(modifier), type, source_context, make_output_press_event(press, true));
+      post_modifier(momentary_switch_event(modifier), type, source_context, make_press_tracking_data(press, true));
     }
     for (const auto& release_id : change.release_ids) {
       if (type == event_type::key_up ||
@@ -1288,7 +1288,7 @@ private:
                                                  const pending_key_up& key_up,
                                                  const deferred_modifier_key_up_event_filter& filter,
                                                  bool is_replacement_trigger) {
-    const auto& id = event_queue::get_output_press_id(key_up.event.output_press);
+    const auto& id = event_queue::get_output_press_id(key_up.event.press_tracking);
     if (filter.protected_release_ids.contains(id)) {
       return false;
     }
@@ -1313,7 +1313,7 @@ private:
 
   [[nodiscard]] static bool belongs_to_same_output(const event_queue::entry& input,
                                                    const pending_key_up& key_up) {
-    const auto pending_origin = event_queue::associated_output_press(event_queue::get_output_press_id(key_up.event.output_press));
+    const auto pending_origin = event_queue::associated_output_press(event_queue::get_output_press_id(key_up.event.press_tracking));
     const auto input_origin = input.get_associated_output_press_id();
     return pending_origin && has_output_press_origin(input_origin, pending_origin);
   }
@@ -1446,7 +1446,7 @@ private:
                                               .defers_modifier_release = key_release.has_value()});
     context.output_press_id = press.associated_press_id;
     auto modifier_releases = press_accompanying_modifiers(modifiers, context, modifier_policy);
-    auto key_event = make_key_output_event_parameters(event, press.event, is_lazy(configured_modifier_report(definition)), context);
+    auto key_event = make_key_output_event_parameters(event, press.tracking, is_lazy(configured_modifier_report(definition)), context);
     post_timed_output(key_event, context.time_stamp, context.delay, context.queue);
 
     key_event.event_type = event_type::key_up;

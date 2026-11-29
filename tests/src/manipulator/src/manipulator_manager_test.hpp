@@ -258,7 +258,7 @@ void run_manipulator_manager_test() {
         if (event.get_type() == event::type::cgeventtap_fallback_secure_input_started) {
           input_presses.push_cgeventtap_fallback_secure_input_started(*input, parameters);
         } else {
-          parameters.output_press = input_presses.track(parameters.device_id, event, type).value_or(output_press_id{});
+          parameters.press_tracking = input_presses.track(parameters.device_id, event, type).value_or(output_press_id{});
           input->emplace_back_entry(parameters);
         }
       };
@@ -481,10 +481,10 @@ void run_manipulator_manager_test() {
     };
     auto post = [&](event_type type, const output_press_id& release_id) {
       key.event_type = type;
-      key.output_press = release_id;
+      key.press_tracking = release_id;
       input->emplace_back_entry(key);
       manager->manipulate(input, output, absolute_time_point(0), configuration);
-      key.output_press = output_press_id{};
+      key.press_tracking = output_press_id{};
     };
 
     auto first = std::make_shared<const output_press>(parent, output_press::kind::deferred_modifier);
@@ -599,7 +599,7 @@ void run_manipulator_manager_test() {
           .event_time_stamp = event_time_stamp(time_stamp),
           .event = key,
           .event_type = type,
-          .output_press = press.value(),
+          .press_tracking = press.value(),
       });
       connector.manipulate(time_stamp, configuration);
       queues.back()->clear_events();
@@ -610,7 +610,7 @@ void run_manipulator_manager_test() {
     post(f12, event_type::key_down);
     for (int trial = 0; trial < 3; ++trial) {
       const auto press = post(one, event_type::key_down);
-      const entry source({.device_id = device, .event = one, .output_press = press});
+      const entry source({.device_id = device, .event = one, .press_tracking = press});
       std::vector<std::weak_ptr<const output_press>> lifetimes;
       {
         output_press_ids release_ids;
@@ -777,7 +777,7 @@ void run_manipulator_manager_test() {
           .event_time_stamp = event_time_stamp(time_stamp),
           .event = key,
           .event_type = type,
-          .output_press = *press,
+          .press_tracking = *press,
       });
       connector.manipulate(time_stamp, configuration);
       return *press;
@@ -1032,7 +1032,7 @@ void run_manipulator_manager_test() {
     output.emplace_back_entry({
         .device_id = owner,
         .event = shift,
-        .output_press = release_id,
+        .press_tracking = release_id,
     });
 
     const std::unordered_set<modifier_flag> modifiers{shift_flag};
@@ -1071,7 +1071,7 @@ void run_manipulator_manager_test() {
         .device_id = owner,
         .event = shift,
         .event_type = event_type::key_up,
-        .output_press = release_id,
+        .press_tracking = release_id,
     });
     output.clear_events();
 
@@ -1092,7 +1092,7 @@ void run_manipulator_manager_test() {
     const auto parent = std::make_shared<const output_press>();
     const auto release = pipeline_output_state::make_deferred_modifier_press_id(parent);
     queue output;
-    output.emplace_back_entry({.device_id = owner, .event = shift, .output_press = release});
+    output.emplace_back_entry({.device_id = owner, .event = shift, .press_tracking = release});
     const auto snapshot = pipeline_output_state::capture_modifier_snapshot(output, {modifier});
     // Hide the generated press from HID while keeping it live in its own state.
     output.emplace_back_entry({.event = shift, .event_type = event_type::key_up});
@@ -1129,7 +1129,7 @@ void run_manipulator_manager_test() {
     output.emplace_back_entry({
         .device_id = device,
         .event = shift_event,
-        .output_press = output_only_modifier_event{std::make_shared<const output_press>()},
+        .press_tracking = output_only_modifier_event{std::make_shared<const output_press>()},
     });
     output.clear_events();
 

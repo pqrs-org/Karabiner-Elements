@@ -85,7 +85,7 @@ void run_event_queue_test() {
         .event_type = krbn::event_type::key_down,
         .event_integer_value = krbn::event_integer_value::value_t(1),
         .state = krbn::event_queue::state::original,
-        .output_press = press,
+        .press_tracking = press,
     });
     auto entry2 = entry1;
     expect(entry1 == entry2);
@@ -587,7 +587,7 @@ void run_event_queue_test() {
     entry::parameters shift{
         .device_id = device_id(1),
         .event = left_shift_event,
-        .output_press = press,
+        .press_tracking = press,
     };
     queue upstream;
     queue downstream;
@@ -595,12 +595,12 @@ void run_event_queue_test() {
     downstream.push_back_entry(upstream.get_entries().back());
 
     shift.event_type = event_type::key_up;
-    shift.output_press = modifier_suppression_event{.output_press_id = press, .suppression_id = first};
+    shift.press_tracking = modifier_suppression_event{.output_press_id = press, .suppression_id = first};
     upstream.emplace_back_entry(shift);
     const auto* first_suppression = upstream.get_entries().back().get_modifier_suppression();
     expect(first_suppression && first_suppression->changes_press);
 
-    shift.output_press = modifier_suppression_event{.output_press_id = press, .suppression_id = second};
+    shift.press_tracking = modifier_suppression_event{.output_press_id = press, .suppression_id = second};
     upstream.emplace_back_entry(shift);
     const auto& second_suppression = upstream.get_entries().back();
     downstream.push_back_entry(second_suppression);
@@ -612,11 +612,11 @@ void run_event_queue_test() {
     expect(downstream_transition && downstream_transition->suppression_id == second);
 
     shift.event_type = event_type::key_down;
-    shift.output_press = modifier_suppression_event{.output_press_id = press, .suppression_id = first};
+    shift.press_tracking = modifier_suppression_event{.output_press_id = press, .suppression_id = first};
     upstream.emplace_back_entry(shift);
     expect(!upstream.get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
 
-    shift.output_press = modifier_suppression_event{.output_press_id = press, .suppression_id = second};
+    shift.press_tracking = modifier_suppression_event{.output_press_id = press, .suppression_id = second};
     upstream.emplace_back_entry(shift);
     downstream.push_back_entry(upstream.get_entries().back());
     expect(upstream.get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
@@ -638,12 +638,12 @@ void run_event_queue_test() {
     stage.emplace_back_entry({
         .device_id = device,
         .event = left_shift_event,
-        .output_press = output_only_modifier_event{.output_press_id = parent},
+        .press_tracking = output_only_modifier_event{.output_press_id = parent},
     });
     const entry input({
         .device_id = device,
         .event = event(momentary_switch_event(modifier_flag::left_option)),
-        .output_press = output_only_modifier_event{.output_press_id = child},
+        .press_tracking = output_only_modifier_event{.output_press_id = child},
     });
 
     const auto flags = stage.make_input_modifier_flags(input);
@@ -656,7 +656,7 @@ void run_event_queue_test() {
 
     const entry modifier({
         .event = left_shift_event,
-        .output_press = output_only_modifier_event{},
+        .press_tracking = output_only_modifier_event{},
     });
     expect(entry::make_from_json(modifier.to_json()).get_output_only_modifier());
 

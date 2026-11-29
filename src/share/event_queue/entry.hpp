@@ -31,9 +31,11 @@ public:
     bool lazy{false};
     // A manipulator marks consumed input invalid for the rest of the stage.
     krbn::validity validity{krbn::validity::valid};
-    output_press_event output_press;
     // The input ended without a physical key-up.
     bool interrupted{false};
+    // Pairs key-downs with key-ups and carries modifier suppression state.
+    // Keep this field last and add new fields above it.
+    press_tracking_data press_tracking;
   };
 
   // Constructors
@@ -82,7 +84,7 @@ public:
       }
 
       if (pqrs::json::find<bool>(json, "output_only_modifier").value_or(false)) {
-        result.output_press = output_only_modifier_event{};
+        result.press_tracking = output_only_modifier_event{};
       }
 
       if (auto v = pqrs::json::find_json(json, "event")) {
@@ -160,12 +162,12 @@ public:
   }
 
   [[nodiscard]] bool get_output_only_modifier() const {
-    return std::holds_alternative<output_only_modifier_event>(parameters_.output_press) ||
+    return std::holds_alternative<output_only_modifier_event>(parameters_.press_tracking) ||
            is_deferred_modifier_press(get_output_press_id());
   }
 
   [[nodiscard]] const output_press_id& get_output_press_id() const {
-    return event_queue::get_output_press_id(parameters_.output_press);
+    return event_queue::get_output_press_id(parameters_.press_tracking);
   }
 
   [[nodiscard]] output_press_id get_associated_output_press_id() const {
@@ -173,7 +175,7 @@ public:
   }
 
   [[nodiscard]] const modifier_suppression_event* get_modifier_suppression() const {
-    return std::get_if<modifier_suppression_event>(&parameters_.output_press);
+    return std::get_if<modifier_suppression_event>(&parameters_.press_tracking);
   }
 
   [[nodiscard]] const event& get_event() const {

@@ -794,7 +794,7 @@ private:
               .event_type = e->get_event_type(),
               .event_integer_value = e->get_event_integer_value(),
               .state = e->get_state(),
-              .output_press = *press,
+              .press_tracking = *press,
           });
 
           merged_input_event_queue_->push_back_entry(qe);
@@ -827,7 +827,7 @@ private:
         .event = event,
         .event_type = event_type,
         .state = event_queue::state::original,
-        .output_press = *press,
+        .press_tracking = *press,
     });
 
     merged_input_event_queue_->push_back_entry(entry);

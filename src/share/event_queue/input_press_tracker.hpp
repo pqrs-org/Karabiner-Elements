@@ -55,8 +55,8 @@ public:
             .event_time_stamp = boundary.event_time_stamp,
             .event = event(key),
             .event_type = event_type::key_up,
-            .output_press = id,
             .interrupted = true,
+            .press_tracking = id,
         });
       }
     }
