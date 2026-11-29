@@ -104,7 +104,6 @@ public:
 
           from_mandatory_modifiers_ = from_mandatory_modifiers;
           device_id_ = front_input_event.get_device_id();
-          original_event_ = front_input_event.get_original_event();
           weak_output_event_queue_ = output_event_queue;
 
           return manipulate_result::manipulated;
@@ -162,7 +161,6 @@ private:
           .device_id = device_id_,
           .time_stamp = event_time_stamp,
           .delay = time_stamp_delay,
-          .original_event = original_event_,
           .queue = queue,
       };
       pipeline_output_state::with_suppressed_regular_modifiers(
@@ -177,7 +175,6 @@ private:
                 .event_time_stamp = t,
                 .event = event_queue::event(pointing_motion),
                 .event_type = event_type::single,
-                .original_event = original_event_,
                 .state = event_queue::state::manipulated,
             });
           });
@@ -192,7 +189,6 @@ private:
 
   std::shared_ptr<std::unordered_set<modifier_flag>> from_mandatory_modifiers_;
   device_id device_id_{0};
-  event_queue::event original_event_;
   std::weak_ptr<event_queue::queue> weak_output_event_queue_;
 };
 } // namespace krbn::manipulator::manipulators::mouse_motion_to_scroll

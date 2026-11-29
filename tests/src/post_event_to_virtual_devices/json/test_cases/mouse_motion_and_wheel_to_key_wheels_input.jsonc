@@ -6,7 +6,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 5 } },
         "event_time_stamp": { "time_stamp": 100 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 5 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // The other axis joins 40ms later without getting a separate deadline.
     {
@@ -14,7 +14,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 5, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 140 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 5, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Advance to 1ms before the shared deadline.
     { "action": "invoke_dispatcher", "time_stamp": 199 },
@@ -28,7 +28,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 2, "horizontal_wheel": 2 } },
         "event_time_stamp": { "time_stamp": 300 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 2, "horizontal_wheel": 2 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Discard both subthreshold totals without output.
     { "action": "invoke_dispatcher", "time_stamp": 400 },
@@ -38,7 +38,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 10, "horizontal_wheel": 2 } },
         "event_time_stamp": { "time_stamp": 500 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 10, "horizontal_wheel": 2 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Emit only up_arrow and discard the horizontal remainder.
     { "action": "invoke_dispatcher", "time_stamp": 600 },
@@ -49,7 +49,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 5, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 1100 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 5, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // The other axis joins 40ms later without getting a separate deadline.
     {
@@ -57,7 +57,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 5 } },
         "event_time_stamp": { "time_stamp": 1140 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 5 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Advance to 1ms before the shared deadline.
     { "action": "invoke_dispatcher", "time_stamp": 1199 },

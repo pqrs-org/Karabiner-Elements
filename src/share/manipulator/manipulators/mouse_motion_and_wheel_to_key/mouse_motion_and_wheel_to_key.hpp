@@ -195,7 +195,6 @@ public:
                                   .condition_context = condition_context,
                                   .front_input_event = front_input_event,
                                   .output_session = output_session,
-                                  .original_event = front_input_event.get_original_event(),
                                   .output = output_event_queue,
                                   .output_time_stamp = front_input_event.get_event_time_stamp().get_time_stamp() + pqrs::osx::chrono::make_absolute_time_duration(sampling_interval_),
                                   .output_modifiers = pipeline_output_state::capture_modifier_snapshot(*output_event_queue, std::move(output_modifiers)),
@@ -237,7 +236,6 @@ public:
           .event = event_queue::event(remaining),
           .event_type = front_input_event.get_event_type(),
           .event_integer_value = front_input_event.get_event_integer_value(),
-          .original_event = front_input_event.get_original_event(),
           .state = event_queue::state::manipulated,
           .lazy = front_input_event.get_lazy(),
       });
@@ -315,7 +313,6 @@ private:
     conditions::condition_context condition_context;
     event_queue::entry front_input_event;
     std::shared_ptr<const pipeline_output_state::session> output_session;
-    event_queue::event original_event;
     std::weak_ptr<event_queue::queue> output;
     absolute_time_point output_time_stamp;
     pipeline_output_state::modifier_snapshot output_modifiers;
@@ -422,7 +419,12 @@ private:
       absolute_time_duration delay(0);
       bool emitted = false;
       {
-        pipeline_output_state::scoped_modifier_snapshot modifiers(window.output_modifiers, time_stamp, delay, window.original_event, queue);
+        const auto press = std::make_shared<const event_queue::output_press>();
+        pipeline_output_state::scoped_modifier_snapshot modifiers(window.output_modifiers,
+                                                                    time_stamp,
+                                                                    delay,
+                                                                    queue,
+                                                                    press);
 
         // Wheel directions are evaluated independently, horizontal before
         // vertical.
@@ -434,8 +436,9 @@ private:
                                         window.condition_context.device_id,
                                         time_stamp,
                                         delay,
-                                        window.original_event,
-                                        queue);
+                                        queue,
+                                        false,
+                                        press);
           emitted |= delay != previous_delay;
         }
       }

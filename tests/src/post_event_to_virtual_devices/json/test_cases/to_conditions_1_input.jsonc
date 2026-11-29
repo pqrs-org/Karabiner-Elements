@@ -4,6 +4,6 @@
         "event": { "momentary_switch_event": { "key_code": "f12" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 2 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "f12" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     }
 ]

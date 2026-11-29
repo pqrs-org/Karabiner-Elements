@@ -397,7 +397,6 @@ public:
                             .event_time_stamp = front_input_event.get_event_time_stamp(),
                             .event = event_queue::event::make_stop_keyboard_repeat_event(),
                             .event_type = event_type::single,
-                            .original_event = front_input_event.get_original_event(),
                             .state = event_queue::state::virtual_event,
                             .lazy = true,
                         });

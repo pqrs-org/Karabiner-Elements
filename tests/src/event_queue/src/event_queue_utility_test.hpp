@@ -416,14 +416,14 @@ void run_event_queue_utility_test() {
       auto entries = std::make_shared<std::vector<krbn::event_queue::not_null_const_entry_ptr_t>>();
       auto pressed_keys_manager = std::make_shared<krbn::pressed_keys_manager>();
 
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 100, a_event, key_down, a_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 200, a_event, key_up, a_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 300, b_event, key_down, b_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 400, b_event, key_up, b_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 500, mute_event, key_down, mute_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 600, mute_event, key_up, mute_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 700, button2_event, key_down, button2_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 800, button2_event, key_up, button2_event);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 100, a_event, key_down);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 200, a_event, key_up);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 300, b_event, key_down);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 400, b_event, key_up);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 500, mute_event, key_down);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 600, mute_event, key_up);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 700, button2_event, key_down);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 800, button2_event, key_up);
 
       entries = krbn::event_queue::utility::insert_device_keys_and_pointing_buttons_are_released_event(entries,
                                                                                                        krbn::device_id(1),
@@ -470,8 +470,8 @@ void run_event_queue_utility_test() {
       auto entries = std::make_shared<std::vector<krbn::event_queue::not_null_const_entry_ptr_t>>();
       auto pressed_keys_manager = std::make_shared<krbn::pressed_keys_manager>();
 
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 100, a_event, key_down, a_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 2, 200, a_event, key_up, a_event);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 100, a_event, key_down);
+      PUSH_BACK_ENTRY_PTR((*entries), 2, 200, a_event, key_up);
 
       entries = krbn::event_queue::utility::insert_device_keys_and_pointing_buttons_are_released_event(entries,
                                                                                                        krbn::device_id(1),
@@ -487,10 +487,10 @@ void run_event_queue_utility_test() {
       auto entries = std::make_shared<std::vector<krbn::event_queue::not_null_const_entry_ptr_t>>();
       auto pressed_keys_manager = std::make_shared<krbn::pressed_keys_manager>();
 
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 100, a_event, key_down, a_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 200, b_event, key_down, b_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 300, b_event, key_up, b_event);
-      PUSH_BACK_ENTRY_PTR((*entries), 1, 400, a_event, key_up, a_event);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 100, a_event, key_down);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 200, b_event, key_down);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 300, b_event, key_up);
+      PUSH_BACK_ENTRY_PTR((*entries), 1, 400, a_event, key_up);
 
       entries = krbn::event_queue::utility::insert_device_keys_and_pointing_buttons_are_released_event(entries,
                                                                                                        krbn::device_id(1),

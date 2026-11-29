@@ -39,6 +39,7 @@ public:
     device_ungrabbed,
     caps_lock_state_changed,
     pointing_device_event_from_event_tap,
+    scroll_event_from_event_tap,
     frontmost_application_changed,
     input_source_changed,
     system_preferences_properties_changed,
@@ -69,6 +70,7 @@ public:
                                pqrs::osx::system_preferences::properties,                // For system_preferences_properties_changed
                                virtual_hid_devices_state,                                // For virtual_hid_devices_state_changed
                                released_device_output,                                   // For device_keys_and_pointing_buttons_are_released
+                               std::optional<momentary_switch_event>,                   // For type::pointing_device_event_from_event_tap
                                std::monostate>;                                          // For virtual events
 
   event() = default;
@@ -124,6 +126,17 @@ public:
         }
       }
     } catch (...) {
+    }
+
+    if (result.type_ == type::pointing_device_event_from_event_tap) {
+      if (const auto* button = result.get_if<momentary_switch_event>();
+          button && button->pointing_button()) {
+        return make_pointing_device_event_from_event_tap_event(*button);
+      }
+      return make_pointing_device_event_from_event_tap_event();
+    }
+    if (result.type_ == type::scroll_event_from_event_tap) {
+      return make_scroll_event_from_event_tap_event();
     }
 
     return result;
@@ -245,11 +258,17 @@ public:
         }
         break;
 
+      case type::pointing_device_event_from_event_tap:
+        if (const auto* button = get_pointing_button_from_event_tap()) {
+          json["momentary_switch_event"] = *button;
+        }
+        break;
+
+      case type::scroll_event_from_event_tap:
       case type::stop_keyboard_repeat:
       case type::cgeventtap_fallback_secure_input_started:
       case type::device_grabbed:
       case type::device_ungrabbed:
-      case type::pointing_device_event_from_event_tap:
         break;
     }
 
@@ -377,8 +396,23 @@ public:
     return e;
   }
 
-  static event make_pointing_device_event_from_event_tap_event() {
-    return make_virtual_event(type::pointing_device_event_from_event_tap);
+  static event make_pointing_device_event_from_event_tap_event(
+      std::optional<momentary_switch_event> button = std::nullopt) {
+    auto result = make_virtual_event(type::pointing_device_event_from_event_tap);
+    // Keep observed buttons separate from ordinary input that updates queue state.
+    result.value_ = button;
+    return result;
+  }
+
+  static event make_scroll_event_from_event_tap_event() {
+    return make_virtual_event(type::scroll_event_from_event_tap);
+  }
+
+  [[nodiscard]] const momentary_switch_event* get_pointing_button_from_event_tap() const {
+    if (const auto* button = get_if<std::optional<momentary_switch_event>>(); button && *button) {
+      return &button->value();
+    }
+    return nullptr;
   }
 
   static event make_frontmost_application_changed_event(const application& application) {
@@ -570,6 +604,7 @@ private:
       TO_C_STRING(device_ungrabbed);
       TO_C_STRING(caps_lock_state_changed);
       TO_C_STRING(pointing_device_event_from_event_tap);
+      TO_C_STRING(scroll_event_from_event_tap);
       TO_C_STRING(frontmost_application_changed);
       TO_C_STRING(input_source_changed);
       TO_C_STRING(system_preferences_properties_changed);
@@ -608,6 +643,7 @@ private:
     TO_TYPE(device_ungrabbed);
     TO_TYPE(caps_lock_state_changed);
     TO_TYPE(pointing_device_event_from_event_tap);
+    TO_TYPE(scroll_event_from_event_tap);
     TO_TYPE(frontmost_application_changed);
     TO_TYPE(input_source_changed);
     TO_TYPE(system_preferences_properties_changed);

@@ -59,7 +59,6 @@ static inline not_null_entries_ptr_t make_entries(pqrs::not_null_shared_ptr_t<de
           .event_time_stamp = event_time_stamp(*pointing_motion_time_stamp),
           .event = event,
           .event_type = event_type::single,
-          .original_event = event,
           .state = state::original,
       });
       result->push_back(e);
@@ -93,7 +92,6 @@ static inline not_null_entries_ptr_t make_entries(pqrs::not_null_shared_ptr_t<de
               .event = event,
               .event_type = v.get_integer_value() ? event_type::key_down : event_type::key_up,
               .event_integer_value = event_integer_value::value_t(v.get_integer_value()),
-              .original_event = event,
               .state = state::original,
           });
           result->push_back(e);
@@ -144,7 +142,6 @@ static inline not_null_entries_ptr_t make_entries(pqrs::not_null_shared_ptr_t<de
               .event_time_stamp = event_time_stamp(v.get_time_stamp()),
               .event = event,
               .event_type = event_type::single,
-              .original_event = event,
               .state = state::virtual_event,
           });
           result->push_back(e);
@@ -162,7 +159,6 @@ static inline not_null_entries_ptr_t make_entries(pqrs::not_null_shared_ptr_t<de
                   .event_time_stamp = event_time_stamp(v.get_time_stamp()),
                   .event = event,
                   .event_type = pair.second,
-                  .original_event = event,
                   .state = state::original,
               });
               result->push_back(e);
@@ -204,7 +200,6 @@ static inline not_null_entries_ptr_t insert_device_keys_and_pointing_buttons_are
                 .event_time_stamp = entry->get_event_time_stamp(),
                 .event = event,
                 .event_type = event_type::single,
-                .original_event = event,
                 .state = state::virtual_event,
             });
             result->push_back(e);

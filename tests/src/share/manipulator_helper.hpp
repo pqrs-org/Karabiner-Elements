@@ -1,6 +1,7 @@
 #pragma once
 
 #include "event_queue.hpp"
+#include "event_queue/input_press_tracker.hpp"
 #include "json_utility.hpp"
 #include "manipulator/condition_factory.hpp"
 #include "manipulator/manipulator_factory.hpp"
@@ -161,11 +162,12 @@ public:
       });
 
       bool pause_manipulation = false;
+      event_queue::input_press_tracker input_presses;
 
       std::ifstream ifs(test["input_event_queue"].get<std::string>());
       expect(static_cast<bool>(ifs));
       for (const auto& j : json_utility::parse_jsonc(ifs)) {
-        enqueue_to_dispatcher([this, core_configuration, connector, event_queues, post_event_to_virtual_devices_manipulator, j, &pause_manipulation] {
+        enqueue_to_dispatcher([this, core_configuration, connector, event_queues, post_event_to_virtual_devices_manipulator, j, &pause_manipulation, &input_presses] {
           if (auto s = pqrs::json::find<std::string>(j, "action")) {
             if (*s == "invalidate_manipulators") {
               connector->invalidate_manipulators();
@@ -207,11 +209,25 @@ public:
             }
 
           } else {
-            auto e = event_queue::entry::make_from_json(j);
+            auto parameters = event_queue::entry::make_parameters_from_json(j);
+            if (parameters.event.get_type() == event_queue::event::type::device_ungrabbed ||
+                parameters.event.get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
+              input_presses.erase_device(parameters.device_id);
+            }
+            if (auto press = input_presses.track(parameters.device_id,
+                                                  parameters.event,
+                                                  parameters.event_type)) {
+              if (auto* modifier = std::get_if<event_queue::output_only_modifier_event>(&parameters.output_press)) {
+                modifier->output_press_id = *press;
+              } else {
+                parameters.output_press = *press;
+              }
+            }
 
-            event_queues->front()->push_back_entry(e);
+            // Some fixtures deliberately inject an unmatched release.
+            event_queues->front()->emplace_back_entry(parameters);
 
-            advance_now(pqrs::osx::chrono::make_milliseconds(e.get_event_time_stamp().get_time_stamp() - absolute_time_point(0)));
+            advance_now(pqrs::osx::chrono::make_milliseconds(parameters.event_time_stamp.get_time_stamp() - absolute_time_point(0)));
 
             if (!pause_manipulation) {
               if (core_configuration->get_global_configuration().get_reorder_same_timestamp_input_events_to_prioritize_modifiers()) {

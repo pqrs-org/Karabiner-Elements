@@ -84,7 +84,6 @@ int main() {
             .event_time_stamp = event_time_stamp(time_stamp),
             .event = value,
             .event_type = type,
-            .original_event = value,
         });
         connector.manipulate(time_stamp,
                              configuration);
@@ -169,7 +168,6 @@ int main() {
           .event_time_stamp = event_time_stamp(time_stamp),
           .event = value,
           .event_type = type,
-          .original_event = value,
       });
       connector.manipulate(time_stamp,
                            configuration);
@@ -301,7 +299,6 @@ int main() {
           .event_time_stamp = krbn::event_queue::event_time_stamp(krbn::absolute_time_point(0)),
           .event = e,
           .event_type = event_type,
-          .original_event = e,
           .state = krbn::event_queue::state::original,
       });
 

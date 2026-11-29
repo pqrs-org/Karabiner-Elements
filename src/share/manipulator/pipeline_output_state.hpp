@@ -23,9 +23,8 @@ class base;
 // Select which pending modifier key_up events can be sent early. A remapping
 // may keep its generated modifiers pressed for key repeat. Releasing them
 // before an unrelated key or click keeps those modifiers off the new output.
-// The exception scopes recognize press ancestry. When either press ID is
-// missing, they use the current stage's pending replacement trigger or the
-// device ID and original event for ordinary output.
+// The exception scopes recognize press ancestry and the current stage's
+// pending replacement trigger.
 enum class deferred_modifier_key_up_event_scope {
   // Before starting a new output operation, release every modifier eligible
   // for early release, including modifiers from the same source.
@@ -111,9 +110,9 @@ public:
     event_queue::output_press_id press;
     if (auto key = event.get_if<momentary_switch_event>(); key && key->valid() && !key->logitech_hidpp_button()) {
       if (policy.output_only_modifier && key->modifier_flag()) {
-        press = policy.defers_modifier_release ? make_deferred_modifier_press_id(parent) : parent;
-      } else if (parent || (!key->modifier_flag() && !key->pointing_button())) {
-        // Keep the input's modifier association through button and modifier remappings.
+        const auto associated_press = parent ? parent : std::make_shared<const event_queue::output_press>();
+        press = policy.defers_modifier_release ? make_deferred_modifier_press_id(associated_press) : associated_press;
+      } else {
         press = std::make_shared<const event_queue::output_press>(parent);
       }
     }
@@ -162,7 +161,6 @@ public:
     krbn::device_id device_id;
     const event_queue::event_time_stamp& time_stamp;
     absolute_time_duration& delay;
-    const event_queue::event& original_event;
     event_queue::queue& queue;
     event_queue::output_press_id output_press_id;
 
@@ -174,7 +172,6 @@ public:
           .device_id = input.get_device_id(),
           .time_stamp = input.get_event_time_stamp(),
           .delay = delay,
-          .original_event = input.get_original_event(),
           .queue = queue,
           .output_press_id = input.get_associated_output_press_id(),
       };
@@ -190,7 +187,6 @@ public:
         .device_id = context.device_id,
         .event = event,
         .event_type = event_type::key_down,
-        .original_event = context.original_event,
         .state = event_queue::state::manipulated,
         .lazy = lazy,
         .output_press = output_press,
@@ -210,7 +206,6 @@ public:
     krbn::device_id device_id;
     const event_queue::event_time_stamp& event_time_stamp;
     absolute_time_duration& time_stamp_delay;
-    const event_queue::event& original_event;
     event_queue::queue& output_event_queue;
     modifier_report report{modifier_report::next_sync};
     event_queue::output_press_event output_press;
@@ -227,7 +222,6 @@ public:
           .event_time_stamp = t,
           .event = event,
           .event_type = event_type,
-          .original_event = parameters.original_event,
           .state = event_queue::state::manipulated,
           .lazy = is_lazy(parameters.report),
           .output_press = parameters.output_press,
@@ -289,9 +283,10 @@ public:
 
       const bool preserve_fn = policy.keep_pressed && policy.preserve_fn &&
                                modifier.make_modifier_flag() == modifier_flag::fn;
+      const auto associated_press = context.output_press_id ? context.output_press_id : std::make_shared<const event_queue::output_press>();
       const auto press = policy.keep_pressed && policy.output_only && (modifier.caps_lock() || modifier.make_modifier_flag())
-                             ? make_deferred_modifier_press_id(context.output_press_id)
-                             : context.output_press_id;
+                             ? make_deferred_modifier_press_id(associated_press)
+                             : associated_press;
       const auto output_press = make_output_press_event(press, policy.output_only);
       post_modifier(post_modifier_parameters{
           .momentary_switch_event = modifier,
@@ -299,7 +294,6 @@ public:
           .device_id = context.device_id,
           .event_time_stamp = context.time_stamp,
           .time_stamp_delay = context.delay,
-          .original_event = context.original_event,
           .output_event_queue = context.queue,
           .report = policy.press_report,
           .output_press = output_press,
@@ -310,7 +304,6 @@ public:
               .device_id = context.device_id,
               .event = event,
               .event_type = type,
-              .original_event = context.original_event,
               .state = event_queue::state::manipulated,
               .lazy = !preserve_fn,
               .output_press = output_press,
@@ -335,7 +328,6 @@ public:
           .device_id = context.device_id,
           .event_time_stamp = context.time_stamp,
           .time_stamp_delay = context.delay,
-          .original_event = context.original_event,
           .output_event_queue = context.queue,
       });
     };
@@ -536,13 +528,13 @@ public:
     scoped_modifier_snapshot(const modifier_snapshot& snapshot,
                              const event_queue::event_time_stamp& time_stamp,
                              absolute_time_duration& delay,
-                             const event_queue::event& original_event,
-                             event_queue::queue& queue)
+                             event_queue::queue& queue,
+                             const event_queue::output_press_id& press_id)
         : flags_(snapshot.flags),
           time_stamp_(time_stamp),
           delay_(delay),
-          original_event_(original_event),
-          queue_(queue) {
+          queue_(queue),
+          press_id_(press_id ? press_id : std::make_shared<const event_queue::output_press>()) {
       for (const auto& press : snapshot.generated_presses) {
         if (queue_.is_output_only_modifier_pressed(press)) {
           active_generated_flags_.insert(press.modifier);
@@ -583,9 +575,10 @@ public:
             .device_id = flag.get_device_id(),
             .event_time_stamp = time_stamp_,
             .time_stamp_delay = delay_,
-            .original_event = original_event_,
             .output_event_queue = queue_,
-            .output_press = make_output_press_event({}, active_generated_flags_.contains(flag.get_modifier_flag())),
+            .output_press = active_generated_flags_.contains(flag.get_modifier_flag())
+                                ? make_output_press_event(press_id_, true)
+                                : event_queue::output_press_event{},
         });
       }
     }
@@ -594,8 +587,8 @@ public:
     std::unordered_set<modifier_flag> active_generated_flags_;
     const event_queue::event_time_stamp& time_stamp_;
     absolute_time_duration& delay_;
-    const event_queue::event& original_event_;
     event_queue::queue& queue_;
+    event_queue::output_press_id press_id_;
     std::vector<modifier_flag_manager::active_modifier_flag> restore_;
   };
 
@@ -718,23 +711,18 @@ public:
         change = std::move(output.suppressed_mandatory_modifiers.extract(modifier).mapped());
       } else {
         if (generated) {
-          if (origin.output_press_id) {
-            for (const auto& press : queue.capture_output_only_modifier_presses({modifier}, origin)) {
-              if (press.release_id) {
-                if (auto release = press.release_id->lock()) {
-                  change.release_ids.insert(std::move(release));
-                }
-              } else {
-                change.untracked_presses.push_back(press.origin.output_press_id);
+          for (const auto& press : queue.capture_output_only_modifier_presses({modifier}, origin)) {
+            if (press.release_id) {
+              if (auto release = press.release_id->lock()) {
+                change.release_ids.insert(std::move(release));
               }
+            } else {
+              change.untracked_presses.push_back(press.origin.output_press_id);
             }
-            if (change.release_ids.empty() && change.untracked_presses.empty()) {
-              // The modifier on this press can already be gone while another press still holds it.
-              continue;
-            }
-          } else {
-            change.release_ids = queue.find_deferred_modifier_releases(origin,
-                                                                       {modifier});
+          }
+          if (change.release_ids.empty() && change.untracked_presses.empty()) {
+            // The modifier on this press can already be gone while another press still holds it.
+            continue;
           }
           if (!change.release_ids.empty()) {
             change.suppression_id = std::make_shared<const event_queue::modifier_suppression>();
@@ -780,7 +768,6 @@ public:
         type,
         event_queue::output_press_origin{
             .device_id = context.device_id,
-            .original_event = context.original_event,
             .output_press_id = context.output_press_id,
         },
         context.queue,
@@ -803,7 +790,6 @@ public:
               .device_id = source.device_id,
               .event_time_stamp = context.time_stamp,
               .time_stamp_delay = context.delay,
-              .original_event = source.original_event,
               .output_event_queue = context.queue,
               .output_press = std::move(output_press),
           });
@@ -910,8 +896,8 @@ public:
       scoped_modifier_snapshot snapshot(value.key_down_modifiers,
                                         context.time_stamp,
                                         context.delay,
-                                        context.original_event,
-                                        context.queue);
+                                        context.queue,
+                                        context.output_press_id);
       emit(modifiers == extra_output_modifiers::key_down_snapshot ? &snapshot.get_flags() : nullptr);
     }
   }
@@ -1202,22 +1188,26 @@ public:
   }
 
   void cancel_to_if_alone(const event_queue::entry& input) {
-    const bool from_event_tap = input.get_event().get_type() == event_queue::event::type::pointing_device_event_from_event_tap;
-    const auto& event = from_event_tap ? input.get_original_event() : input.get_event();
+    const auto& event = input.get_event();
+    const auto* tap_button = event.get_pointing_button_from_event_tap();
+    const bool tap_scroll = event.get_type() == event_queue::event::type::scroll_event_from_event_tap;
     const auto motion = event.get_pointing_motion();
-    if (!(input.get_event_type() == event_type::key_down && event.get_if<momentary_switch_event>()) &&
+    if (!tap_scroll &&
+        !(input.get_event_type() == event_type::key_down && (tap_button || event.get_if<momentary_switch_event>())) &&
         !(motion && (motion->get_vertical_wheel() != 0 || motion->get_horizontal_wheel() != 0))) {
       return;
     }
 
-    const auto source = from_event_tap
-                            ? manipulators::from_event(input.get_device_id(),
-                                                       event,
-                                                       input.get_original_event())
-                            : manipulators::from_event(input);
+    std::optional<manipulators::from_event> source;
+    if (tap_button) {
+      const event_queue::event button(*tap_button);
+      source.emplace(input.get_device_id(), button);
+    } else if (!tap_scroll) {
+      source.emplace(input);
+    }
     for (const auto& [order, matches] : matches_) {
       for (const auto& value : matches) {
-        if (!value->from_event_exists(source)) {
+        if (!source || !value->from_event_exists(*source)) {
           value->get_output().alone = false;
         }
       }
@@ -1260,22 +1250,18 @@ public:
 
     const bool excludes_same_origin = scope == deferred_modifier_key_up_event_scope::except_front_input_event ||
                                       scope == deferred_modifier_key_up_event_scope::except_same_origin;
-    const auto same_origin = [&](const auto& source) {
-      return source.get_device_id() == input.get_device_id() &&
-             source.get_original_event() == input.get_original_event();
-    };
     // Preserve rule order, then match order, including the timestamp delay
     // between releases from different rules.
     for (const auto& [order, matches] : matches_) {
       absolute_time_duration delay(0);
-      auto post_output_releases = [&](output& output, bool same_source) {
+      auto post_output_releases = [&](output& output, bool is_replacement_trigger = false) {
         output.post_early_key_ups(
             input.get_event_time_stamp(),
             delay,
             queue,
             [&](const auto& key_up) {
               const bool same_output = excludes_same_origin &&
-                                       belongs_to_same_output(input, key_up, same_source);
+                                       (is_replacement_trigger || belongs_to_same_output(input, key_up));
               if (same_output && scope == deferred_modifier_key_up_event_scope::except_front_input_event) {
                 return false;
               }
@@ -1284,8 +1270,7 @@ public:
             });
       };
       for (const auto& value : matches) {
-        post_output_releases(value->get_output(),
-                             excludes_same_origin && std::ranges::any_of(value->get_from_events(), same_origin));
+        post_output_releases(value->get_output());
         if (auto replacement = value->get_replacement()) {
           // Forwarding the first trigger keeps the modifiers it just generated.
           // A later press of that key can release them before it is forwarded.
@@ -1302,15 +1287,10 @@ public:
 
 private:
   [[nodiscard]] static bool belongs_to_same_output(const event_queue::entry& input,
-                                                  const pending_key_up& key_up,
-                                                  bool same_source) {
+                                                  const pending_key_up& key_up) {
     const auto pending_origin = event_queue::associated_output_press(event_queue::get_output_press_id(key_up.event.output_press));
     const auto input_origin = input.get_associated_output_press_id();
-    if (pending_origin && input_origin) {
-      return has_output_press_origin(input_origin, pending_origin);
-    }
-
-    return same_source;
+    return pending_origin && has_output_press_origin(input_origin, pending_origin);
   }
 
   [[nodiscard]] static bool has_output_press_origin(const event_queue::output_press_id& press,

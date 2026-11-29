@@ -6,7 +6,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } },
         "event_time_stamp": { "time_stamp": 50 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Latch Fn eligibility and start with 10 of the required 20, due at 200ms.
     {
@@ -14,7 +14,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -10, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 100 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -10, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Release Fn before the window ends; eligibility must remain latched.
     {
@@ -22,7 +22,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } },
         "event_time_stamp": { "time_stamp": 150 },
         "event_type": "key_up",
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Add the remaining 10 after release, still in the original window.
     {
@@ -30,7 +30,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -10, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 160 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -10, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Emit up_arrow from the latched Fn rule.
     { "action": "invoke_dispatcher", "time_stamp": 200 },
@@ -40,7 +40,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 30, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 300 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 30, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Emit plain right_arrow from the fallback rule, without command.
     { "action": "invoke_dispatcher", "time_stamp": 400 },
@@ -51,7 +51,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } },
         "event_time_stamp": { "time_stamp": 650 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Start another subthreshold window, due at 800ms.
     {
@@ -59,7 +59,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -10, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 700 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -10, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Release Fn during sampling.
     {
@@ -67,7 +67,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } },
         "event_time_stamp": { "time_stamp": 740 },
         "event_type": "key_up",
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Repress Fn without resetting the existing window.
     {
@@ -75,7 +75,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } },
         "event_time_stamp": { "time_stamp": 750 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Reach threshold with the second 10; keep the original 800ms deadline.
     {
@@ -83,7 +83,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -10, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 760 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -10, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Emit once from the original window.
     { "action": "invoke_dispatcher", "time_stamp": 800 },
@@ -95,6 +95,6 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } },
         "event_time_stamp": { "time_stamp": 900 },
         "event_type": "key_up",
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } }, "validity": true
+        "lazy": false, "validity": true
     }
 ]

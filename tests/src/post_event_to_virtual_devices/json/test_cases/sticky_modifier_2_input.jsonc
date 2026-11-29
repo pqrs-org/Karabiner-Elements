@@ -5,7 +5,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
         "event_type": "key_down",
         "event_time_stamp": { "time_stamp": 2 },
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // left_shift key_up
@@ -14,7 +14,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
         "event_type": "key_up",
         "event_time_stamp": { "time_stamp": 4 },
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // left_option key_down
@@ -23,7 +23,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_option" } },
         "event_type": "key_down",
         "event_time_stamp": { "time_stamp": 6 },
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_option" } }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // left_option key_up
@@ -32,7 +32,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_option" } },
         "event_type": "key_up",
         "event_time_stamp": { "time_stamp": 8 },
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_option" } }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // right_option key_down
@@ -41,7 +41,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "right_option" } },
         "event_type": "key_down",
         "event_time_stamp": { "time_stamp": 10 },
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "right_option" } }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // tab key_down
@@ -50,7 +50,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "tab" } },
         "event_type": "key_down",
         "event_time_stamp": { "time_stamp": 12 },
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "tab" } }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // tab key_up
@@ -59,7 +59,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "tab" } },
         "event_type": "key_up",
         "event_time_stamp": { "time_stamp": 14 },
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "tab" } }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // spacebar key_down
@@ -68,7 +68,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "spacebar" } },
         "event_type": "key_down",
         "event_time_stamp": { "time_stamp": 16 },
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "spacebar" } }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // spacebar key_up
@@ -77,6 +77,6 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "spacebar" } },
         "event_type": "key_up",
         "event_time_stamp": { "time_stamp": 18 },
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "spacebar" } }, "validity": true
+        "lazy": false, "validity": true
     }
 ]

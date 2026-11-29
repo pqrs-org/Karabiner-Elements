@@ -6,7 +6,7 @@
 
 namespace krbn::event_queue {
 
-// A generated press and its matching release share this identity.
+// A press and its matching release share this identity.
 struct output_press final {
   enum class kind {
     key,

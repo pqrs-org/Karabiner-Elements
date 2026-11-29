@@ -124,6 +124,12 @@ public:
 
   [[nodiscard]] static std::optional<std::pair<event_type, event_queue::event>> make_event(CGEventType type,
                                                                                            CGEventRef event) {
+    const auto pointing_button = [](event_type type, pqrs::hid::usage::value_t button) {
+      return std::make_pair(type,
+                            event_queue::event::make_pointing_device_event_from_event_tap_event(
+                                momentary_switch_event(pqrs::hid::usage_page::button, button)));
+    };
+
     switch (type) {
       case kCGEventKeyDown:
         if (auto e = make_momentary_switch_event(event)) {
@@ -164,49 +170,33 @@ public:
         break;
 
       case kCGEventLeftMouseDown:
-        return std::make_pair(event_type::key_down,
-                              event_queue::event(momentary_switch_event(pqrs::hid::usage_page::button,
-                                                                        pqrs::hid::usage::button::button_1)));
+        return pointing_button(event_type::key_down, pqrs::hid::usage::button::button_1);
 
       case kCGEventLeftMouseUp:
-        return std::make_pair(event_type::key_up,
-                              event_queue::event(momentary_switch_event(pqrs::hid::usage_page::button,
-                                                                        pqrs::hid::usage::button::button_1)));
+        return pointing_button(event_type::key_up, pqrs::hid::usage::button::button_1);
 
       case kCGEventRightMouseDown:
-        return std::make_pair(event_type::key_down,
-                              event_queue::event(momentary_switch_event(pqrs::hid::usage_page::button,
-                                                                        pqrs::hid::usage::button::button_2)));
+        return pointing_button(event_type::key_down, pqrs::hid::usage::button::button_2);
 
       case kCGEventRightMouseUp:
-        return std::make_pair(event_type::key_up,
-                              event_queue::event(momentary_switch_event(pqrs::hid::usage_page::button,
-                                                                        pqrs::hid::usage::button::button_2)));
+        return pointing_button(event_type::key_up, pqrs::hid::usage::button::button_2);
 
       case kCGEventOtherMouseDown:
-        return std::make_pair(event_type::key_down,
-                              event_queue::event(momentary_switch_event(pqrs::hid::usage_page::button,
-                                                                        pqrs::hid::usage::button::button_3)));
+        return pointing_button(event_type::key_down, pqrs::hid::usage::button::button_3);
 
       case kCGEventOtherMouseUp:
-        return std::make_pair(event_type::key_up,
-                              event_queue::event(momentary_switch_event(pqrs::hid::usage_page::button,
-                                                                        pqrs::hid::usage::button::button_3)));
+        return pointing_button(event_type::key_up, pqrs::hid::usage::button::button_3);
 
       case kCGEventMouseMoved:
       case kCGEventLeftMouseDragged:
       case kCGEventRightMouseDragged:
       case kCGEventOtherMouseDragged:
         return std::make_pair(event_type::single,
-                              event_queue::event(pointing_motion()));
+                              event_queue::event::make_pointing_device_event_from_event_tap_event());
 
-      case kCGEventScrollWheel: {
-        // Set non-zero value for `manipulator::manipulators::base::unset_alone_if_needed`.
-        pointing_motion pointing_motion;
-        pointing_motion.set_vertical_wheel(1);
+      case kCGEventScrollWheel:
         return std::make_pair(event_type::single,
-                              event_queue::event(pointing_motion));
-      }
+                              event_queue::event::make_scroll_event_from_event_tap_event());
 
       case kCGEventNull:
       case kCGEventTabletPointer:

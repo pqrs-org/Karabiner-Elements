@@ -4,29 +4,25 @@
         "device_id": 1,
         "event_time_stamp": { "time_stamp": 100 },
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "event_type": "key_down",
-        "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } }
+        "event_type": "key_down"
     },
     {
         "device_id": 1,
         "event_time_stamp": { "time_stamp": 200 },
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "event_type": "key_up",
-        "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } }
+        "event_type": "key_up"
     },
     // b -> Shift+d -> left_option. The downstream Shift+left_option rule emits g.
     {
         "device_id": 1,
         "event_time_stamp": { "time_stamp": 300 },
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
-        "event_type": "key_down",
-        "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } }
+        "event_type": "key_down"
     },
     {
         "device_id": 1,
         "event_time_stamp": { "time_stamp": 400 },
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
-        "event_type": "key_up",
-        "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } }
+        "event_type": "key_up"
     }
 ]

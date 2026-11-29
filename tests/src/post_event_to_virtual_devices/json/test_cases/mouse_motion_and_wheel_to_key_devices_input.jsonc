@@ -6,7 +6,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 1, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 100 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 1, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Device 2 independently reaches threshold; its deadline is 240ms.
     {
@@ -14,7 +14,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 140 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Device 1 must not borrow device 2's delta to reach threshold.
     { "action": "invoke_dispatcher", "time_stamp": 200 },
@@ -27,7 +27,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 500 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Device 2 reaches threshold in the opposite direction, due at 640ms.
     {
@@ -35,7 +35,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": -2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 540 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": -2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Run both overdue windows together; preserve deadline order, not device map order.
     { "action": "invoke_dispatcher", "time_stamp": 800 }

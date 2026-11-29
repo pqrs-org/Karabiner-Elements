@@ -25,7 +25,6 @@ public:
     krbn::event_type event_type{krbn::event_type::key_down};
     // Some HID events carry a value, such as the sum of buttons pressed on a foot pedal.
     std::optional<event_integer_value::value_t> event_integer_value;
-    krbn::event_queue::event original_event;
     // Once an event is manipulated, it keeps that state across pipeline stages.
     krbn::event_queue::state state{krbn::event_queue::state::original};
     // Apply modifier state now and let a later output event synchronize it to HID.
@@ -53,6 +52,10 @@ public:
   }
 
   static entry make_from_json(const nlohmann::json& json) {
+    return entry(make_parameters_from_json(json));
+  }
+
+  static parameters make_parameters_from_json(const nlohmann::json& json) {
     parameters result;
 
     if (json.is_object()) {
@@ -91,13 +94,9 @@ public:
       if (auto v = pqrs::json::find_json(json, "event_integer_value")) {
         result.event_integer_value = v->value().get<event_integer_value::value_t>();
       }
-
-      if (auto v = pqrs::json::find_json(json, "original_event")) {
-        result.original_event = event::make_from_json(v->value());
-      }
     }
 
-    return entry(result);
+    return result;
   }
 
   // Methods
@@ -189,12 +188,6 @@ public:
     return parameters_.event_integer_value;
   }
 
-  [[nodiscard]] const event& get_original_event() const {
-    // We don't have to use mutex since there is not setter.
-
-    return parameters_.original_event;
-  }
-
   nlohmann::json to_json() const {
     auto json = nlohmann::json({
         {"device_id", type_safe::get(get_device_id())},
@@ -204,7 +197,6 @@ public:
         {"lazy", get_lazy()},
         {"event", get_event()},
         {"event_type", get_event_type()},
-        {"original_event", get_original_event()},
     });
     if (auto v = get_event_integer_value()) {
       json["event_integer_value"] = get_event_integer_value();
@@ -224,8 +216,7 @@ public:
            get_output_only_modifier() == other.get_output_only_modifier() &&
            get_event() == other.get_event() &&
            get_event_type() == other.get_event_type() &&
-           get_event_integer_value() == other.get_event_integer_value() &&
-           get_original_event() == other.get_original_event();
+           get_event_integer_value() == other.get_event_integer_value();
   }
 
   bool operator!=(const entry& other) const {

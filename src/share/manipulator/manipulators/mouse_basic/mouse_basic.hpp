@@ -173,7 +173,6 @@ public:
               .event = event_queue::event(motion),
               .event_type = front_input_event.get_event_type(),
               .event_integer_value = front_input_event.get_event_integer_value(),
-              .original_event = front_input_event.get_original_event(),
               .state = event_queue::state::manipulated,
               .lazy = front_input_event.get_lazy(),
           });

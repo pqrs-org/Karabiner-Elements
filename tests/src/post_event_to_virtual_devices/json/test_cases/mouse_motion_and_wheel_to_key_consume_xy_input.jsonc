@@ -6,7 +6,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 1, "y": 2, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 100 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 1, "y": 2, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Enable the empty-to xy rule.
     {
@@ -14,7 +14,7 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } },
         "event_time_stamp": { "time_stamp": 120 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Start a window with subthreshold left motion; consume it immediately.
     {
@@ -22,7 +22,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": -1, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 140 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": -1, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Change direction within the same window: consumption is not direction-specific.
     {
@@ -30,14 +30,14 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 1, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 150 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 1, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     {
         "device_id": 1,
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -1, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 160 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -1, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Together these four directions cancel, but none may move the pointer.
     {
@@ -45,7 +45,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 1, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 170 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 1, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // In a mixed report, clear x/y while preserving both wheel components.
     {
@@ -53,7 +53,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": -1, "y": 2, "vertical_wheel": 3, "horizontal_wheel": 4 } },
         "event_time_stamp": { "time_stamp": 180 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": -1, "y": 2, "vertical_wheel": 3, "horizontal_wheel": 4 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // The empty to object produces no key at the deadline.
     { "action": "invoke_dispatcher", "time_stamp": 240 },
@@ -63,6 +63,6 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } },
         "event_time_stamp": { "time_stamp": 300 },
         "event_type": "key_up",
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "apple_vendor_top_case_key_code": "keyboard_fn" } }, "validity": true
+        "lazy": false, "validity": true
     }
 ]

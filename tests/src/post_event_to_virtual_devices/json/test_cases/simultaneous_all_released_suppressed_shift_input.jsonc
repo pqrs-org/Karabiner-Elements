@@ -4,92 +4,79 @@
         "device_id": 2,
         "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
         "event_type": "key_down",
-        "event_time_stamp": {"time_stamp": 1},
-        "original_event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}}
+        "event_time_stamp": {"time_stamp": 1}
     },
     {
         "device_id": 3,
         "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "left_shift"}},
         "event_type": "key_down",
-        "event_time_stamp": {"time_stamp": 2},
-        "original_event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "left_shift"}}
+        "event_time_stamp": {"time_stamp": 2}
     },
     {
         "device_id": 1,
         "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
         "event_type": "key_down",
-        "event_time_stamp": {"time_stamp": 4},
-        "original_event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}}
+        "event_time_stamp": {"time_stamp": 4}
     },
     {
         "device_id": 2,
         "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
         "event_type": "key_down",
-        "event_time_stamp": {"time_stamp": 6},
-        "original_event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}}
+        "event_time_stamp": {"time_stamp": 6}
     },
     {
         "device_id": 1,
         "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
         "event_type": "key_up",
-        "event_time_stamp": {"time_stamp": 10},
-        "original_event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}}
+        "event_time_stamp": {"time_stamp": 10}
     },
     // Device 1 releases a while the simultaneous match still holds b.
     {
         "device_id": 1,
         "event": {"type": "device_keys_and_pointing_buttons_are_released"},
         "event_type": "single",
-        "event_time_stamp": {"time_stamp": 12},
-        "original_event": {"type": "device_keys_and_pointing_buttons_are_released"}
+        "event_time_stamp": {"time_stamp": 12}
     },
     {
         "device_id": 2,
         "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
         "event_type": "key_up",
-        "event_time_stamp": {"time_stamp": 14},
-        "original_event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}}
+        "event_time_stamp": {"time_stamp": 14}
     },
     {
         "device_id": 3,
         "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "left_shift"}},
         "event_type": "key_up",
-        "event_time_stamp": {"time_stamp": 18},
-        "original_event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "left_shift"}}
+        "event_time_stamp": {"time_stamp": 18}
     },
     {
         "device_id": 3,
         "event": {"type": "device_keys_and_pointing_buttons_are_released"},
         "event_type": "single",
-        "event_time_stamp": {"time_stamp": 19},
-        "original_event": {"type": "device_keys_and_pointing_buttons_are_released"}
+        "event_time_stamp": {"time_stamp": 19}
     },
     {
         "device_id": 1,
         "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "e"}},
         "event_type": "key_down",
-        "event_time_stamp": {"time_stamp": 22},
-        "original_event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "e"}}
+        "event_time_stamp": {"time_stamp": 22}
     },
     {
         "device_id": 1,
         "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "e"}},
         "event_type": "key_up",
-        "event_time_stamp": {"time_stamp": 24},
-        "original_event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "e"}}
+        "event_time_stamp": {"time_stamp": 24}
     },
     {
         "device_id": 2,
         "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
         "event_type": "key_up",
-        "event_time_stamp": {"time_stamp": 26},
-        "original_event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}}
+        "event_time_stamp": {"time_stamp": 26}
     },
     {
         "device_id": 2,
         "event": {"type": "device_keys_and_pointing_buttons_are_released"},
         "event_type": "single",
-        "event_time_stamp": {"time_stamp": 27},
-        "original_event": {"type": "device_keys_and_pointing_buttons_are_released"}
+        "event_time_stamp": {"time_stamp": 27}
     }
 ]

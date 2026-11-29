@@ -575,7 +575,6 @@ private:
         .event_time_stamp = event_time_stamp,
         .event = event,
         .event_type = event_type::single,
-        .original_event = event,
         .state = event_queue::state::original,
     });
 
@@ -601,7 +600,6 @@ private:
         .event_time_stamp = event_time_stamp,
         .event = event,
         .event_type = event_type::single,
-        .original_event = event,
         .state = event_queue::state::original,
     });
 

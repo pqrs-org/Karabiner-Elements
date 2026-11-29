@@ -114,7 +114,8 @@ public:
               }
               break;
 
-            case event_queue::event::type::pointing_device_event_from_event_tap: {
+            case event_queue::event::type::pointing_device_event_from_event_tap:
+            case event_queue::event::type::scroll_event_from_event_tap: {
               std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 
               manipulator_store_->output_state.cancel_to_if_alone(front_input_event);

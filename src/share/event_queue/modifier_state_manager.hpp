@@ -12,13 +12,11 @@ namespace krbn::event_queue {
 
 struct output_press_origin final {
   krbn::device_id device_id;
-  event original_event;
   event_queue::output_press_id output_press_id;
 
   [[nodiscard]] static output_press_origin from_entry(const entry& entry) {
     return {
         .device_id = entry.get_device_id(),
-        .original_event = entry.get_original_event(),
         .output_press_id = entry.get_associated_output_press_id(),
     };
   }
@@ -167,7 +165,7 @@ public:
     if (!id) {
       return false;
     }
-    if (auto it = output_only_states_.find({origin.device_id, origin.original_event, associated_output_press(id)}); it != output_only_states_.end()) {
+    if (auto it = output_only_states_.find({origin.device_id, associated_output_press(id)}); it != output_only_states_.end()) {
       auto release = it->second.releases.find(id);
       return release != it->second.releases.end() &&
              release->second.suppressions.contains(suppression_id);
@@ -242,7 +240,6 @@ private:
       std::size_t h = 0;
 
       pqrs::hash::combine(h, value.device_id);
-      pqrs::hash::combine(h, value.original_event);
       pqrs::hash::combine(h, value.output_press_id);
 
       return h;
@@ -251,12 +248,9 @@ private:
 
   template <typename F>
   void for_each_associated_output_state(output_press_origin origin, F visit) const {
-    while (true) {
+    while (origin.output_press_id) {
       if (auto it = output_only_states_.find(origin); it != output_only_states_.end()) {
         visit(it->first, it->second);
-      }
-      if (!origin.output_press_id || !origin.output_press_id->parent) {
-        break;
       }
       origin.output_press_id = origin.output_press_id->parent;
     }
@@ -267,7 +261,12 @@ private:
   }
 
   bool update_output_only_state(const entry& entry) {
-    auto it = output_only_states_.try_emplace(output_press_origin::from_entry(entry)).first;
+    const auto origin = output_press_origin::from_entry(entry);
+    if (!origin.output_press_id) {
+      // Unassociated state changes can affect HID without belonging to a press.
+      return true;
+    }
+    auto it = output_only_states_.try_emplace(origin).first;
 
     auto& state = it->second;
     bool update_modifiers = true;
@@ -403,8 +402,7 @@ private:
 
   // Each queue tracks effective HID output, regular matching, and output-only
   // state grouped by output key press. The output-only state also tracks
-  // pending releases and balances temporary modifier suppressions. Events
-  // without a press ID use their device and original event as the origin.
+  // pending releases and balances temporary modifier suppressions.
   //
   // The modifiers used to match an entry are composed as follows:
   //
@@ -451,10 +449,10 @@ private:
   //     releases:  [shift release ID -> shift]
   // - modifiers for matching b: []
   //     [] from regular_matching_state_
-  //     + [] from output_only_states_ (no entry for original event b)
+  //     + [] from output_only_states_ (no entry for the b press ID)
   //
   // The generated shift belongs to the generated 1 press. The physical b
-  // carries no associated press ID, so its lookup contributes no output-only modifiers.
+  // has an independent press ID, so its lookup contributes no output-only modifiers.
   // Before b is forwarded, the generated shift up clears the HID modifier state
   // and removes its release ID. The state for 1 is erased once it has no
   // modifier flags or pending release bookkeeping. A physically held shift
@@ -475,7 +473,7 @@ private:
   // - output_only_states_:     []
   // - modifiers for matching b: [shift]
   //     [shift] from regular_matching_state_
-  //     + [] from output_only_states_ (no entry for original event b)
+  //     + [] from output_only_states_ (no entry for the b press ID)
   //
   // Pressing physical b while holding 1 therefore matches the second rule and
   // produces y. In contrast, the shift kept pressed solely to accompany the

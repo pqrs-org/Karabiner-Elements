@@ -91,7 +91,6 @@ decltype(auto) post_output(
                                                              device_id device_id,
                                                              const event_queue::event_time_stamp& event_time_stamp,
                                                              absolute_time_duration& time_stamp_delay,
-                                                             const event_queue::event& original_event,
                                                              const event_queue::output_press_id& parent_output_press_id,
                                                              event_queue::queue& output_event_queue) {
   if (current_manipulated_original_event.get_halted()) {
@@ -138,7 +137,6 @@ decltype(auto) post_output(
           .device_id = device_id,
           .time_stamp = event_time_stamp,
           .delay = time_stamp_delay,
-          .original_event = original_event,
           .queue = output_event_queue,
           .output_press_id = output_press.associated_press_id,
       };
@@ -209,7 +207,6 @@ decltype(auto) post_output(
                                           output_device_id,
                                           input.get_event_time_stamp(),
                                           delay,
-                                          input.get_original_event(),
                                           input.get_associated_output_press_id(),
                                           queue);
     if (pipeline_output_state::restores_mandatory_modifiers_after_key_down(definitions)) {
@@ -239,7 +236,6 @@ inline void post_extra_to_events(const to_event_definitions& to_events,
                                  device_id device_id,
                                  const event_queue::event_time_stamp& event_time_stamp,
                                  absolute_time_duration& time_stamp_delay,
-                                 const event_queue::event& original_event,
                                  const event_queue::output_press_id& parent_output_press_id,
                                  event_queue::queue& output_event_queue) {
   if (current_manipulated_original_event.get_halted()) {
@@ -257,7 +253,6 @@ inline void post_extra_to_events(const to_event_definitions& to_events,
                                                 device_id,
                                                 event_time_stamp,
                                                 time_stamp_delay,
-                                                original_event,
                                                 output_event_queue,
                                                 current_manipulated_original_event.transforms_generated_modifier(),
                                                 parent_output_press_id);
@@ -301,7 +296,6 @@ inline void post_extra_output(
                                    context.device_id,
                                    context.time_stamp,
                                    context.delay,
-                                   context.original_event,
                                    context.output_press_id,
                                    context.queue);
             });

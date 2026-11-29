@@ -76,7 +76,6 @@ int main() {
           .event = event,
           .event_type = event_type,
           .event_integer_value = event_integer_value,
-          .original_event = event,
           .state = state,
       });
     };
@@ -353,7 +352,6 @@ int main() {
             .event = event,
             .event_type = event_type,
             .event_integer_value = krbn::event_integer_value::value_t(event_type == krbn::event_type::key_down ? 1 : 0),
-            .original_event = event,
             .state = state_original,
         });
         connector->manipulate(t, core_configuration);

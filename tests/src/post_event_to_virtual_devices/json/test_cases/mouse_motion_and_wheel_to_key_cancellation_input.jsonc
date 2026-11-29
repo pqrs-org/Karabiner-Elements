@@ -6,7 +6,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 100 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Disconnect before the deadline: discard this device's pending motion.
     {
@@ -14,7 +14,7 @@
         "event": { "type": "device_ungrabbed" },
         "event_time_stamp": { "time_stamp": 150 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "device_ungrabbed" }, "validity": true
+        "lazy": false, "validity": true
     },
     // Start a fresh window due at 260ms, independent of the canceled one.
     {
@@ -22,7 +22,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 160 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // The canceled deadline must produce no key.
     { "action": "invoke_dispatcher", "time_stamp": 200 },
@@ -35,7 +35,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 500 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // An ordinary release notification must not cancel pending motion.
     {
@@ -43,7 +43,7 @@
         "event": { "type": "device_keys_and_pointing_buttons_are_released" },
         "event_time_stamp": { "time_stamp": 550 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "device_keys_and_pointing_buttons_are_released" }, "validity": true
+        "lazy": false, "validity": true
     },
     // Accumulate into the existing window; do not move its deadline to 660ms.
     {
@@ -51,7 +51,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 560 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Emit one up_arrow at the original deadline.
     { "action": "invoke_dispatcher", "time_stamp": 600 },
@@ -64,7 +64,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 900 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Advance time to invalidate the rule before its deadline.
     { "action": "invoke_dispatcher", "time_stamp": 950 },

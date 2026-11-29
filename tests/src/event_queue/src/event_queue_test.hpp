@@ -1,4 +1,5 @@
 #include "test.hpp"
+#include "event_queue/input_press_tracker.hpp"
 #include <boost/ut.hpp>
 
 namespace {
@@ -51,7 +52,31 @@ void run_event_queue_test() {
   using namespace boost::ut;
   using namespace boost::ut::literals;
 
+  "physical press IDs follow balanced transitions per device"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    input_press_tracker tracker;
+    const auto first_device = device_id(1);
+    const auto second_device = device_id(2);
+    const auto first = tracker.track(first_device, button2_event, event_type::key_down);
+    const auto second = tracker.track(second_device, button2_event, event_type::key_down);
+    expect(first && *first && second && *second && first != second);
+    expect(!tracker.track(first_device, button2_event, event_type::key_down));
+    expect(tracker.track(first_device, button2_event, event_type::key_up) == first);
+    expect(!tracker.track(first_device, button2_event, event_type::key_up));
+
+    const auto repressed = tracker.track(first_device, button2_event, event_type::key_down);
+    expect(repressed && *repressed && repressed != first);
+    tracker.erase_device(first_device);
+    expect(!tracker.track(first_device, button2_event, event_type::key_up));
+    expect(tracker.track(second_device, button2_event, event_type::key_up) == second);
+    const auto move = tracker.track(first_device, event(pointing_motion{}), event_type::single);
+    expect(move && !*move);
+  };
+
   "entry"_test = [] {
+    const auto press = std::make_shared<const krbn::event_queue::output_press>();
     krbn::event_queue::entry entry1({
         .device_id = krbn::device_id(1),
         .event_time_stamp = krbn::event_queue::event_time_stamp(krbn::absolute_time_point(100),
@@ -59,8 +84,8 @@ void run_event_queue_test() {
         .event = a_event,
         .event_type = krbn::event_type::key_down,
         .event_integer_value = krbn::event_integer_value::value_t(1),
-        .original_event = a_event,
         .state = krbn::event_queue::state::original,
+        .output_press = press,
     });
     auto entry2 = entry1;
     expect(entry1 == entry2);
@@ -74,7 +99,7 @@ void run_event_queue_test() {
     forwarded.push_back_entry(entry1, b_event);
     const auto& replacement = forwarded.get_entries().back();
     expect(replacement.get_event() == b_event);
-    expect(replacement.get_original_event() == a_event);
+    expect(replacement.get_output_press_id() == press);
     expect(replacement.get_lazy());
   };
 
@@ -299,30 +324,30 @@ void run_event_queue_test() {
     {
       krbn::event_queue::queue event_queue;
 
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down, a_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down);
 
       expect(event_queue.get_output_modifier_flag_manager().is_pressed(krbn::modifier_flag::left_shift) == false);
 
-      ENQUEUE_EVENT(event_queue, 1, 200, left_shift_event, key_down, left_shift_event);
+      ENQUEUE_EVENT(event_queue, 1, 200, left_shift_event, key_down);
 
       expect(event_queue.get_output_modifier_flag_manager().is_pressed(krbn::modifier_flag::left_shift) == true);
 
-      ENQUEUE_EVENT(event_queue, 1, 300, button2_event, key_down, button2_event);
+      ENQUEUE_EVENT(event_queue, 1, 300, button2_event, key_down);
 
       expect(event_queue.get_pointing_button_manager().is_pressed(
                  pqrs::hid::usage_pair(
                      pqrs::hid::usage_page::button,
                      pqrs::hid::usage::button::button_2)) == true);
 
-      ENQUEUE_EVENT(event_queue, 1, 400, left_shift_event, key_up, left_shift_event);
+      ENQUEUE_EVENT(event_queue, 1, 400, left_shift_event, key_up);
 
       expect(event_queue.get_output_modifier_flag_manager().is_pressed(krbn::modifier_flag::left_shift) == false);
 
-      ENQUEUE_EVENT(event_queue, 1, 500, a_event, key_up, a_event);
+      ENQUEUE_EVENT(event_queue, 1, 500, a_event, key_up);
 
       expect(event_queue.get_output_modifier_flag_manager().is_pressed(krbn::modifier_flag::left_shift) == false);
 
-      ENQUEUE_EVENT(event_queue, 1, 600, button2_event, key_up, button2_event);
+      ENQUEUE_EVENT(event_queue, 1, 600, button2_event, key_up);
 
       expect(event_queue.get_pointing_button_manager().is_pressed(
                  pqrs::hid::usage_pair(
@@ -330,12 +355,12 @@ void run_event_queue_test() {
                      pqrs::hid::usage::button::button_2)) == false);
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
-      PUSH_BACK_ENTRY(expected, 1, 200, left_shift_event, key_down, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 300, button2_event, key_down, button2_event);
-      PUSH_BACK_ENTRY(expected, 1, 400, left_shift_event, key_up, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 500, a_event, key_up, a_event);
-      PUSH_BACK_ENTRY(expected, 1, 600, button2_event, key_up, button2_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 200, left_shift_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 300, button2_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 400, left_shift_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 500, a_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 600, button2_event, key_up);
       expect(event_queue.get_entries() == expected);
 
       expect(event_queue.get_entries()[0].get_validity() == krbn::validity::valid);
@@ -348,109 +373,109 @@ void run_event_queue_test() {
 
       // Push `a, left_control, left_shift (key_down)` at the same time.
 
-      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down, left_control_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down, a_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_down, left_shift_event);
-      ENQUEUE_EVENT(event_queue, 1, 200, spacebar_event, key_down, spacebar_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 200, spacebar_event, key_down);
 
       // Push `a, left_control, left_shift (key_up)` at the same time.
 
-      ENQUEUE_EVENT(event_queue, 1, 300, left_shift_event, key_up, left_shift_event);
-      ENQUEUE_EVENT(event_queue, 1, 300, a_event, key_up, a_event);
-      ENQUEUE_EVENT(event_queue, 1, 300, left_control_event, key_up, left_control_event);
+      ENQUEUE_EVENT(event_queue, 1, 300, left_shift_event, key_up);
+      ENQUEUE_EVENT(event_queue, 1, 300, a_event, key_up);
+      ENQUEUE_EVENT(event_queue, 1, 300, left_control_event, key_up);
 
       // Other events (not key_code) order are preserved.
 
-      ENQUEUE_EVENT(event_queue, 1, 400, left_shift_event, key_down, left_shift_event);
-      ENQUEUE_EVENT(event_queue, 1, 400, device_keys_and_pointing_buttons_are_released_event, single, device_keys_and_pointing_buttons_are_released_event);
+      ENQUEUE_EVENT(event_queue, 1, 400, left_shift_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 400, device_keys_and_pointing_buttons_are_released_event, single);
 
-      ENQUEUE_EVENT(event_queue, 1, 500, device_keys_and_pointing_buttons_are_released_event, single, device_keys_and_pointing_buttons_are_released_event);
-      ENQUEUE_EVENT(event_queue, 1, 500, left_shift_event, key_down, left_shift_event);
+      ENQUEUE_EVENT(event_queue, 1, 500, device_keys_and_pointing_buttons_are_released_event, single);
+      ENQUEUE_EVENT(event_queue, 1, 500, left_shift_event, key_down);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down, left_control_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_down, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
-      PUSH_BACK_ENTRY(expected, 1, 200, spacebar_event, key_down, spacebar_event);
-      PUSH_BACK_ENTRY(expected, 1, 300, a_event, key_up, a_event);
-      PUSH_BACK_ENTRY(expected, 1, 300, left_shift_event, key_up, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 300, left_control_event, key_up, left_control_event);
-      PUSH_BACK_ENTRY(expected, 1, 400, left_shift_event, key_down, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 400, device_keys_and_pointing_buttons_are_released_event, single, device_keys_and_pointing_buttons_are_released_event);
-      PUSH_BACK_ENTRY(expected, 1, 500, device_keys_and_pointing_buttons_are_released_event, single, device_keys_and_pointing_buttons_are_released_event);
-      PUSH_BACK_ENTRY(expected, 1, 500, left_shift_event, key_down, left_shift_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 200, spacebar_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 300, a_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 300, left_shift_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 300, left_control_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 400, left_shift_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 400, device_keys_and_pointing_buttons_are_released_event, single);
+      PUSH_BACK_ENTRY(expected, 1, 500, device_keys_and_pointing_buttons_are_released_event, single);
+      PUSH_BACK_ENTRY(expected, 1, 500, left_shift_event, key_down);
       expect(event_queue.get_entries() == expected);
     }
     {
       krbn::event_queue::queue event_queue;
 
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down, a_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_down, left_shift_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, b_event, key_down, b_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down, left_control_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, b_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_down, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down, left_control_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, b_event, key_down, b_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, b_event, key_down);
       expect(event_queue.get_entries() == expected);
     }
     {
       krbn::event_queue::queue event_queue;
 
-      ENQUEUE_EVENT(event_queue, 1, 100, b_event, key_down, b_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down, a_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down, left_control_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_down, left_shift_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, b_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_down);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down, left_control_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_down, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, b_event, key_down, b_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, b_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down);
       expect(event_queue.get_entries() == expected);
     }
     {
       krbn::event_queue::queue event_queue;
 
-      ENQUEUE_EVENT(event_queue, 1, 100, b_event, key_up, b_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_up, a_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down, left_control_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_down, left_shift_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, b_event, key_up);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_up);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_down);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down, left_control_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_down, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, b_event, key_up, b_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_up, a_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, b_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_up);
       expect(event_queue.get_entries() == expected);
     }
     {
       krbn::event_queue::queue event_queue;
 
-      ENQUEUE_EVENT(event_queue, 1, 100, b_event, key_up, b_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_up, a_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, device_keys_and_pointing_buttons_are_released_event, single, device_keys_and_pointing_buttons_are_released_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down, left_control_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_down, left_shift_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, b_event, key_up);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_up);
+      ENQUEUE_EVENT(event_queue, 1, 100, device_keys_and_pointing_buttons_are_released_event, single);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_down);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, b_event, key_up, b_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_up, a_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, device_keys_and_pointing_buttons_are_released_event, single, device_keys_and_pointing_buttons_are_released_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down, left_control_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_down, left_shift_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, b_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 100, device_keys_and_pointing_buttons_are_released_event, single);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_down);
       expect(event_queue.get_entries() == expected);
     }
     {
@@ -460,27 +485,27 @@ void run_event_queue_test() {
       // QMK sends it when a key is pressed while a shifted keycode (e.g., KC_TILD) is held.
       // macOS delivers the key before the modifier.
 
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down, a_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_up, left_shift_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_up);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_up, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down);
       expect(event_queue.get_entries() == expected);
     }
     {
       krbn::event_queue::queue event_queue;
 
-      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_up, left_shift_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down, a_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_up);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_up, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down);
       expect(event_queue.get_entries() == expected);
     }
     {
@@ -488,18 +513,18 @@ void run_event_queue_test() {
 
       // Keys released in the same report stay before the modifier key_up.
 
-      ENQUEUE_EVENT(event_queue, 1, 100, b_event, key_up, b_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down, a_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_up, left_shift_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_up, left_control_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, b_event, key_up);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_up);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_up);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, b_event, key_up, b_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_up, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_up, left_control_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, b_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down);
       expect(event_queue.get_entries() == expected);
     }
     {
@@ -507,16 +532,16 @@ void run_event_queue_test() {
 
       // A report that switches from left_shift to left_control and presses a.
 
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down, a_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down, left_control_event);
-      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_up, left_shift_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_control_event, key_down);
+      ENQUEUE_EVENT(event_queue, 1, 100, left_shift_event, key_up);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down, left_control_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_up, left_shift_event);
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_control_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 100, left_shift_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down);
       expect(event_queue.get_entries() == expected);
     }
     {
@@ -524,14 +549,14 @@ void run_event_queue_test() {
 
       // Events from different devices are not reordered even if their timestamps match.
 
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down, a_event);
-      ENQUEUE_EVENT(event_queue, 2, 100, left_shift_event, key_down, left_shift_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down);
+      ENQUEUE_EVENT(event_queue, 2, 100, left_shift_event, key_down);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
-      PUSH_BACK_ENTRY(expected, 2, 100, left_shift_event, key_down, left_shift_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down);
+      PUSH_BACK_ENTRY(expected, 2, 100, left_shift_event, key_down);
       expect(event_queue.get_entries() == expected);
     }
     {
@@ -539,14 +564,14 @@ void run_event_queue_test() {
 
       // A modifier release from another device is not moved before a key press.
 
-      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down, a_event);
-      ENQUEUE_EVENT(event_queue, 2, 100, left_shift_event, key_up, left_shift_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, a_event, key_down);
+      ENQUEUE_EVENT(event_queue, 2, 100, left_shift_event, key_up);
 
       event_queue.sort_events();
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
-      PUSH_BACK_ENTRY(expected, 2, 100, left_shift_event, key_up, left_shift_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down);
+      PUSH_BACK_ENTRY(expected, 2, 100, left_shift_event, key_up);
       expect(event_queue.get_entries() == expected);
     }
   };
@@ -555,13 +580,13 @@ void run_event_queue_test() {
     using namespace krbn;
     using namespace krbn::event_queue;
 
-    const auto press = std::make_shared<const output_press>(nullptr, output_press::kind::deferred_modifier);
+    const auto parent = std::make_shared<const output_press>();
+    const auto press = std::make_shared<const output_press>(parent, output_press::kind::deferred_modifier);
     const auto first = std::make_shared<const modifier_suppression>();
     const auto second = std::make_shared<const modifier_suppression>();
     entry::parameters shift{
         .device_id = device_id(1),
         .event = left_shift_event,
-        .original_event = a_event,
         .output_press = press,
     };
     queue upstream;
@@ -616,6 +641,30 @@ void run_event_queue_test() {
     }
   };
 
+  "event tap notifications carry passive pointing input"_test = [] {
+    using namespace krbn::event_queue;
+
+    const auto button = event::make_pointing_device_event_from_event_tap_event(
+        *button2_event.get_if<krbn::momentary_switch_event>());
+    const auto move = event::make_pointing_device_event_from_event_tap_event();
+    const auto scroll = event::make_scroll_event_from_event_tap_event();
+    expect(scroll.to_json() == nlohmann::json({{"type", "scroll_event_from_event_tap"}}));
+    for (const auto& notification : {button, move, scroll}) {
+      expect(event::make_from_json(notification.to_json()) == notification);
+
+      queue forwarded;
+      forwarded.push_back_entry(entry({
+          .event = notification,
+          .event_type = krbn::event_type::key_down,
+      }));
+      expect(forwarded.get_entries().back().get_event() == notification);
+      expect(!forwarded.get_pointing_button_manager().is_pressed(
+          pqrs::hid::usage_pair(pqrs::hid::usage_page::button,
+                                pqrs::hid::usage::button::button_2)));
+    }
+
+  };
+
   "needs_swap"_test = [] {
     krbn::event_queue::entry spacebar_down({
         .device_id = krbn::device_id(1),
@@ -623,7 +672,6 @@ void run_event_queue_test() {
         .event = spacebar_event,
         .event_type = krbn::event_type::key_down,
         .event_integer_value = krbn::event_integer_value::value_t(1),
-        .original_event = spacebar_event,
         .state = krbn::event_queue::state::original,
     });
     krbn::event_queue::entry right_shift_down({
@@ -632,7 +680,6 @@ void run_event_queue_test() {
         .event = right_shift_event,
         .event_type = krbn::event_type::key_down,
         .event_integer_value = krbn::event_integer_value::value_t(1),
-        .original_event = right_shift_event,
         .state = krbn::event_queue::state::original,
     });
     krbn::event_queue::entry escape_down({
@@ -641,7 +688,6 @@ void run_event_queue_test() {
         .event = escape_event,
         .event_type = krbn::event_type::key_down,
         .event_integer_value = krbn::event_integer_value::value_t(1),
-        .original_event = escape_event,
         .state = krbn::event_queue::state::original,
     });
     krbn::event_queue::entry spacebar_up({
@@ -650,7 +696,6 @@ void run_event_queue_test() {
         .event = spacebar_event,
         .event_type = krbn::event_type::key_up,
         .event_integer_value = krbn::event_integer_value::value_t(0),
-        .original_event = spacebar_event,
         .state = krbn::event_queue::state::original,
     });
     krbn::event_queue::entry right_shift_up({
@@ -659,7 +704,6 @@ void run_event_queue_test() {
         .event = right_shift_event,
         .event_type = krbn::event_type::key_up,
         .event_integer_value = krbn::event_integer_value::value_t(0),
-        .original_event = right_shift_event,
         .state = krbn::event_queue::state::original,
     });
     krbn::event_queue::entry spacebar_down_at_300({
@@ -668,7 +712,6 @@ void run_event_queue_test() {
         .event = spacebar_event,
         .event_type = krbn::event_type::key_down,
         .event_integer_value = krbn::event_integer_value::value_t(1),
-        .original_event = spacebar_event,
         .state = krbn::event_queue::state::original,
     });
 
@@ -697,21 +740,21 @@ void run_event_queue_test() {
     {
       krbn::event_queue::queue event_queue;
 
-      ENQUEUE_EVENT(event_queue, 1, 100, tab_event, key_down, tab_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, tab_event, key_down);
 
       event_queue.increase_time_stamp_delay(krbn::absolute_time_duration(10));
 
-      ENQUEUE_EVENT(event_queue, 1, 200, tab_event, key_up, tab_event);
+      ENQUEUE_EVENT(event_queue, 1, 200, tab_event, key_up);
 
-      ENQUEUE_EVENT(event_queue, 1, 300, tab_event, key_down, tab_event);
+      ENQUEUE_EVENT(event_queue, 1, 300, tab_event, key_down);
 
-      ENQUEUE_EVENT(event_queue, 1, 400, tab_event, key_up, tab_event);
+      ENQUEUE_EVENT(event_queue, 1, 400, tab_event, key_up);
 
       std::vector<krbn::event_queue::entry> expected;
-      PUSH_BACK_ENTRY(expected, 1, 100, tab_event, key_down, tab_event);
-      PUSH_BACK_ENTRY(expected, 1, 210, tab_event, key_up, tab_event);
-      PUSH_BACK_ENTRY(expected, 1, 310, tab_event, key_down, tab_event);
-      PUSH_BACK_ENTRY(expected, 1, 410, tab_event, key_up, tab_event);
+      PUSH_BACK_ENTRY(expected, 1, 100, tab_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 210, tab_event, key_up);
+      PUSH_BACK_ENTRY(expected, 1, 310, tab_event, key_down);
+      PUSH_BACK_ENTRY(expected, 1, 410, tab_event, key_up);
       expect(event_queue.get_entries() == expected);
 
       while (!event_queue.empty()) {
@@ -726,25 +769,25 @@ void run_event_queue_test() {
       krbn::event_queue::queue event_queue;
 
       // modifier_flag_manager's caps lock state will not be changed by key_down event.
-      ENQUEUE_EVENT(event_queue, 1, 100, caps_lock_event, key_down, caps_lock_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, caps_lock_event, key_down);
 
       expect(event_queue.get_output_modifier_flag_manager().is_pressed(krbn::modifier_flag::caps_lock) == false);
 
-      ENQUEUE_EVENT(event_queue, 1, 100, caps_lock_state_changed_1_event, single, caps_lock_state_changed_1_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, caps_lock_state_changed_1_event, single);
 
       expect(event_queue.get_output_modifier_flag_manager().is_pressed(krbn::modifier_flag::caps_lock) == true);
 
       // Send twice
 
-      ENQUEUE_EVENT(event_queue, 1, 100, caps_lock_state_changed_1_event, single, caps_lock_state_changed_1_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, caps_lock_state_changed_1_event, single);
 
       expect(event_queue.get_output_modifier_flag_manager().is_pressed(krbn::modifier_flag::caps_lock) == true);
 
-      ENQUEUE_EVENT(event_queue, 1, 100, caps_lock_state_changed_0_event, single, caps_lock_state_changed_0_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, caps_lock_state_changed_0_event, single);
 
       expect(event_queue.get_output_modifier_flag_manager().is_pressed(krbn::modifier_flag::caps_lock) == false);
 
-      ENQUEUE_EVENT(event_queue, 1, 100, caps_lock_state_changed_1_event, single, caps_lock_state_changed_1_event);
+      ENQUEUE_EVENT(event_queue, 1, 100, caps_lock_state_changed_1_event, single);
 
       expect(event_queue.get_output_modifier_flag_manager().is_pressed(krbn::modifier_flag::caps_lock) == true);
     }

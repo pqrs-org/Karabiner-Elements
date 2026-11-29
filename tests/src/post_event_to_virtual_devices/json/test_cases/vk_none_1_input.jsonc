@@ -5,6 +5,6 @@
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "escape" } },
         "event_type": "key_down",
         "event_time_stamp": { "time_stamp": 2 },
-        "lazy": false, "original_event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "escape" } }, "validity": true
+        "lazy": false, "validity": true
     }
 ]

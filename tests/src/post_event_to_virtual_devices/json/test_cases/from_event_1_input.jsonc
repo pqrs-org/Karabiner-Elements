@@ -5,14 +5,14 @@
         "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 2 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     },
     {
         "device_id": 1,
         "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 4 },
         "event_type": "key_up",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // Set pass_through_flag1
@@ -21,7 +21,7 @@
         "event": { "momentary_switch_event": { "key_code": "f1" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 6 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "f1" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // Keep 'a'
@@ -30,14 +30,14 @@
         "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 8 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     },
     {
         "device_id": 1,
         "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 10 },
         "event_type": "key_up",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // Keep shift+a
@@ -46,21 +46,21 @@
         "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 12 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     },
     {
         "device_id": 1,
         "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 14 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     },
     {
         "device_id": 1,
         "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 16 },
         "event_type": "key_up",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // Unset pass_through_flag1
@@ -69,7 +69,7 @@
         "event": { "momentary_switch_event": { "key_code": "f1" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 18 },
         "event_type": "key_up",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "f1" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     },
 
     // shift+a -> shift+1
@@ -78,6 +78,6 @@
         "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 20 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" }, "validity": true
+        "lazy": false, "validity": true
     }
 ]

@@ -47,7 +47,6 @@ public:
         .event = event,
         .event_type = krbn::event_type::key_down,
         .event_integer_value = krbn::event_integer_value::value_t(1),
-        .original_event = event,
         .state = krbn::event_queue::state::original,
     });
   };

@@ -5,14 +5,14 @@
         "event": { "type": "set_variable", "set_variable": { "name": "enabled", "value": 1 } },
         "event_time_stamp": { "time_stamp": 0 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "type": "set_variable", "set_variable": { "name": "enabled", "value": 1 } }, "validity": true
+        "lazy": false, "validity": true
     },
     {
         "device_id": 1,
         "event": { "type": "set_variable", "set_variable": { "name": "emit", "value": 1 } },
         "event_time_stamp": { "time_stamp": 0 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "type": "set_variable", "set_variable": { "name": "emit", "value": 1 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Emit at 120ms: cooldown lasts until 320ms.
     {
@@ -20,7 +20,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 100 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     { "action": "invoke_dispatcher", "time_stamp": 120 },
     // During cooldown consume xy, but pass the wheel component immediately.
@@ -29,7 +29,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 50, "y": 0, "vertical_wheel": 3, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 150 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 50, "y": 0, "vertical_wheel": 3, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // Another device can start and emit during device 1's cooldown.
     {
@@ -37,7 +37,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 160 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     { "action": "invoke_dispatcher", "time_stamp": 180 },
     // Changing input conditions must not stop cooldown consumption.
@@ -46,7 +46,7 @@
         "event": { "type": "set_variable", "set_variable": { "name": "enabled", "value": 0 } },
         "event_time_stamp": { "time_stamp": 200 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "type": "set_variable", "set_variable": { "name": "enabled", "value": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // This late input is discarded and must not extend cooldown.
     {
@@ -54,7 +54,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 50, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 300 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 50, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // At the exact end, recheck the false condition and pass xy through.
     {
@@ -62,14 +62,14 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 320 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     {
         "device_id": 1,
         "event": { "type": "set_variable", "set_variable": { "name": "enabled", "value": 1 } },
         "event_time_stamp": { "time_stamp": 330 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "type": "set_variable", "set_variable": { "name": "enabled", "value": 1 } }, "validity": true
+        "lazy": false, "validity": true
     },
     // The expired cooldown has retained no accumulated movement.
     {
@@ -77,7 +77,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 340 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     { "action": "invoke_dispatcher", "time_stamp": 360 },
     // Disconnect cancels cooldown as well as pending windows.
@@ -86,7 +86,7 @@
         "event": { "type": "device_ungrabbed" },
         "event_time_stamp": { "time_stamp": 380 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "device_ungrabbed" }, "validity": true
+        "lazy": false, "validity": true
     },
     // A fresh window can emit before the old cooldown would have ended.
     {
@@ -94,7 +94,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 390 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     { "action": "invoke_dispatcher", "time_stamp": 410 },
     // After cooldown, a subthreshold window emits nothing.
@@ -103,7 +103,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 1, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 620 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 1, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     { "action": "invoke_dispatcher", "time_stamp": 640 },
     // No output means no cooldown: accept the next window immediately.
@@ -112,7 +112,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 650 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     { "action": "invoke_dispatcher", "time_stamp": 670 },
     // An unmapped direction also must not start cooldown.
@@ -121,7 +121,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": -2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 900 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": -2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     { "action": "invoke_dispatcher", "time_stamp": 920 },
     {
@@ -129,7 +129,7 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 930 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     { "action": "invoke_dispatcher", "time_stamp": 950 },
     // Filtered output must not start cooldown either.
@@ -138,14 +138,14 @@
         "event": { "type": "set_variable", "set_variable": { "name": "emit", "value": 0 } },
         "event_time_stamp": { "time_stamp": 1200 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "type": "set_variable", "set_variable": { "name": "emit", "value": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     {
         "device_id": 1,
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 1210 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     { "action": "invoke_dispatcher", "time_stamp": 1230 },
     {
@@ -153,14 +153,14 @@
         "event": { "type": "set_variable", "set_variable": { "name": "emit", "value": 1 } },
         "event_time_stamp": { "time_stamp": 1240 },
         "event_type": "key_down",
-        "lazy": false, "original_event": { "type": "set_variable", "set_variable": { "name": "emit", "value": 1 } }, "validity": true
+        "lazy": false, "validity": true
     },
     {
         "device_id": 1,
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 1250 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     },
     { "action": "invoke_dispatcher", "time_stamp": 1270 },
     // Configuration invalidation clears cooldown; following xy passes unchanged.
@@ -170,6 +170,6 @@
         "event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
         "event_time_stamp": { "time_stamp": 1300 },
         "event_type": "single",
-        "lazy": false, "original_event": { "type": "pointing_motion", "pointing_motion": { "x": 2, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }, "validity": true
+        "lazy": false, "validity": true
     }
 ]
