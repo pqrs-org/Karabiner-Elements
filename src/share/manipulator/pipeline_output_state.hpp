@@ -1,10 +1,10 @@
 #pragma once
 
 #include "event_queue.hpp"
+#include "manipulator/pipeline_output_router.hpp"
 #include "manipulator/types/to_event_definition.hpp"
 #include "manipulators/from_event.hpp"
 #include <algorithm>
-#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -154,13 +154,6 @@ public:
     };
   }
 
-  static void post_key_output_event(event_queue::entry::parameters parameters,
-                                    const modifier_output_context& context) {
-    parameters.event_time_stamp = context.time_stamp;
-    parameters.event_time_stamp.set_time_stamp(parameters.event_time_stamp.get_time_stamp() + context.delay++);
-    context.queue.emplace_back_entry(std::move(parameters));
-  }
-
   struct post_modifier_parameters final {
     const krbn::momentary_switch_event& momentary_switch_event;
     krbn::event_type event_type;
@@ -174,19 +167,19 @@ public:
 
   static void post_modifier(const post_modifier_parameters& parameters) {
     if (parameters.momentary_switch_event.valid()) {
-      auto t = parameters.event_time_stamp;
-      t.set_time_stamp(t.get_time_stamp() + parameters.time_stamp_delay++);
-
       const auto [event, event_type] = make_modifier_event(parameters.momentary_switch_event, parameters.event_type);
-      parameters.output_event_queue.emplace_back_entry({
-          .device_id = parameters.device_id,
-          .event_time_stamp = t,
-          .event = event,
-          .event_type = event_type,
-          .state = event_queue::state::manipulated,
-          .lazy = is_lazy(parameters.report),
-          .output_press = parameters.output_press,
-      });
+      post_timed_output(
+          {
+              .device_id = parameters.device_id,
+              .event = event,
+              .event_type = event_type,
+              .state = event_queue::state::manipulated,
+              .lazy = is_lazy(parameters.report),
+              .output_press = parameters.output_press,
+          },
+          parameters.event_time_stamp,
+          parameters.time_stamp_delay,
+          parameters.output_event_queue);
     }
   }
 
@@ -215,12 +208,10 @@ public:
               event_queue::queue& queue,
               release_timing trigger) const {
       auto parameters = event;
-      parameters.event_time_stamp = time_stamp;
-      parameters.event_time_stamp.set_time_stamp(time_stamp.get_time_stamp() + delay++);
       if (trigger == release_timing::before_unrelated_output) {
         parameters.lazy = is_lazy(modifier_report::immediate);
       }
-      queue.emplace_back_entry(parameters);
+      post_timed_output(std::move(parameters), time_stamp, delay, queue);
     }
   };
 
@@ -545,17 +536,6 @@ public:
     std::vector<modifier_flag_manager::active_modifier_flag> restore_;
   };
 
-  [[nodiscard]] static bool restores_mandatory_modifiers_after_key_down(const to_event_definitions& definitions) {
-    // Use the final configured output. Condition filtering applies when
-    // emitting events and deciding whether the last output was a tap.
-    if (!definitions.empty()) {
-      if (auto key = definitions.back()->get_event_definition().get_if<momentary_switch_event>()) {
-        return !key->modifier_flag();
-      }
-    }
-    return true;
-  }
-
   struct key_down_event final {
     const event_queue::event& event;
     const to_event_definition& definition;
@@ -781,6 +761,19 @@ public:
               .output_press = std::move(output_press),
           });
         });
+  }
+
+  template <typename Post>
+  static auto with_key_down_output_modifiers(match& value,
+                                             const to_event_definitions& definitions,
+                                             const modifier_output_context& context,
+                                             Post&& post_events) {
+    post_mandatory_modifier_change(value, event_type::key_up, context);
+    auto result = std::forward<Post>(post_events)();
+    if (restores_mandatory_modifiers_after_key_down(definitions)) {
+      post_mandatory_modifier_change(value, event_type::key_down, context);
+    }
+    return result;
   }
 
   // Release the current output while keeping the match available for another output.
@@ -1372,27 +1365,15 @@ private:
   }
 
 public:
-  // Routes output operations through the current stage and its upstream stages.
-  // Delayed actions can retain the session. Its callbacks and queues refer
-  // weakly to the live managers and queues.
+  // Coordinates output with the deferred releases needed before or after it.
+  // Delayed actions can retain the session and reuse its stage routing.
   class session final {
   public:
-    struct callbacks final {
-      std::function<void(const event_queue::entry&,
-                         event_queue::queue&,
-                         const deferred_modifier_key_up_event_filter&,
-                         bool is_current_stage)>
-          post_deferred_modifier_key_up_events;
-      std::function<void(const event_queue::entry&)> cancel_to_if_alone;
-    };
-
-    struct stage final {
-      callbacks handlers;
-      std::weak_ptr<event_queue::queue> output_queue;
-    };
+    using callbacks = pipeline_output_router::callbacks;
+    using stage = pipeline_output_router::stage;
 
     explicit session(std::vector<stage> stages)
-        : stages_(std::move(stages)) {
+        : router_(std::move(stages)) {
     }
 
     explicit session(callbacks handlers)
@@ -1408,18 +1389,13 @@ public:
                         event_queue::queue& output_event_queue,
                         F&& post_events,
                         const deferred_modifier_key_up_event_filter& filter = {}) const {
-      post_deferred_modifier_key_up_events(front_input_event, output_event_queue, filter);
+      router_.post_deferred_modifier_key_up_events(front_input_event, output_event_queue, filter);
 
       return std::forward<F>(post_events)(output_event_queue);
     }
 
-    void cancel_to_if_alone(const event_queue::entry& front_input_event) const {
-      // Cancel synchronously, before a queued source key_up can emit to_if_alone.
-      for (const auto& stage : stages_) {
-        if (stage.handlers.cancel_to_if_alone) {
-          stage.handlers.cancel_to_if_alone(front_input_event);
-        }
-      }
+    void cancel_to_if_alone(const event_queue::entry& input) const {
+      router_.cancel_to_if_alone(input);
     }
 
     template <typename ResolveDefinitions, typename Post>
@@ -1431,7 +1407,7 @@ public:
                        Post post_events) const {
       const auto inherited = inherit_modifiers(value.output_, input, queue);
       if (starts_new_output(value, resolve_definitions)) {
-        post_deferred_modifier_key_up_events(input, queue, inherited.before_output);
+        router_.post_deferred_modifier_key_up_events(input, queue, inherited.before_output);
       }
       auto result = post_events();
       finish_key_down_output(result.ends_with_tap,
@@ -1458,7 +1434,7 @@ public:
       if (!release_ids.empty()) {
         auto after_output = input;
         after_output.get_event_time_stamp().set_time_stamp(input.get_event_time_stamp().get_time_stamp() + delay);
-        post_deferred_modifier_key_up_events(
+        router_.post_deferred_modifier_key_up_events(
             after_output,
             queue,
             {
@@ -1468,35 +1444,30 @@ public:
       }
     }
 
-    void post_deferred_modifier_key_up_events(const event_queue::entry& input,
-                                              event_queue::queue& target_queue,
-                                              const deferred_modifier_key_up_event_filter& filter) const {
-      for (std::size_t owner = 0; owner < stages_.size(); ++owner) {
-        const auto& post_key_ups = stages_[owner].handlers.post_deferred_modifier_key_up_events;
-        if (!post_key_ups) {
-          continue;
-        }
-
-        const auto first_new_entry = target_queue.get_entries().size();
-        post_key_ups(input, target_queue, filter, owner + 1 == stages_.size());
-
-        // Post releases directly in the current stage, then apply their
-        // modifier changes to every queue they would otherwise have passed.
-        const auto& entries = target_queue.get_entries();
-        for (auto entry = first_new_entry; entry < entries.size(); ++entry) {
-          for (auto skipped = owner; skipped + 1 < stages_.size(); ++skipped) {
-            if (auto queue = stages_[skipped].output_queue.lock()) {
-              queue->apply_modifier_state(entries[entry]);
-            }
-          }
-        }
-      }
-    }
-
-    std::vector<stage> stages_;
+    pipeline_output_router router_;
   };
 
 private:
+  [[nodiscard]] static bool restores_mandatory_modifiers_after_key_down(const to_event_definitions& definitions) {
+    // Use the final configured output. Condition filtering applies when
+    // emitting events and deciding whether the last output was a tap.
+    if (!definitions.empty()) {
+      if (auto key = definitions.back()->get_event_definition().get_if<momentary_switch_event>()) {
+        return !key->modifier_flag();
+      }
+    }
+    return true;
+  }
+
+  static void post_timed_output(event_queue::entry::parameters parameters,
+                                const event_queue::event_time_stamp& time_stamp,
+                                absolute_time_duration& delay,
+                                event_queue::queue& queue) {
+    parameters.event_time_stamp = time_stamp;
+    parameters.event_time_stamp.set_time_stamp(time_stamp.get_time_stamp() + delay++);
+    queue.emplace_back_entry(std::move(parameters));
+  }
+
   static void post_output_event(const event_queue::event& event,
                                 const to_event_definition& definition,
                                 const std::vector<momentary_switch_event>& modifiers,
@@ -1512,14 +1483,14 @@ private:
     context.output_press_id = press.associated_press_id;
     auto modifier_releases = press_accompanying_modifiers(modifiers, context, modifier_policy);
     auto key_event = make_key_output_event_parameters(event, press.event, is_lazy(configured_modifier_report(definition)), context);
-    post_key_output_event(key_event, context);
+    post_timed_output(key_event, context.time_stamp, context.delay, context.queue);
 
     key_event.event_type = event_type::key_up;
     if (key_release) {
       deferred_output->pending_key_ups_.push_back({.event = std::move(key_event), .timing = *key_release});
     } else {
       context.delay += pqrs::osx::chrono::make_absolute_time_duration(definition.get_hold_down_milliseconds());
-      post_key_output_event(std::move(key_event), context);
+      post_timed_output(std::move(key_event), context.time_stamp, context.delay, context.queue);
     }
 
     for (auto& release : modifier_releases) {

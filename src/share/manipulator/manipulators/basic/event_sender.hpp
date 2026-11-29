@@ -105,23 +105,15 @@ struct pending_action_context final {
       input,
       delay,
       queue);
-  auto change_mandatory_modifiers = [&](event_type type) {
-    pipeline_output_state::post_mandatory_modifier_change(match,
-                                                          type,
-                                                          context);
-  };
   const auto resolve = [&] {
     return resolve_output_definitions(definitions, condition_context, queue.get_manipulator_environment(), match);
   };
   const auto post_events = [&] {
-    change_mandatory_modifiers(event_type::key_up);
-    auto output_context = context;
-    output_context.device_id = output_device_id;
-    auto result = match.get_halted() ? key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
-    if (pipeline_output_state::restores_mandatory_modifiers_after_key_down(definitions)) {
-      change_mandatory_modifiers(event_type::key_down);
-    }
-    return result;
+    return pipeline_output_state::with_key_down_output_modifiers(match, definitions, context, [&] {
+      auto output_context = context;
+      output_context.device_id = output_device_id;
+      return match.get_halted() ? key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
+    });
   };
 
   if (session) {

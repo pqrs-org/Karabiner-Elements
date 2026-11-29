@@ -918,6 +918,43 @@ void run_manipulator_manager_test() {
     expect(!output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
   };
 
+  "key-down modifier restoration follows the final configured output"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+    using manipulator::pipeline_output_state;
+    namespace sender = manipulator::manipulators::basic::event_sender;
+
+    const auto device = device_id(1);
+    const auto flag = modifier_flag::left_shift;
+    const event shift{momentary_switch_event(flag)};
+    const entry input({
+        .device_id = device,
+        .event = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                              pqrs::hid::usage::keyboard_or_keypad::keyboard_a)),
+    });
+    const auto condition_context = manipulator::conditions::make_device_and_state_condition_context(input);
+
+    for (bool final_output_is_modifier : {false, true}) {
+      queue output;
+      output.emplace_back_entry({.device_id = device, .event = shift});
+      pipeline_output_state::match match({}, {flag}, absolute_time_point(0), device, {}, {});
+      const manipulator::to_event_definitions definitions{
+          std::make_shared<manipulator::to_event_definition>(nlohmann::json{{"key_code", "b"}, {"repeat", false}}),
+          std::make_shared<manipulator::to_event_definition>(nlohmann::json{
+              {"key_code", final_output_is_modifier ? "left_shift" : "c"},
+              {"conditions", nlohmann::json::array({{{"type", "variable_if"}, {"name", "enabled"}, {"value", 1}}})},
+          }),
+      };
+      absolute_time_duration delay(0);
+      expect(sender::post_key_down_output(definitions, condition_context, match, nullptr, input, device, delay, output) ==
+             sender::to_if_alone_cancellation::required);
+      expect(output.get_output_modifier_flag_manager().is_pressed(flag) == !final_output_is_modifier);
+
+      expect(pipeline_output_state::finish_source_output(match, input, delay, output));
+      expect(output.get_output_modifier_flag_manager().is_pressed(flag));
+    }
+  };
+
   "halted output does not release another output's modifiers"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;
