@@ -11,6 +11,8 @@ public:
     decrease_led_lock, // Synchronized with LED state such as caps lock.
     increase_sticky,
     decrease_sticky,
+    increase_caps_lock_override,
+    decrease_caps_lock_override,
   };
 
   active_modifier_flag(type type,
@@ -25,6 +27,8 @@ public:
       case type::decrease_lock:
       case type::increase_sticky:
       case type::decrease_sticky:
+      case type::increase_caps_lock_override:
+      case type::decrease_caps_lock_override:
         break;
 
       case type::increase_led_lock:
@@ -74,6 +78,11 @@ public:
         return type::decrease_sticky;
       case type::decrease_sticky:
         return type::increase_sticky;
+
+      case type::increase_caps_lock_override:
+        return type::decrease_caps_lock_override;
+      case type::decrease_caps_lock_override:
+        return type::increase_caps_lock_override;
     }
   }
 
@@ -83,11 +92,13 @@ public:
       case type::increase_lock:
       case type::increase_led_lock:
       case type::increase_sticky:
+      case type::increase_caps_lock_override:
         return 1;
       case type::decrease:
       case type::decrease_lock:
       case type::decrease_led_lock:
       case type::decrease_sticky:
+      case type::decrease_caps_lock_override:
         return -1;
     }
   }
@@ -104,6 +115,8 @@ public:
       case type::decrease:
       case type::increase_sticky:
       case type::decrease_sticky:
+      case type::increase_caps_lock_override:
+      case type::decrease_caps_lock_override:
         return false;
     }
   }
@@ -120,6 +133,8 @@ public:
       case type::decrease_lock:
       case type::increase_sticky:
       case type::decrease_sticky:
+      case type::increase_caps_lock_override:
+      case type::decrease_caps_lock_override:
         return false;
     }
   }
@@ -136,8 +151,19 @@ public:
       case type::decrease_lock:
       case type::increase_led_lock:
       case type::decrease_led_lock:
+      case type::increase_caps_lock_override:
+      case type::decrease_caps_lock_override:
         return false;
     }
+  }
+
+  [[nodiscard]] bool one_shot_caps_lock_override() const {
+    return type_ == type::increase_caps_lock_override || type_ == type::decrease_caps_lock_override;
+  }
+
+  [[nodiscard]] bool caps_lock_override() const {
+    return modifier_flag_ == modifier_flag::caps_lock &&
+           (type_ == type::increase || type_ == type::decrease || sticky() || one_shot_caps_lock_override());
   }
 
   [[nodiscard]] bool is_paired(const active_modifier_flag& other) const {
@@ -175,6 +201,12 @@ public:
         break;
       case type::decrease_sticky:
         json["type"] = "decrease_sticky";
+        break;
+      case type::increase_caps_lock_override:
+        json["type"] = "increase_caps_lock_override";
+        break;
+      case type::decrease_caps_lock_override:
+        json["type"] = "decrease_caps_lock_override";
         break;
     }
 

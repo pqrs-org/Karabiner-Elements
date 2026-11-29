@@ -29,6 +29,7 @@ public:
     set_caps_lock_led,
     mouse_key,
     sticky_modifier,
+    caps_lock_modifier,
     software_function,
     stop_keyboard_repeat,
     // virtual events (passive)
@@ -45,6 +46,7 @@ public:
 
   using value_t = std::variant<momentary_switch_event,                                   // For type::momentary_switch_event
                                pointing_motion,                                          // For type::pointing_motion
+                               bool,                                                     // For type::caps_lock_modifier
                                int64_t,                                                  // For type::caps_lock_state_changed
                                std::string,                                              // For shell_command
                                nlohmann::json,                                           // For send_user_command
@@ -76,6 +78,8 @@ public:
             result.value_ = value.get<momentary_switch_event>();
           } else if (key == "pointing_motion") {
             result.value_ = value.get<pointing_motion>();
+          } else if (key == "caps_lock_modifier") {
+            result.value_ = value.get<bool>();
           } else if (key == "caps_lock_state_changed") {
             result.value_ = value.get<int64_t>();
           } else if (key == "shell_command") {
@@ -217,6 +221,12 @@ public:
         }
         break;
 
+      case type::caps_lock_modifier:
+        if (auto v = get_caps_lock_modifier()) {
+          json["caps_lock_modifier"] = *v;
+        }
+        break;
+
       case type::stop_keyboard_repeat:
       case type::device_keys_and_pointing_buttons_are_released:
       case type::device_grabbed:
@@ -294,6 +304,13 @@ public:
 
   static event make_sticky_modifier_event(modifier_flag modifier_flag, sticky_modifier_type type) {
     return make_sticky_modifier_event(std::make_pair(modifier_flag, type));
+  }
+
+  static event make_caps_lock_modifier_event(bool pressed) {
+    event e;
+    e.type_ = type::caps_lock_modifier;
+    e.value_ = pressed;
+    return e;
   }
 
   static event make_software_function_event(const software_function& value) {
@@ -454,6 +471,15 @@ public:
     return std::nullopt;
   }
 
+  [[nodiscard]] std::optional<bool> get_caps_lock_modifier() const {
+    if (type_ == type::caps_lock_modifier) {
+      if (auto pressed = get_if<bool>()) {
+        return *pressed;
+      }
+    }
+    return std::nullopt;
+  }
+
   [[nodiscard]] std::optional<application> get_frontmost_application() const {
     try {
       if (type_ == type::frontmost_application_changed) {
@@ -504,6 +530,7 @@ private:
       TO_C_STRING(set_caps_lock_led);
       TO_C_STRING(mouse_key);
       TO_C_STRING(sticky_modifier);
+      TO_C_STRING(caps_lock_modifier);
       TO_C_STRING(software_function);
       TO_C_STRING(stop_keyboard_repeat);
       TO_C_STRING(device_keys_and_pointing_buttons_are_released);
@@ -540,6 +567,7 @@ private:
     TO_TYPE(set_caps_lock_led);
     TO_TYPE(mouse_key);
     TO_TYPE(sticky_modifier);
+    TO_TYPE(caps_lock_modifier);
     TO_TYPE(software_function);
     TO_TYPE(stop_keyboard_repeat);
     TO_TYPE(device_keys_and_pointing_buttons_are_released);

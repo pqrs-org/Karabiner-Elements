@@ -22,6 +22,8 @@ public:
       case active_modifier_flag::type::decrease:
       case active_modifier_flag::type::increase_sticky:
       case active_modifier_flag::type::decrease_sticky:
+      case active_modifier_flag::type::increase_caps_lock_override:
+      case active_modifier_flag::type::decrease_caps_lock_override:
         active_modifier_flags_.push_back(flag);
         erase_pairs();
         break;
@@ -66,16 +68,17 @@ public:
     active_modifier_flags_.erase(std::remove_if(std::begin(active_modifier_flags_),
                                                 std::end(active_modifier_flags_),
                                                 [&](const active_modifier_flag& f) {
-                                                  return f.get_device_id() == device_id && !f.any_lock() && !f.sticky();
+                                                  return f.get_device_id() == device_id && !f.any_lock() && !f.sticky() && !f.one_shot_caps_lock_override();
                                                 }),
                                  std::end(active_modifier_flags_));
   }
 
-  void erase_caps_lock_sticky_modifier_flags() {
+  void erase_consumed_caps_lock_modifiers() {
     active_modifier_flags_.erase(std::remove_if(std::begin(active_modifier_flags_),
                                                 std::end(active_modifier_flags_),
                                                 [&](const active_modifier_flag& f) {
-                                                  return f.get_modifier_flag() == modifier_flag::caps_lock && f.sticky();
+                                                  return f.one_shot_caps_lock_override() ||
+                                                         (f.get_modifier_flag() == modifier_flag::caps_lock && f.sticky());
                                                 }),
                                  std::end(active_modifier_flags_));
   }
@@ -89,6 +92,13 @@ public:
                                  std::end(active_modifier_flags_));
   }
 
+  void consume_one_shot_modifiers() {
+    std::erase_if(active_modifier_flags_,
+                  [](const auto& flag) {
+                    return flag.sticky() || flag.one_shot_caps_lock_override();
+                  });
+  }
+
   void reset() {
     active_modifier_flags_.clear();
   }
@@ -98,6 +108,7 @@ public:
     size_t size = 0;
 
     int led_count = 0;
+    int generated_caps_lock_count = 0;
 
     for (const auto& f : active_modifier_flags_) {
       if (f.get_modifier_flag() == modifier_flag) {
@@ -106,8 +117,19 @@ public:
         } else {
           count += f.get_count();
           ++size;
+          if (modifier_flag == modifier_flag::caps_lock &&
+              (f.get_type() == active_modifier_flag::type::increase ||
+               f.get_type() == active_modifier_flag::type::decrease)) {
+            generated_caps_lock_count += f.get_count();
+          }
         }
       }
+    }
+
+    // An output that requires Caps Lock can follow a temporary suppression
+    // of the underlying state. Keep both changes so each can end independently.
+    if (generated_caps_lock_count > 0) {
+      return true;
     }
 
     if (size == 0) {
@@ -133,6 +155,10 @@ public:
                          [&](const active_modifier_flag& f) {
                            return f.get_modifier_flag() == modifier_flag && f.led_lock();
                          });
+  }
+
+  [[nodiscard]] bool has_caps_lock_override() const {
+    return std::ranges::any_of(active_modifier_flags_, &active_modifier_flag::caps_lock_override);
   }
 
   [[nodiscard]] size_t sticky_size(modifier_flag modifier_flag) const {

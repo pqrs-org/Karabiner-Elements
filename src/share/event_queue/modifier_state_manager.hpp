@@ -2,9 +2,11 @@
 
 #include "event_queue/entry.hpp"
 #include "modifier_flag_manager.hpp"
+#include <optional>
 #include <pqrs/hash.hpp>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 namespace krbn::event_queue {
 
@@ -72,6 +74,66 @@ public:
     }
 
     return result;
+  }
+
+  struct output_only_modifier_press final {
+    krbn::device_id device_id;
+    event original_event;
+    modifier_flag modifier;
+    // A snapshot must not extend the lifetime of the pending release.
+    std::optional<std::weak_ptr<const deferred_modifier_release>> release_id;
+  };
+
+  [[nodiscard]] std::vector<output_only_modifier_press> capture_output_only_modifier_presses(
+      const std::unordered_set<modifier_flag>& modifiers,
+      const entry* source) const {
+    std::vector<output_only_modifier_press> result;
+    const auto append = [&](const auto& origin, const auto& state) {
+      for (auto modifier : modifiers) {
+        if (!state.modifiers.is_pressed(modifier)) {
+          continue;
+        }
+        const auto first = result.size();
+        for (const auto& [id, release] : state.releases) {
+          if (release.modifier == modifier && release.suppressions.empty()) {
+            result.push_back({origin.device_id, origin.original_event, modifier, id});
+          }
+        }
+        if (result.size() == first) {
+          // A short-lived generated tap or snapshot can have no release ID.
+          // Check that its source still has an untagged press when replaying.
+          result.push_back({origin.device_id, origin.original_event, modifier, std::nullopt});
+        }
+      }
+    };
+
+    if (source) {
+      if (auto it = output_only_states_.find(make_output_only_state_key(*source)); it != output_only_states_.end()) {
+        append(it->first, it->second);
+      }
+    } else {
+      for (const auto& [origin, state] : output_only_states_) {
+        append(origin, state);
+      }
+    }
+    return result;
+  }
+
+  [[nodiscard]] bool is_output_only_modifier_pressed(const output_only_modifier_press& press) const {
+    auto it = output_only_states_.find({press.device_id, press.original_event});
+    if (it == output_only_states_.end() || !it->second.modifiers.is_pressed(press.modifier)) {
+      return false;
+    }
+    const auto& releases = it->second.releases;
+    if (press.release_id) {
+      auto id = press.release_id->lock();
+      auto release = releases.find(id);
+      return release != releases.end() && release->second.suppressions.empty();
+    }
+    return std::ranges::none_of(releases,
+                                [&](const auto& item) {
+                                  return item.second.modifier == press.modifier && item.second.suppressions.empty();
+                                });
   }
 
   [[nodiscard]] deferred_modifier_release_ids find_deferred_modifier_releases(
@@ -198,10 +260,7 @@ private:
   }
 
   [[nodiscard]] static bool is_modifier_press(const entry& entry) {
-    // Caps Lock in to.modifiers is represented by sticky on/off events.
-    const auto sticky_modifier = entry.get_event().get_sticky_modifier();
-    return entry.get_event_type() == event_type::key_down ||
-           (sticky_modifier && sticky_modifier->second == sticky_modifier_type::on);
+    return entry.get_event().get_caps_lock_modifier().value_or(entry.get_event_type() == event_type::key_down);
   }
 
   bool update_output_only_state(const entry& entry) {
@@ -223,8 +282,8 @@ private:
         }
         update_modifiers = was_pressed != suppressions.empty();
       } else if (pressed && (!suppression_id || entry.get_modifier_suppression_changes_press())) {
-        if (auto sticky_modifier = entry.get_event().get_sticky_modifier()) {
-          state.releases.emplace(release_id, tracked_release{sticky_modifier->first});
+        if (entry.get_event().get_type() == event::type::caps_lock_modifier) {
+          state.releases.emplace(release_id, tracked_release{modifier_flag::caps_lock});
         } else if (auto e = entry.get_event().get_if<momentary_switch_event>()) {
           if (auto modifier = e->make_modifier_flag()) {
             state.releases.emplace(release_id, tracked_release{*modifier});
@@ -248,12 +307,14 @@ private:
     if (update_modifiers) {
       update_state(state.modifiers, entry);
     }
-    std::erase_if(state.released_while_suppressed, [&](auto modifier) {
-      return std::ranges::none_of(state.modifiers.get_active_modifier_flags(), [&](const auto& flag) {
-        return flag.get_modifier_flag() == modifier &&
-               flag.get_type() == modifier_flag_manager::active_modifier_flag::type::decrease;
-      });
-    });
+    std::erase_if(state.released_while_suppressed,
+                  [&](auto modifier) {
+                    return std::ranges::none_of(state.modifiers.get_active_modifier_flags(),
+                                                [&](const auto& flag) {
+                                                  return flag.get_modifier_flag() == modifier &&
+                                                         flag.get_type() == modifier_flag_manager::active_modifier_flag::type::decrease;
+                                                });
+                  });
     if (!state.releases.empty() &&
         state.released_while_suppressed.empty() &&
         state.modifiers.make_modifier_flags().empty()) {
@@ -293,9 +354,17 @@ private:
       if (event_type == event_type::key_down &&
           entry.get_validity() == validity::valid &&
           !e->modifier_flag()) {
-        state.erase_all_sticky_modifier_flags();
+        state.consume_one_shot_modifiers();
       }
 
+    } else if (auto pressed = event.get_caps_lock_modifier()) {
+      using type = modifier_flag_manager::active_modifier_flag::type;
+      // Tagged overrides live until their matching release. Untagged
+      // overrides bridge a HID toggle and its asynchronous LED feedback.
+      const auto change = entry.get_deferred_modifier_release_id()
+                              ? (*pressed ? type::increase : type::decrease)
+                              : (*pressed ? type::increase_caps_lock_override : type::decrease_caps_lock_override);
+      state.push_back_active_modifier_flag({change, modifier_flag::caps_lock, device_id});
     } else if (event.get_type() == event::type::sticky_modifier) {
       if (event_type == event_type::key_down ||
           event_type == event_type::single) {

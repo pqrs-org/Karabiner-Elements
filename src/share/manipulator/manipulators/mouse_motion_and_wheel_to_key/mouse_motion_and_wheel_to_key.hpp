@@ -112,15 +112,12 @@ public:
     });
   }
 
-  [[nodiscard]] bool already_manipulated(const event_queue::entry&) override {
-    return false;
-  }
-
   manipulate_result manipulate(event_queue::entry& front_input_event,
                                const event_queue::queue& input_event_queue,
                                std::shared_ptr<event_queue::queue> output_event_queue,
                                absolute_time_point now,
-                               std::shared_ptr<const deferred_output_session> deferred_output_session = nullptr) override {
+                               pipeline_output_state&,
+                               std::shared_ptr<const pipeline_output_state::session> output_session = nullptr) override {
     if (!output_event_queue ||
         validity_ == validity::invalid) {
       windows_.clear();
@@ -197,11 +194,11 @@ public:
                                   .deadline = when_now() + sampling_interval_,
                                   .condition_context = condition_context,
                                   .front_input_event = front_input_event,
-                                  .deferred_output_session = deferred_output_session,
+                                  .output_session = output_session,
                                   .original_event = front_input_event.get_original_event(),
                                   .output = output_event_queue,
                                   .output_time_stamp = front_input_event.get_event_time_stamp().get_time_stamp() + pqrs::osx::chrono::make_absolute_time_duration(sampling_interval_),
-                                  .output_modifiers = std::move(output_modifiers),
+                                  .output_modifiers = pipeline_output_state::capture_modifier_snapshot(*output_event_queue, std::move(output_modifiers)),
                               })
                  .first;
       }
@@ -247,10 +244,6 @@ public:
     }
 
     return manipulate_result::manipulated;
-  }
-
-  [[nodiscard]] bool active() const noexcept override {
-    return false;
   }
 
   [[nodiscard]] bool needs_virtual_hid_pointing() const noexcept override {
@@ -321,11 +314,11 @@ private:
     pqrs::dispatcher::time_point deadline;
     conditions::condition_context condition_context;
     event_queue::entry front_input_event;
-    std::shared_ptr<const deferred_output_session> deferred_output_session;
+    std::shared_ptr<const pipeline_output_state::session> output_session;
     event_queue::event original_event;
     std::weak_ptr<event_queue::queue> output;
     absolute_time_point output_time_stamp;
-    std::unordered_set<modifier_flag> output_modifiers;
+    pipeline_output_state::modifier_snapshot output_modifiers;
     int64_t x = 0;
     int64_t y = 0;
   };
@@ -352,13 +345,14 @@ private:
             scheduled_at_.reset();
 
             std::vector<pending_window> expired;
-            std::erase_if(windows_, [&](const auto& entry) {
-              if (entry.second.deadline <= when_now()) {
-                expired.push_back(entry.second);
-                return true;
-              }
-              return false;
-            });
+            std::erase_if(windows_,
+                          [&](const auto& entry) {
+                            if (entry.second.deadline <= when_now()) {
+                              expired.push_back(entry.second);
+                              return true;
+                            }
+                            return false;
+                          });
 
             // A delayed callback can expire several windows at once.
             std::ranges::sort(expired, {}, &pending_window::deadline);
@@ -423,84 +417,38 @@ private:
       return false;
     }
 
-    const auto releases_deferred_modifiers =
-        std::ranges::any_of(fulfilled_to_events, [](const auto& to) {
-          if (!to->make_modifier_events().empty()) {
-            return true;
-          }
-
-          if (auto event = to->get_event_definition().to_event()) {
-            if (deferred_output_session::releases_deferred_modifiers(*event)) {
-              return true;
-            }
-          }
-
-          return false;
-        });
-
-    auto modifiers_before_release = output->get_output_modifier_flag_manager().make_modifier_flags();
     auto post_events = [&](event_queue::queue& queue) {
-      auto output_modifiers = window.output_modifiers;
-      auto modifiers_after_release = queue.get_output_modifier_flag_manager().make_modifier_flags();
-      for (auto modifier : modifiers_before_release) {
-        if (!modifiers_after_release.contains(modifier)) {
-          output_modifiers.erase(modifier);
-        }
-      }
-
       event_queue::event_time_stamp time_stamp(window.output_time_stamp);
       absolute_time_duration delay(0);
-      // Compute temporary changes with the shared modifier-state machinery,
-      // then emit them so both the queue and the virtual device see the
-      // captured state.
-      std::vector<modifier_flag_manager::active_modifier_flag> changes;
-      std::vector<modifier_flag_manager::active_modifier_flag> inverse_changes;
-      {
-        modifier_flag_manager::scoped_modifier_flags scoped(queue.get_output_modifier_flag_manager(),
-                                                            output_modifiers);
-        changes = scoped.get_scoped_active_modifier_flags();
-        inverse_changes = scoped.get_inverse_active_modifier_flags();
-      }
-
-      shared_event_sender::post_active_modifier_flags(changes,
-                                                      time_stamp,
-                                                      delay,
-                                                      window.original_event,
-                                                      queue);
-
       bool emitted = false;
+      {
+        pipeline_output_state::scoped_modifier_snapshot modifiers(window.output_modifiers, time_stamp, delay, window.original_event, queue);
 
-      // Wheel directions are evaluated independently, horizontal before
-      // vertical.
-      for (const auto& to : fulfilled_to_events) {
-        // post_tap leaves delay unchanged when the definition produces no
-        // event.
-        auto previous_delay = delay;
-        shared_event_sender::post_tap(*to,
-                                      window.condition_context.device_id,
-                                      time_stamp,
-                                      delay,
-                                      window.original_event,
-                                      queue);
-        emitted |= delay != previous_delay;
+        // Wheel directions are evaluated independently, horizontal before
+        // vertical.
+        for (const auto& to : fulfilled_to_events) {
+          // post_tap leaves delay unchanged when the definition produces no
+          // event.
+          auto previous_delay = delay;
+          shared_event_sender::post_tap(*to,
+                                        window.condition_context.device_id,
+                                        time_stamp,
+                                        delay,
+                                        window.original_event,
+                                        queue);
+          emitted |= delay != previous_delay;
+        }
       }
-
-      shared_event_sender::post_active_modifier_flags(inverse_changes,
-                                                      time_stamp,
-                                                      delay,
-                                                      window.original_event,
-                                                      queue);
 
       queue.increase_time_stamp_delay(delay);
       krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
       return emitted;
     };
 
-    if (window.deferred_output_session) {
-      return window.deferred_output_session->post(releases_deferred_modifiers,
-                                                  window.front_input_event,
-                                                  *output,
-                                                  post_events);
+    if (window.output_session && pipeline_output_state::starts_new_output(fulfilled_to_events)) {
+      return window.output_session->post(window.front_input_event,
+                                         *output,
+                                         post_events);
     }
 
     return post_events(*output);

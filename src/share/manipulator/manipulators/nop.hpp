@@ -9,20 +9,13 @@ public:
   ~nop() override {
   }
 
-  bool already_manipulated(const event_queue::entry& front_input_event) override {
-    return false;
-  }
-
   manipulate_result manipulate(event_queue::entry& front_input_event,
                                const event_queue::queue& input_event_queue,
                                std::shared_ptr<event_queue::queue> output_event_queue,
                                absolute_time_point now,
-                               std::shared_ptr<const deferred_output_session> deferred_output_session = nullptr) override {
+                               pipeline_output_state&,
+                               std::shared_ptr<const pipeline_output_state::session> output_session = nullptr) override {
     return manipulate_result::passed;
-  }
-
-  bool active() const override {
-    return false;
   }
 
   bool needs_virtual_hid_pointing() const override {

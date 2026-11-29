@@ -1,0 +1,9 @@
+[
+    {
+        "type": "basic",
+        "from": { "key_code": "1", "modifiers": { "optional": ["any"] } },
+        "to_delayed_action": {
+            "to_if_invoked": [{ "key_code": "f4" }]
+        }
+    }
+]

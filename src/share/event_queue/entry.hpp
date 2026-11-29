@@ -42,6 +42,7 @@ public:
     event_queue::deferred_modifier_release_id deferred_modifier_release_id;
     event_queue::modifier_suppression_id modifier_suppression_id;
     bool modifier_suppression_changes_press{true};
+    bool preserve_held_output{false};
   };
 
   // Constructors
@@ -56,6 +57,7 @@ public:
         deferred_modifier_release_id_(parameters.deferred_modifier_release_id),
         modifier_suppression_id_(parameters.modifier_suppression_id),
         modifier_suppression_changes_press_(parameters.modifier_suppression_changes_press),
+        preserve_held_output_(parameters.preserve_held_output),
         event_(parameters.event),
         event_type_(parameters.event_type),
         event_integer_value_(parameters.event_integer_value),
@@ -72,6 +74,7 @@ public:
     deferred_modifier_release_id_ = other.deferred_modifier_release_id_;
     modifier_suppression_id_ = other.modifier_suppression_id_;
     modifier_suppression_changes_press_ = other.modifier_suppression_changes_press_;
+    preserve_held_output_ = other.get_preserve_held_output();
     event_ = other.event_;
     event_type_ = other.event_type_;
     event_integer_value_ = other.event_integer_value_;
@@ -203,6 +206,16 @@ public:
     return modifier_suppression_changes_press_;
   }
 
+  [[nodiscard]] bool get_preserve_held_output() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return preserve_held_output_;
+  }
+
+  void mark_preserve_held_output() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    preserve_held_output_ = true;
+  }
+
   [[nodiscard]] const event& get_event() const {
     // We don't have to use mutex since there is not setter.
 
@@ -297,6 +310,9 @@ private:
   // Whether this suppression or restore changed the press in the queue that
   // produced the entry. Other stages still receive it to balance the scope.
   bool modifier_suppression_changes_press_;
+  // Preserve the decision made when an all-released notice passed through a
+  // stage. That stage may process a later key_up before the next stage runs.
+  bool preserve_held_output_;
 
   event event_;
   event_type event_type_;

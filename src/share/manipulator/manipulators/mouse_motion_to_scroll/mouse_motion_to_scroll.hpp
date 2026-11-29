@@ -72,15 +72,12 @@ public:
     });
   }
 
-  bool already_manipulated(const event_queue::entry& front_input_event) override {
-    return false;
-  }
-
   manipulate_result manipulate(event_queue::entry& front_input_event,
                                const event_queue::queue& input_event_queue,
                                std::shared_ptr<event_queue::queue> output_event_queue,
                                absolute_time_point now,
-                               std::shared_ptr<const deferred_output_session> deferred_output_session = nullptr) override {
+                               pipeline_output_state&,
+                               std::shared_ptr<const pipeline_output_state::session> output_session = nullptr) override {
     if (output_event_queue) {
       // ----------------------------------------
 
@@ -108,9 +105,7 @@ public:
           from_mandatory_modifiers_ = from_mandatory_modifiers;
           device_id_ = front_input_event.get_device_id();
           original_event_ = front_input_event.get_original_event();
-          front_input_event_ = front_input_event;
           weak_output_event_queue_ = output_event_queue;
-          deferred_output_session_ = deferred_output_session;
 
           return manipulate_result::manipulated;
         }
@@ -118,10 +113,6 @@ public:
     }
 
     return manipulate_result::passed;
-  }
-
-  bool active() const override {
-    return false;
   }
 
   bool needs_virtual_hid_pointing() const override {
@@ -139,6 +130,10 @@ public:
   void handle_device_ungrabbed_event(device_id device_id,
                                      const event_queue::queue& output_event_queue,
                                      absolute_time_point time_stamp) override {
+    if (device_id_ == device_id) {
+      weak_output_event_queue_.reset();
+      counter_->async_reset();
+    }
   }
 
   void handle_pointing_device_event_from_event_tap(const event_queue::entry& front_input_event,
@@ -159,65 +154,33 @@ private:
 
   void post_events(const pointing_motion& pointing_motion) {
     if (auto output_event_queue = weak_output_event_queue_.lock()) {
-      auto post = [&](event_queue::queue& queue) {
-        event_queue::event_time_stamp event_time_stamp(pqrs::osx::chrono::mach_absolute_time_point());
-        absolute_time_duration time_stamp_delay(0);
+      auto& queue = *output_event_queue;
+      event_queue::event_time_stamp event_time_stamp(pqrs::osx::chrono::mach_absolute_time_point());
+      absolute_time_duration time_stamp_delay(0);
 
-        // Post from_mandatory_modifiers key_up
-
-        if (from_mandatory_modifiers_) {
-          base::post_lazy_modifier_key_events({
-              .modifiers = *from_mandatory_modifiers_,
-              .event_type = event_type::key_up,
-              .device_id = device_id_,
-              .event_time_stamp = event_time_stamp,
-              .time_stamp_delay = time_stamp_delay,
-              .original_event = original_event_,
-              .output_event_queue = queue,
-          });
-        }
-
-        // Post new event
-
-        {
-          auto t = event_time_stamp;
-          t.set_time_stamp(t.get_time_stamp() + time_stamp_delay++);
-
-          queue.emplace_back_entry({
-              .device_id = device_id_,
-              .event_time_stamp = t,
-              .event = event_queue::event(pointing_motion),
-              .event_type = event_type::single,
-              .original_event = original_event_,
-              .state = event_queue::state::manipulated,
-          });
-        }
-
-        // Post from_mandatory_modifiers key_down
-
-        if (from_mandatory_modifiers_) {
-          base::post_lazy_modifier_key_events({
-              .modifiers = *from_mandatory_modifiers_,
-              .event_type = event_type::key_down,
-              .device_id = device_id_,
-              .event_time_stamp = event_time_stamp,
-              .time_stamp_delay = time_stamp_delay,
-              .original_event = original_event_,
-              .output_event_queue = queue,
-          });
-        }
+      const pipeline_output_state::modifier_output_context context{
+          .device_id = device_id_,
+          .time_stamp = event_time_stamp,
+          .delay = time_stamp_delay,
+          .original_event = original_event_,
+          .queue = queue,
       };
+      pipeline_output_state::with_suppressed_regular_modifiers(
+          *from_mandatory_modifiers_,
+          context,
+          [&] {
+            auto t = event_time_stamp;
+            t.set_time_stamp(t.get_time_stamp() + time_stamp_delay++);
 
-      if (deferred_output_session_ && front_input_event_) {
-        // Generated scroll events do not represent an explicit key or button
-        // operation and must not interrupt a repeating key.
-        deferred_output_session_->post(false,
-                                       *front_input_event_,
-                                       *output_event_queue,
-                                       post);
-      } else {
-        post(*output_event_queue);
-      }
+            queue.emplace_back_entry({
+                .device_id = device_id_,
+                .event_time_stamp = t,
+                .event = event_queue::event(pointing_motion),
+                .event_type = event_type::single,
+                .original_event = original_event_,
+                .state = event_queue::state::manipulated,
+            });
+          });
 
       krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
     }
@@ -228,10 +191,8 @@ private:
   std::unique_ptr<counter> counter_;
 
   std::shared_ptr<std::unordered_set<modifier_flag>> from_mandatory_modifiers_;
-  device_id device_id_;
+  device_id device_id_{0};
   event_queue::event original_event_;
-  std::optional<event_queue::entry> front_input_event_;
   std::weak_ptr<event_queue::queue> weak_output_event_queue_;
-  std::shared_ptr<const deferred_output_session> deferred_output_session_;
 };
 } // namespace krbn::manipulator::manipulators::mouse_motion_to_scroll

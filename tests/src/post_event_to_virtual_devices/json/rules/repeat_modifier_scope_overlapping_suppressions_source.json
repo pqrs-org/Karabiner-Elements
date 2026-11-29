@@ -2,6 +2,11 @@
     {
         "type": "basic",
         "from": { "key_code": "1" },
-        "to": [{ "key_code": "1", "modifiers": ["left_control", "left_shift", "right_shift"] }]
+        "to": [
+            {
+                "key_code": "1",
+                "modifiers": ["left_control", "left_shift", "right_shift"]
+            }
+        ]
     }
 ]

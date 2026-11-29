@@ -3,7 +3,7 @@
 #include "event_queue.hpp"
 #include <pqrs/hash.hpp>
 
-namespace krbn::manipulator::manipulators::basic::manipulated_original_event {
+namespace krbn::manipulator::manipulators {
 class from_event final {
 public:
   from_event() = default;
@@ -51,10 +51,10 @@ private:
   event_queue::event original_event_;
   event_queue::deferred_modifier_release_id deferred_modifier_release_id_;
 };
-} // namespace krbn::manipulator::manipulators::basic::manipulated_original_event
+} // namespace krbn::manipulator::manipulators
 
 namespace std {
-using krbn::manipulator::manipulators::basic::manipulated_original_event::from_event;
+using krbn::manipulator::manipulators::from_event;
 
 template <>
 struct hash<from_event> final {

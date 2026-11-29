@@ -139,6 +139,7 @@ public:
         .deferred_modifier_release_id = entry.get_deferred_modifier_release_id(),
         .modifier_suppression_id = entry.get_modifier_suppression_id(),
         .modifier_suppression_changes_press = entry.get_modifier_suppression_changes_press(),
+        .preserve_held_output = entry.get_preserve_held_output(),
     });
   }
 
@@ -184,6 +185,15 @@ public:
 
   [[nodiscard]] std::unordered_set<modifier_flag> make_output_only_modifier_flags_for_manipulation(const entry& entry) const {
     return modifier_state_manager_.make_output_only_modifier_flags_for_manipulation(entry);
+  }
+
+  [[nodiscard]] auto capture_output_only_modifier_presses(const std::unordered_set<modifier_flag>& modifiers,
+                                                          const entry* source) const {
+    return modifier_state_manager_.capture_output_only_modifier_presses(modifiers, source);
+  }
+
+  [[nodiscard]] bool is_output_only_modifier_pressed(const modifier_state_manager::output_only_modifier_press& press) const {
+    return modifier_state_manager_.is_output_only_modifier_pressed(press);
   }
 
   [[nodiscard]] deferred_modifier_release_ids find_deferred_modifier_releases(

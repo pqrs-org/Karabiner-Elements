@@ -33,14 +33,14 @@ public:
 
     void manipulate(absolute_time_point now,
                     pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration,
-                    std::shared_ptr<const manipulators::deferred_output_session> deferred_output_session) const {
+                    std::shared_ptr<const pipeline_output_state::session> output_session) const {
       if (auto manipulator_manager = weak_manipulator_manager_.lock()) {
         while (true) {
           auto processed = manipulator_manager->manipulate(weak_input_event_queue_,
                                                            weak_output_event_queue_,
                                                            now,
                                                            core_configuration,
-                                                           deferred_output_session);
+                                                           output_session);
           if (!processed) {
             break;
           }
@@ -118,61 +118,20 @@ public:
                   pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration) const {
     std::lock_guard<std::mutex> lock(connections_mutex_);
 
-    for (std::size_t current_index = 0; current_index < connections_.size(); ++current_index) {
-      struct group final {
-        manipulators::deferred_output_session::callbacks callbacks;
-        std::vector<std::weak_ptr<event_queue::queue>> skipped_output_queues;
+    std::vector<pipeline_output_state::session::stage> stages;
+    stages.reserve(connections_.size());
+    for (const auto& connection : connections_) {
+      pipeline_output_state::session::stage stage{
+          .output_queue = connection.get_weak_output_event_queue(),
       };
-
-      std::vector<group> groups;
-
-      for (std::size_t owner_index = 0; owner_index <= current_index; ++owner_index) {
-        if (auto manager = connections_[owner_index].get_weak_manipulator_manager().lock()) {
-          group g{
-              .callbacks = manager->make_deferred_output_session_callbacks(),
-          };
-
-          // Deferred events owned by an upstream manager are posted directly
-          // into the current manager's output queue. Keep the modifier state of
-          // every skipped queue in sync with those events.
-          for (std::size_t queue_index = owner_index; queue_index < current_index; ++queue_index) {
-            g.skipped_output_queues.push_back(connections_[queue_index].get_weak_output_event_queue());
-          }
-
-          groups.push_back(std::move(g));
-        }
+      if (auto manager = connection.get_weak_manipulator_manager().lock()) {
+        stage.handlers = manager->make_output_session_callbacks();
       }
+      stages.push_back(std::move(stage));
 
-      auto deferred_output_session = std::make_shared<manipulators::deferred_output_session>(
-          manipulators::deferred_output_session::callbacks{
-              .post_deferred_modifier_key_up_events = [groups](const event_queue::entry& event,
-                                                               event_queue::queue& target_queue,
-                                                               const manipulators::deferred_modifier_key_up_event_filter& filter) {
-                for (const auto& group : groups) {
-                  auto first_new_entry = target_queue.get_entries().size();
-
-                  group.callbacks.post_deferred_modifier_key_up_events(event,
-                                                                        target_queue,
-                                                                        filter);
-
-                  const auto& entries = target_queue.get_entries();
-                  for (std::size_t i = first_new_entry; i < entries.size(); ++i) {
-                    for (const auto& weak_queue : group.skipped_output_queues) {
-                      if (auto queue = weak_queue.lock()) {
-                        queue->apply_modifier_state(entries[i]);
-                      }
-                    }
-                  }
-                } },
-              .cancel_to_if_alone = [groups](const event_queue::entry& event) {
-                for (const auto& group : groups) {
-                  group.callbacks.cancel_to_if_alone(event);
-                } },
-          });
-
-      connections_[current_index].manipulate(now,
-                                             core_configuration,
-                                             deferred_output_session);
+      connection.manipulate(now,
+                            core_configuration,
+                            std::make_shared<pipeline_output_state::session>(stages));
     }
   }
 

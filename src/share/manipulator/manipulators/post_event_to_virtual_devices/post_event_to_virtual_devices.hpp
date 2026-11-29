@@ -42,15 +42,12 @@ public:
     });
   }
 
-  bool already_manipulated(const event_queue::entry& front_input_event) override {
-    return false;
-  }
-
   manipulate_result manipulate(event_queue::entry& front_input_event,
                                const event_queue::queue& input_event_queue,
                                std::shared_ptr<event_queue::queue> output_event_queue,
                                absolute_time_point now,
-                               std::shared_ptr<const deferred_output_session> deferred_output_session = nullptr) override {
+                               pipeline_output_state&,
+                               std::shared_ptr<const pipeline_output_state::session> output_session = nullptr) override {
     if (output_event_queue) {
       if (front_input_event.get_validity() == validity::invalid) {
         return manipulate_result::passed;
@@ -69,7 +66,7 @@ public:
         // 2. caps_lock key_up
         // 3. caps_lock_state_changed(on)
         // 4. f9 key_down
-        // 5. sticky_modifier caps_lock false (caps_lock off)
+        // 5. caps_lock_modifier false (caps_lock off)
         //    (from modifiers.mandatory)
         //
         // Without synchronization, the caps_lock event will not be sent at (5)
@@ -77,11 +74,10 @@ public:
         // We have to set the state on at (3).
         //
         // Note:
-        // We should not change the key_event_dispatcher_ state while modifier_flag_manager contains sticky caps_lock modifier.
-        // The modifiers.mandatory pushes sticky_modifier to modifier_flag_manager.
-        // While modifiers.mandatory controls modifier_flag_manager, key_event_dispatcher_ should not be updated by LED state.
+        // While an override controls Caps Lock, keep the dispatcher's
+        // state from the last report even if LED feedback arrives late.
 
-        if (output_event_queue->get_output_modifier_flag_manager().sticky_size(modifier_flag::caps_lock) == 0) {
+        if (!output_event_queue->get_output_modifier_flag_manager().has_caps_lock_override()) {
           if (auto state = front_input_event.get_event().get_integer_value()) {
             if (*state) {
               key_event_dispatcher_.insert_pressed_modifier_flag(modifier_flag::caps_lock);
@@ -92,44 +88,8 @@ public:
         }
       }
 
-      // Dispatch modifier key event only when front_input_event is key_down or modifier key.
-
-      bool dispatch_modifier_key_event = false;
-      bool dispatch_modifier_key_event_before = false;
-      bool front_input_event_modifier_key_event = false;
-
-      if (auto e = front_input_event.get_event().get_if<momentary_switch_event>()) {
-        if (e->modifier_flag()) {
-          front_input_event_modifier_key_event = true;
-        }
-      }
-
-      if (front_input_event_modifier_key_event) {
-        // front_input_event is modifier key event.
-        if (!front_input_event.get_lazy()) {
-          dispatch_modifier_key_event = true;
-          dispatch_modifier_key_event_before = false;
-        }
-
-      } else {
-        if (front_input_event.get_event_type() == event_type::key_down) {
-          dispatch_modifier_key_event = true;
-          dispatch_modifier_key_event_before = true;
-
-        } else if (front_input_event.get_event().get_type() == event_queue::event::type::pointing_motion) {
-          // We should not dispatch modifier key events while key repeating.
-          // (See comments in `handle_pointing_device_event_from_event_tap` for details.)
-          if (!queue_.get_keyboard_repeat_detector().is_repeating() &&
-              pressed_buttons_.empty() &&
-              !mouse_key_handler_->active()) {
-            dispatch_modifier_key_event = true;
-            dispatch_modifier_key_event_before = true;
-          }
-        }
-      }
-
-      if (dispatch_modifier_key_event &&
-          dispatch_modifier_key_event_before) {
+      const auto modifier_sync = pipeline_output_state::modifier_sync_for_event(front_input_event, get_pointing_activity());
+      if (modifier_sync == pipeline_output_state::hid_modifier_sync::before_event) {
         key_event_dispatcher_.dispatch_modifier_key_event(output_event_queue->get_output_modifier_flag_manager(),
                                                           queue_,
                                                           front_input_event.get_event_time_stamp().get_time_stamp());
@@ -154,7 +114,7 @@ public:
                 post_pointing_input_report(front_input_event,
                                            output_event_queue);
 
-              } else if (!front_input_event_modifier_key_event) {
+              } else if (!pipeline_output_state::is_hid_modifier(front_input_event.get_event())) {
                 switch (front_input_event.get_event_type()) {
                   case event_type::key_down: {
                     const auto time_stamp = make_time_stamp_with_sleep_shortcut_delay_if_needed(
@@ -274,6 +234,7 @@ public:
         case event_queue::event::type::none:
         case event_queue::event::type::set_variable:
         case event_queue::event::type::sticky_modifier:
+        case event_queue::event::type::caps_lock_modifier:
         case event_queue::event::type::device_keys_and_pointing_buttons_are_released:
         case event_queue::event::type::device_grabbed:
         case event_queue::event::type::device_ungrabbed:
@@ -286,8 +247,7 @@ public:
           break;
       }
 
-      if (dispatch_modifier_key_event &&
-          !dispatch_modifier_key_event_before) {
+      if (modifier_sync == pipeline_output_state::hid_modifier_sync::after_event) {
         key_event_dispatcher_.dispatch_modifier_key_event(output_event_queue->get_output_modifier_flag_manager(),
                                                           queue_,
                                                           front_input_event.get_event_time_stamp().get_time_stamp());
@@ -322,7 +282,7 @@ public:
     //
     // About the exception of caps lock:
     // The caps lock will be handled as "toggle" in above dispatch_modifier_key_event.
-    // In the following case, unless erasing stikcy modifiers,
+    // In the following case, unless erasing sticky modifiers,
     // the caps lock sticky modifier will be erased at (3) and
     // caps lock event is not sent at (4).
     //
@@ -333,7 +293,7 @@ public:
     // (4) Another key is pressed
     //     - We need to send usage::caps_lock at here.
 
-    output_event_queue.get_output_modifier_flag_manager().erase_caps_lock_sticky_modifier_flags();
+    output_event_queue.get_output_modifier_flag_manager().erase_consumed_caps_lock_modifiers();
 
     update_sticky_modifiers_notification_message(output_event_queue);
 
@@ -396,35 +356,10 @@ public:
 
   void handle_pointing_device_event_from_event_tap(const event_queue::entry& front_input_event,
                                                    event_queue::queue& output_event_queue) override {
-    // We should not dispatch modifier key events while key repeating.
-    //
-    // macOS does not ignore the modifier state change while key repeating.
-    // If you enabled `control-f -> right_arrow` configuration,
-    // apps will catch control-right_arrow event if release the lazy modifier here while right_arrow key is repeating.
-
-    // We should not dispatch modifier key events while mouse keys active.
-    //
-    // For example, we should not restore right_shift by physical mouse movement when we use "change right_shift+r to scroll",
-    // because the right_shift key_up event interrupt scroll event.
-
-    // We should not dispatch modifier key events while mouse buttons are pressed.
-    // If you enabled `option-f -> button1` configuration,
-    // apps will catch option-button1 event if release the lazy modifier here while button1 is pressed.
-
-    switch (front_input_event.get_event_type()) {
-      case event_type::key_down:
-      case event_type::single:
-        if (!queue_.get_keyboard_repeat_detector().is_repeating() &&
-            pressed_buttons_.empty() &&
-            !mouse_key_handler_->active()) {
-          key_event_dispatcher_.dispatch_modifier_key_event(output_event_queue.get_output_modifier_flag_manager(),
-                                                            queue_,
-                                                            front_input_event.get_event_time_stamp().get_time_stamp());
-        }
-        break;
-
-      case event_type::key_up:
-        break;
+    if (pipeline_output_state::should_sync_modifiers_for_pointing_event_tap(front_input_event.get_event_type(), get_pointing_activity())) {
+      key_event_dispatcher_.dispatch_modifier_key_event(output_event_queue.get_output_modifier_flag_manager(),
+                                                        queue_,
+                                                        front_input_event.get_event_time_stamp().get_time_stamp());
     }
   }
 
@@ -525,6 +460,14 @@ public:
   }
 
 private:
+  [[nodiscard]] pipeline_output_state::pointing_activity get_pointing_activity() const {
+    return {
+        .keyboard_repeating = queue_.get_keyboard_repeat_detector().is_repeating(),
+        .pointing_button_pressed = !pressed_buttons_.empty(),
+        .mouse_key_active = mouse_key_handler_->active(),
+    };
+  }
+
   [[nodiscard]] absolute_time_point make_time_stamp_with_sleep_shortcut_delay_if_needed(
       const momentary_switch_event& event,
       const event_queue::queue& output_event_queue,

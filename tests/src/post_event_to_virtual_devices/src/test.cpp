@@ -32,6 +32,7 @@ int main() {
     auto input_event_queue = std::make_shared<krbn::event_queue::queue>();
     auto output_event_queue = std::make_shared<krbn::event_queue::queue>();
 
+    krbn::manipulator::pipeline_output_state output_state;
     auto manipulate = [&](krbn::set_caps_lock_led_value value, krbn::event_type event_type) {
       auto e = krbn::event_queue::event::make_set_caps_lock_led_event(value);
       krbn::event_queue::entry entry({
@@ -46,7 +47,8 @@ int main() {
       manipulator->manipulate(entry,
                               *input_event_queue,
                               output_event_queue,
-                              krbn::absolute_time_point(0));
+                              krbn::absolute_time_point(0),
+                              output_state);
 
       // `async_set_override` runs on the dispatcher.
       auto wait = pqrs::make_thread_wait();

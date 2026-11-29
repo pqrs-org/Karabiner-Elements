@@ -8,8 +8,10 @@ private:
   struct manipulator_store final {
     std::vector<pqrs::not_null_shared_ptr_t<manipulators::base>> manipulators;
 
-    // A deferred output can synchronously ask its own manager to visit the
-    // current manipulators while manipulate already holds this mutex.
+    pipeline_output_state output_state;
+
+    // A session can synchronously access its own stage's output state while
+    // manipulate already holds this mutex.
     std::recursive_mutex mutex;
   };
 
@@ -27,11 +29,7 @@ public:
       auto m = manipulator_factory::make_manipulator(json,
                                                      parameters);
 
-      {
-        std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-
-        manipulator_store_->manipulators.push_back(m);
-      }
+      push_back_manipulator(m);
 
     } catch (const pqrs::json::unmarshal_error& e) {
       logger::get_logger()->error(fmt::format("karabiner.json error: {0}", e.what()));
@@ -45,6 +43,7 @@ public:
     std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 
     manipulator_store_->manipulators.push_back(ptr);
+    manipulator_store_->output_state.add_rule(*ptr);
   }
 
   /**
@@ -54,26 +53,30 @@ public:
                   std::weak_ptr<event_queue::queue> weak_output_event_queue,
                   absolute_time_point now,
                   pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration,
-                  std::shared_ptr<const manipulators::deferred_output_session> pipeline_deferred_output_session = nullptr) {
+                  std::shared_ptr<const pipeline_output_state::session> pipeline_output_session = nullptr) {
     if (auto input_event_queue = weak_input_event_queue.lock()) {
       if (auto output_event_queue = weak_output_event_queue.lock()) {
         if (!input_event_queue->empty()) {
           auto& front_input_event = input_event_queue->get_front_event();
 
           switch (front_input_event.get_event().get_type()) {
-            case event_queue::event::type::device_keys_and_pointing_buttons_are_released:
-              output_event_queue->erase_all_active_modifier_flags_except_lock_and_sticky(front_input_event.get_device_id());
-              output_event_queue->erase_all_active_pointing_buttons_except_lock(front_input_event.get_device_id());
+            case event_queue::event::type::device_keys_and_pointing_buttons_are_released: {
+              std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
+              const auto device = front_input_event.get_device_id();
+              if (front_input_event.get_preserve_held_output() ||
+                  manipulator_store_->output_state.has_output_held_by_another_device(device)) {
+                front_input_event.mark_preserve_held_output();
+                break;
+              }
 
-              {
-                std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-
-                for (auto&& m : manipulator_store_->manipulators) {
-                  m->handle_device_keys_and_pointing_buttons_are_released_event(front_input_event,
-                                                                                *output_event_queue);
-                }
+              output_event_queue->erase_all_active_modifier_flags_except_lock_and_sticky(device);
+              output_event_queue->erase_all_active_pointing_buttons_except_lock(device);
+              for (auto&& m : manipulator_store_->manipulators) {
+                m->handle_device_keys_and_pointing_buttons_are_released_event(front_input_event,
+                                                                              *output_event_queue);
               }
               break;
+            }
 
             case event_queue::event::type::device_ungrabbed:
               // Reset modifier_flags and pointing_buttons before `handle_device_ungrabbed_event`
@@ -84,6 +87,7 @@ public:
               {
                 std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 
+                manipulator_store_->output_state.handle_device_ungrabbed(front_input_event, *output_event_queue);
                 for (auto&& m : manipulator_store_->manipulators) {
                   m->handle_device_ungrabbed_event(front_input_event.get_device_id(),
                                                    *output_event_queue,
@@ -95,6 +99,7 @@ public:
             case event_queue::event::type::pointing_device_event_from_event_tap: {
               std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 
+              manipulator_store_->output_state.cancel_to_if_alone(front_input_event);
               for (auto&& m : manipulator_store_->manipulators) {
                 m->handle_pointing_device_event_from_event_tap(front_input_event,
                                                                *output_event_queue);
@@ -107,7 +112,8 @@ public:
             case event_queue::event::type::input_source_changed:
             case event_queue::event::type::set_variable:
             case event_queue::event::type::virtual_hid_devices_state_changed:
-              // Do nothing
+            case event_queue::event::type::caps_lock_modifier:
+              // Forward state events without running input rules.
               break;
 
             case event_queue::event::type::momentary_switch_event:
@@ -123,10 +129,7 @@ public:
             case event_queue::event::type::stop_keyboard_repeat:
             case event_queue::event::type::caps_lock_state_changed:
             case event_queue::event::type::system_preferences_properties_changed: {
-              // Forward every suppression so the next queue can balance it.
-              // Only apply rules when the generated press actually changes.
-              if (front_input_event.get_modifier_suppression_id() &&
-                  !output_event_queue->modifier_suppression_changes_press(front_input_event)) {
+              if (!pipeline_output_state::applies_rules(front_input_event, *output_event_queue)) {
                 break;
               }
 
@@ -135,31 +138,22 @@ public:
               if (front_input_event.get_validity() == validity::valid) {
                 std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 
-                for (auto&& m : manipulator_store_->manipulators) {
-                  if (m->already_manipulated(front_input_event)) {
-                    front_input_event.set_validity(validity::invalid);
-                    skip = true;
-                    break;
-                  }
+                if (manipulator_store_->output_state.already_manipulated(front_input_event)) {
+                  front_input_event.set_validity(validity::invalid);
+                  skip = true;
                 }
               }
 
               if (!skip) {
                 std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 
-                bool should_cancel_to_if_alone = true;
+                bool should_cancel_to_if_alone =
+                    pipeline_output_state::cancels_to_if_alone(front_input_event.get_event());
 
-                // Invalid momentary switch events such as `vk_none` may be passed from
-                // an upstream manipulator manager, but they do not produce output.
-                if (auto e = front_input_event.get_event().get_if<momentary_switch_event>();
-                    e && !e->valid()) {
-                  should_cancel_to_if_alone = false;
-                }
-
-                auto deferred_output_session = pipeline_deferred_output_session;
-                if (!deferred_output_session) {
-                  deferred_output_session = std::make_shared<manipulators::deferred_output_session>(
-                      make_deferred_output_session_callbacks());
+                auto output_session = pipeline_output_session;
+                if (!output_session) {
+                  output_session = std::make_shared<pipeline_output_state::session>(
+                      make_output_session_callbacks());
                 }
 
                 for (auto&& m : manipulator_store_->manipulators) {
@@ -167,7 +161,8 @@ public:
                                          *input_event_queue,
                                          output_event_queue,
                                          now,
-                                         deferred_output_session);
+                                         manipulator_store_->output_state,
+                                         output_session);
 
                   switch (r) {
                     case manipulate_result::passed:
@@ -185,9 +180,7 @@ public:
                 }
 
                 if (should_cancel_to_if_alone) {
-                  for (auto&& m : manipulator_store_->manipulators) {
-                    m->cancel_to_if_alone(front_input_event);
-                  }
+                  manipulator_store_->output_state.cancel_to_if_alone(front_input_event);
                 }
               }
               break;
@@ -198,13 +191,7 @@ public:
             {
               std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 
-              for (auto&& m : manipulator_store_->manipulators) {
-                m->post_deferred_modifier_key_up_events(front_input_event,
-                                                        *output_event_queue,
-                                                        {
-                                                            .scope = manipulators::deferred_modifier_key_up_event_scope::except_front_input_event,
-                                                        });
-              }
+              manipulator_store_->output_state.before_forwarding(front_input_event, *output_event_queue);
             }
 
             output_event_queue->push_back_entry(input_event_queue->get_front_event());
@@ -245,30 +232,23 @@ public:
     return manipulator_store_->manipulators.size();
   }
 
-  [[nodiscard]] manipulators::deferred_output_session::callbacks make_deferred_output_session_callbacks() const {
+  [[nodiscard]] pipeline_output_state::session::callbacks make_output_session_callbacks() const {
     std::weak_ptr<manipulator_store> weak_store = manipulator_store_;
 
     return {
         .post_deferred_modifier_key_up_events = [weak_store](const event_queue::entry& event,
                                                              event_queue::queue& queue,
-                                                             const manipulators::deferred_modifier_key_up_event_filter& filter) {
+                                                             const deferred_modifier_key_up_event_filter& filter) {
           if (auto store = weak_store.lock()) {
             std::lock_guard<std::recursive_mutex> lock(store->mutex);
 
-            for (const auto& manipulator : store->manipulators) {
-              manipulator->post_deferred_modifier_key_up_events(
-                  event,
-                  queue,
-                  filter);
-            }
+            store->output_state.post_early_key_ups(event, queue, filter);
           } },
         .cancel_to_if_alone = [weak_store](const event_queue::entry& event) {
           if (auto store = weak_store.lock()) {
             std::lock_guard<std::recursive_mutex> lock(store->mutex);
 
-            for (const auto& manipulator : store->manipulators) {
-              manipulator->cancel_to_if_alone(event);
-            }
+            store->output_state.cancel_to_if_alone(event);
           } },
     };
   }
@@ -305,9 +285,14 @@ private:
     auto& manipulators = manipulator_store_->manipulators;
     manipulators.erase(std::remove_if(std::begin(manipulators),
                                       std::end(manipulators),
-                                      [](const auto& it) {
-                                        // Keep active manipulators.
-                                        return it->get_validity() == validity::invalid && !it->active();
+                                      [&](const auto& it) {
+                                        if (it->get_validity() == validity::invalid &&
+                                            !it->active() &&
+                                            !manipulator_store_->output_state.has_active_matches(*it)) {
+                                          manipulator_store_->output_state.remove_rule(*it);
+                                          return true;
+                                        }
+                                        return false;
                                       }),
                        std::end(manipulators));
   }

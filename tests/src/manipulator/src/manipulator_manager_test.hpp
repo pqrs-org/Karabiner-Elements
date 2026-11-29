@@ -5,68 +5,6 @@
 #include <numeric>
 #include <pqrs/gsl.hpp>
 
-namespace {
-class deferred_modifier_key_up_events_test_manipulator final : public krbn::manipulator::manipulators::base {
-public:
-  deferred_modifier_key_up_events_test_manipulator(std::shared_ptr<std::size_t> post_count,
-                                                   std::shared_ptr<std::size_t> cancellation_count)
-      : post_count_(post_count),
-        cancellation_count_(cancellation_count) {
-  }
-
-  bool already_manipulated(const krbn::event_queue::entry&) override {
-    return false;
-  }
-
-  void post_deferred_modifier_key_up_events(const krbn::event_queue::entry&,
-                                            krbn::event_queue::queue&,
-                                            const krbn::manipulator::manipulators::deferred_modifier_key_up_event_filter&) override {
-    ++*post_count_;
-  }
-
-  void cancel_to_if_alone(const krbn::event_queue::entry&) override {
-    ++*cancellation_count_;
-  }
-
-  krbn::manipulator::manipulate_result manipulate(krbn::event_queue::entry&,
-                                                  const krbn::event_queue::queue&,
-                                                  std::shared_ptr<krbn::event_queue::queue>,
-                                                  krbn::absolute_time_point,
-                                                  std::shared_ptr<const krbn::manipulator::manipulators::deferred_output_session>) override {
-    return krbn::manipulator::manipulate_result::passed;
-  }
-
-  bool active() const override {
-    return false;
-  }
-
-  bool needs_virtual_hid_pointing() const override {
-    return false;
-  }
-
-  bool uses_caps_lock_led_override() const override {
-    return false;
-  }
-
-  void handle_device_keys_and_pointing_buttons_are_released_event(const krbn::event_queue::entry&,
-                                                                  krbn::event_queue::queue&) override {
-  }
-
-  void handle_device_ungrabbed_event(krbn::device_id,
-                                     const krbn::event_queue::queue&,
-                                     krbn::absolute_time_point) override {
-  }
-
-  void handle_pointing_device_event_from_event_tap(const krbn::event_queue::entry&,
-                                                   krbn::event_queue::queue&) override {
-  }
-
-private:
-  std::shared_ptr<std::size_t> post_count_;
-  std::shared_ptr<std::size_t> cancellation_count_;
-};
-} // namespace
-
 void run_manipulator_manager_test() {
   using namespace boost::ut;
   using namespace boost::ut::literals;
@@ -160,50 +98,129 @@ void run_manipulator_manager_test() {
     manipulator_managers.clear();
   };
 
-  "deferred output session callback uses the current manipulators"_test = [] {
-    auto manager = std::make_shared<krbn::manipulator::manipulator_manager>();
-    auto callbacks = manager->make_deferred_output_session_callbacks();
-    auto post_count = std::make_shared<std::size_t>(0);
-    auto cancellation_count = std::make_shared<std::size_t>(0);
+  "to_if_alone cancellation follows tracked source presses"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
 
-    auto event = krbn::event_queue::event(krbn::momentary_switch_event(
-        pqrs::hid::usage_page::keyboard_or_keypad,
-        pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
-    krbn::event_queue::entry entry({
-        .device_id = krbn::device_id(1),
-        .event_time_stamp = krbn::event_queue::event_time_stamp(krbn::absolute_time_point(0)),
-        .event = event,
-        .event_type = krbn::event_type::key_down,
-        .original_event = event,
-        .state = krbn::event_queue::state::original,
-    });
-    krbn::event_queue::queue queue;
+    auto manager = std::make_shared<manipulator::manipulator_manager>();
+    auto callbacks = manager->make_output_session_callbacks();
+    auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    auto configuration = std::make_shared<core_configuration::core_configuration>();
+    const auto rule = nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "a" },
+      "to_if_alone": [{ "key_code": "escape" }]
+    })");
+    const auto a = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
+    const auto b = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_b));
+    const auto escape = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                     pqrs::hid::usage::keyboard_or_keypad::keyboard_escape));
+    const auto entry_for = [](const event& key) {
+      return entry::parameters{
+          .device_id = device_id(1),
+          .event = key,
+          .original_event = key,
+      };
+    };
 
-    callbacks.post_deferred_modifier_key_up_events(entry, queue, {});
-    callbacks.cancel_to_if_alone(entry);
-    expect(*post_count == 0_i);
-    expect(*cancellation_count == 0_i);
+    for (const auto& cancellation : {a, b}) {
+      manager->push_back_manipulator(rule, parameters);
+      auto input = std::make_shared<queue>();
+      auto output = std::make_shared<queue>();
+      auto source = entry_for(a);
+      input->emplace_back_entry(source);
+      expect(manager->manipulate(input, output, absolute_time_point(0), configuration));
 
-    manager->push_back_manipulator(
-        std::make_shared<deferred_modifier_key_up_events_test_manipulator>(post_count,
-                                                                           cancellation_count));
+      // Invalidation retains the active match and the callback created
+      // before the rule was loaded still reaches its pipeline state.
+      manager->invalidate_manipulators();
+      callbacks.cancel_to_if_alone(entry(entry_for(cancellation)));
 
-    callbacks.post_deferred_modifier_key_up_events(entry, queue, {});
-    callbacks.cancel_to_if_alone(entry);
-    expect(*post_count == 1_i);
-    expect(*cancellation_count == 1_i);
+      source.event_type = event_type::key_up;
+      source.event_time_stamp = event_time_stamp(absolute_time_point(100));
+      input->emplace_back_entry(source);
+      expect(manager->manipulate(input, output, absolute_time_point(100), configuration));
+      const auto escape_count = std::ranges::count_if(output->get_entries(),
+                                                      [&](const auto& entry) {
+                                                        return entry.get_event() == escape;
+                                                      });
+      expect(escape_count == (cancellation == a ? 2 : 0));
+      expect(!manager->manipulate(input, output, absolute_time_point(100), configuration));
+      expect(manager->get_manipulators_size() == 0_ul);
+    }
+
+    manager.reset();
+    callbacks.cancel_to_if_alone(entry(entry_for(b)));
+  };
+
+  "pending modifier releases stay registered until an active rule finishes"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    auto manager = std::make_shared<manipulator::manipulator_manager>();
+    auto callbacks = manager->make_output_session_callbacks();
+    auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    manager->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "a" },
+      "to": [{ "key_code": "a", "modifiers": ["left_shift"] }]
+    })"),
+                                   parameters);
+
+    auto input = std::make_shared<queue>();
+    auto output = std::make_shared<queue>();
+    auto configuration = std::make_shared<core_configuration::core_configuration>();
+    const auto a = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
+    const auto b = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_b));
+    const auto shift = event(momentary_switch_event(modifier_flag::left_shift));
+    entry::parameters source{
+        .device_id = device_id(1),
+        .event = a,
+        .original_event = a,
+    };
+
+    input->emplace_back_entry(source);
+    expect(manager->manipulate(input, output, absolute_time_point(0), configuration));
+    expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+    output->clear_events();
 
     manager->invalidate_manipulators();
-    callbacks.post_deferred_modifier_key_up_events(entry, queue, {});
-    callbacks.cancel_to_if_alone(entry);
-    expect(*post_count == 1_i);
-    expect(*cancellation_count == 1_i);
+    expect(manager->get_manipulators_size() == 1_ul);
 
-    manager = nullptr;
-    callbacks.post_deferred_modifier_key_up_events(entry, queue, {});
-    callbacks.cancel_to_if_alone(entry);
-    expect(*post_count == 1_i);
-    expect(*cancellation_count == 1_i);
+    const entry unrelated({
+        .device_id = device_id(1),
+        .event_time_stamp = event_time_stamp(absolute_time_point(100)),
+        .event = b,
+        .original_event = b,
+    });
+    callbacks.post_deferred_modifier_key_up_events(unrelated, *output, {});
+    callbacks.post_deferred_modifier_key_up_events(unrelated, *output, {});
+    expect(output->get_entries().size() == 1_ul);
+    if (!output->empty()) {
+      const auto& release = output->get_entries().front();
+      expect(release.get_event() == shift);
+      expect(release.get_event_type() == event_type::key_up);
+      expect(!release.get_lazy());
+    }
+    expect(!output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+    output->clear_events();
+
+    source.event_type = event_type::key_up;
+    source.event_time_stamp = event_time_stamp(absolute_time_point(200));
+    input->emplace_back_entry(source);
+    expect(manager->manipulate(input, output, absolute_time_point(200), configuration));
+    expect(!manager->manipulate(input, output, absolute_time_point(200), configuration));
+    expect(manager->get_manipulators_size() == 0_ul);
+    callbacks.post_deferred_modifier_key_up_events(unrelated, *output, {});
+    expect(output->get_entries().size() == 1_ul);
+    if (!output->empty()) {
+      expect(output->get_entries().front().get_event() == a);
+      expect(output->get_entries().front().get_event_type() == event_type::key_up);
+    }
   };
 
   "release independently generated modifiers with the same key and source"_test = [] {
@@ -386,6 +403,358 @@ void run_manipulator_manager_test() {
       }
     }
     post(f12, event_type::key_up);
+  };
+
+  "generated Caps Lock survives a downstream remap until early release"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    auto upstream = std::make_shared<manipulator::manipulator_manager>();
+    auto downstream = std::make_shared<manipulator::manipulator_manager>();
+    auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    auto configuration = std::make_shared<core_configuration::core_configuration>();
+    upstream->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "a" },
+      "to": [{ "key_code": "b", "modifiers": ["caps_lock"] }]
+    })"),
+                                    parameters);
+    downstream->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "b", "modifiers": { "optional": ["any"] } },
+      "to": [{ "key_code": "c" }]
+    })"),
+                                      parameters);
+
+    auto input = std::make_shared<queue>();
+    auto intermediate = std::make_shared<queue>();
+    auto output = std::make_shared<queue>();
+    manipulator::manipulator_managers_connector connector;
+    connector.emplace_back_connection(upstream, input, intermediate);
+    connector.emplace_back_connection(downstream, intermediate, output);
+
+    const auto a = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
+    const auto d = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_d));
+    const auto caps_lock = modifier_flag::caps_lock;
+    const entry source({.device_id = device_id(1), .event = a, .original_event = a});
+    auto post = [&](const event& key, event_type type, absolute_time_point time_stamp) {
+      input->emplace_back_entry({
+          .device_id = source.get_device_id(),
+          .event_time_stamp = event_time_stamp(time_stamp),
+          .event = key,
+          .event_type = type,
+          .original_event = key,
+      });
+      connector.manipulate(time_stamp, configuration);
+    };
+
+    post(a, event_type::key_down, absolute_time_point(0));
+    for (const auto& queue : {intermediate, output}) {
+      expect(queue->get_output_modifier_flag_manager().is_pressed(caps_lock));
+      expect(queue->get_output_modifier_flag_manager().sticky_size(caps_lock) == 0_u);
+      expect(queue->find_deferred_modifier_releases(source, {caps_lock}).size() == 1_u);
+    }
+    output->clear_events();
+
+    const auto releases_caps_lock = [](const auto& entry) {
+      return entry.get_event().get_caps_lock_modifier() == false;
+    };
+    post(d, event_type::key_down, absolute_time_point(100));
+    expect(!output->get_entries().empty() && releases_caps_lock(output->get_entries().front()));
+    post(a, event_type::key_up, absolute_time_point(200));
+    expect(std::ranges::count_if(output->get_entries(), releases_caps_lock) == 1);
+    for (const auto& queue : {intermediate, output}) {
+      expect(!queue->get_output_modifier_flag_manager().is_pressed(caps_lock));
+      expect(queue->find_deferred_modifier_releases(source, {caps_lock}).empty());
+      expect(queue->get_output_modifier_flag_manager().active_modifier_flags_size() == 0_u);
+    }
+  };
+
+  "replacement output releases generated modifiers across pipeline stages"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    auto upstream = std::make_shared<manipulator::manipulator_manager>();
+    auto downstream = std::make_shared<manipulator::manipulator_manager>();
+    auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    auto configuration = std::make_shared<core_configuration::core_configuration>();
+    upstream->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "a" },
+      "to": [{ "key_code": "a" }],
+      "to_if_other_key_pressed": [{
+        "other_keys": [{ "key_code": "b" }],
+        "to": [{ "key_code": "c", "modifiers": ["left_shift"] }]
+      }]
+    })"),
+                                    parameters);
+    downstream->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "c", "modifiers": { "optional": ["any"] } },
+      "to": [{ "key_code": "d" }]
+    })"),
+                                      parameters);
+
+    auto input = std::make_shared<queue>();
+    auto intermediate = std::make_shared<queue>();
+    auto output = std::make_shared<queue>();
+    manipulator::manipulator_managers_connector connector;
+    connector.emplace_back_connection(upstream, input, intermediate);
+    connector.emplace_back_connection(downstream, intermediate, output);
+
+    const auto key = [](auto usage) {
+      return event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad, usage));
+    };
+    const auto a = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_a);
+    const auto b = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_b);
+    const auto d = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_d);
+    const auto e = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_e);
+    const auto shift = event(momentary_switch_event(modifier_flag::left_shift));
+    const auto owner = device_id(1);
+    const auto trigger = device_id(2);
+    absolute_time_point time_stamp(0);
+    const auto post = [&](const event& key, event_type type, device_id device) {
+      time_stamp += absolute_time_duration(100);
+      input->emplace_back_entry({
+          .device_id = device,
+          .event_time_stamp = event_time_stamp(time_stamp),
+          .event = key,
+          .event_type = type,
+          .original_event = key,
+      });
+      connector.manipulate(time_stamp, configuration);
+    };
+
+    post(a, event_type::key_down, owner);
+    post(b, event_type::key_down, trigger);
+    post(b, event_type::key_up, trigger);
+    expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+    expect(std::ranges::any_of(output->get_entries(),
+                               [&](const auto& entry) {
+                                 return entry.get_event() == d && entry.get_event_type() == event_type::key_down &&
+                                        entry.get_device_id() == owner && entry.get_original_event() == b;
+                               }));
+    output->clear_events();
+
+    const auto released = [](const auto& entry, const auto& event) {
+      return entry.get_event() == event && entry.get_event_type() == event_type::key_up;
+    };
+    post(e, event_type::key_down, trigger);
+    expect(!output->get_entries().empty() && released(output->get_entries().front(), shift));
+    post(a, event_type::key_up, owner);
+
+    for (const auto& event : {shift, d}) {
+      expect(std::ranges::count_if(output->get_entries(),
+                                   [&](const auto& entry) {
+                                     return released(entry, event) && entry.get_device_id() == owner;
+                                   }) == 1);
+    }
+    for (const auto& queue : {intermediate, output}) {
+      expect(queue->get_output_modifier_flag_manager().active_modifier_flags_size() == 0_u);
+    }
+
+    const auto disconnect = event::make_device_ungrabbed_event();
+    for (auto disconnected_device : {trigger, owner}) {
+      output->clear_events();
+      post(a, event_type::key_down, owner);
+      post(b, event_type::key_down, trigger);
+      expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+      output->clear_events();
+
+      post(disconnect, event_type::single, disconnected_device);
+      expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift) == (disconnected_device == trigger));
+      expect(std::ranges::none_of(output->get_entries(),
+                                  [&](const auto& entry) {
+                                    return released(entry, shift) || released(entry, d);
+                                  }));
+
+      post(a, event_type::key_up, owner);
+      for (const auto& event : {shift, d}) {
+        expect(std::ranges::count_if(output->get_entries(),
+                                     [&](const auto& entry) {
+                                       return released(entry, event) && entry.get_device_id() == owner;
+                                     }) == (disconnected_device == trigger ? 1 : 0));
+      }
+      for (const auto& queue : {intermediate, output}) {
+        expect(queue->get_output_modifier_flag_manager().active_modifier_flags_size() == 0_u);
+      }
+    }
+  };
+
+  "restore a generated modifier to its suppressed origin"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    const auto shift_flag = modifier_flag::left_shift;
+    const auto shift = event(momentary_switch_event(shift_flag));
+    const auto a = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
+    const auto owner = device_id(1);
+    const auto release_id = std::make_shared<const deferred_modifier_release>();
+
+    queue output;
+    output.emplace_back_entry({
+        .device_id = owner,
+        .event = shift,
+        .original_event = a,
+        .output_only_modifier = true,
+        .deferred_modifier_release_id = release_id,
+    });
+
+    const std::unordered_set<modifier_flag> modifiers{shift_flag};
+    manipulator::pipeline_output_state::match match({}, modifiers, absolute_time_point(0), owner, {}, modifiers);
+    using manipulator::manipulators::basic::event_sender::post_mandatory_modifier_change;
+    absolute_time_duration delay(0);
+    post_mandatory_modifier_change(match, event_type::key_up, owner, event_time_stamp{}, delay, a, output);
+    expect(!output.get_output_modifier_flag_manager().is_pressed(shift_flag));
+
+    post_mandatory_modifier_change(match, event_type::key_down, device_id(2), event_time_stamp{}, delay, shift, output);
+    expect(output.get_output_modifier_flag_manager().is_pressed(shift_flag));
+    expect(output.find_deferred_modifier_releases(owner, a, modifiers).contains(release_id));
+    expect(output.get_entries().back().get_device_id() == owner);
+    expect(output.get_entries().back().get_original_event() == a);
+  };
+
+  "scroll restores only regular modifiers that it suppressed"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+    const auto control = modifier_flag::left_control;
+    const auto shift = modifier_flag::left_shift;
+    const auto control_event = event(momentary_switch_event(control));
+    const auto shift_event = event(momentary_switch_event(shift));
+    const auto device = device_id(1);
+    queue output;
+    output.emplace_back_entry({.device_id = device, .event = control_event});
+    output.emplace_back_entry({.device_id = device, .event = shift_event, .output_only_modifier = true});
+    output.clear_events();
+
+    const event_time_stamp time_stamp;
+    absolute_time_duration delay(0);
+    const manipulator::pipeline_output_state::modifier_output_context context{
+        .device_id = device,
+        .time_stamp = time_stamp,
+        .delay = delay,
+        .original_event = control_event,
+        .queue = output,
+    };
+    manipulator::pipeline_output_state::with_suppressed_regular_modifiers(
+        {control, shift, modifier_flag::left_option},
+        context,
+        [&] {
+          expect(!output.get_output_modifier_flag_manager().is_pressed(control));
+          expect(output.get_output_modifier_flag_manager().is_pressed(shift));
+        });
+
+    const auto& events = output.get_entries();
+    expect(events.size() == 2_u);
+    if (events.size() == 2) {
+      expect(events.front().get_event() == control_event && events.front().get_event_type() == event_type::key_up);
+      expect(events.back().get_event() == control_event && events.back().get_event_type() == event_type::key_down);
+    }
+    expect(output.get_output_modifier_flag_manager().is_pressed(control));
+    expect(output.get_output_modifier_flag_manager().is_pressed(shift));
+  };
+
+  "all-released notice preserves output held by another device"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    auto upstream = std::make_shared<manipulator::manipulator_manager>();
+    auto downstream = std::make_shared<manipulator::manipulator_manager>();
+    auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    auto configuration = std::make_shared<core_configuration::core_configuration>();
+    upstream->push_back_manipulator(
+        nlohmann::json::parse(R"({
+          "type": "basic",
+          "from": {
+            "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }],
+            "simultaneous_options": { "key_up_when": "all" }
+          },
+          "to": [{ "key_code": "c", "modifiers": ["left_shift"] }]
+        })"),
+        parameters);
+    downstream->push_back_manipulator(
+        nlohmann::json::parse(R"({
+          "type": "basic",
+          "from": { "key_code": "c", "modifiers": { "optional": ["any"] } },
+          "to": [{ "key_code": "d" }]
+        })"),
+        parameters);
+
+    auto input = std::make_shared<queue>();
+    auto intermediate = std::make_shared<queue>();
+    auto output = std::make_shared<queue>();
+    manipulator::manipulator_managers_connector connector;
+    connector.emplace_back_connection(upstream,
+                                      input,
+                                      intermediate);
+    connector.emplace_back_connection(downstream,
+                                      intermediate,
+                                      output);
+
+    const auto key = [](auto usage) {
+      return event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                          usage));
+    };
+    const auto a = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_a);
+    const auto b = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_b);
+    const auto d = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_d);
+    const auto released = event::make_device_keys_and_pointing_buttons_are_released_event();
+    const auto shift = event(momentary_switch_event(modifier_flag::left_shift));
+    const auto owner = device_id(1);
+    const auto other = device_id(2);
+    absolute_time_point time_stamp(0);
+    const auto enqueue = [&](const event& key, event_type type, device_id device) {
+      time_stamp += absolute_time_duration(100);
+      input->emplace_back_entry({
+          .device_id = device,
+          .event_time_stamp = event_time_stamp(time_stamp),
+          .event = key,
+          .event_type = type,
+          .original_event = key,
+      });
+    };
+
+    for (bool release_in_same_batch : {false, true}) {
+      enqueue(a, event_type::key_down, owner);
+      enqueue(b, event_type::key_down, other);
+      connector.manipulate(time_stamp,
+                           configuration);
+      expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+      output->clear_events();
+
+      enqueue(a, event_type::key_up, owner);
+      enqueue(released, event_type::single, owner);
+      if (!release_in_same_batch) {
+        connector.manipulate(time_stamp,
+                             configuration);
+        for (const auto& queue : {intermediate, output}) {
+          expect(queue->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+        }
+      }
+
+      enqueue(b, event_type::key_up, other);
+      enqueue(released, event_type::single, other);
+      connector.manipulate(time_stamp,
+                           configuration);
+      expect(std::ranges::any_of(output->get_entries(),
+                                 [&](const auto& entry) {
+                                   return entry.get_event() == released && entry.get_device_id() == owner &&
+                                          entry.get_preserve_held_output();
+                                 }));
+      for (const auto& key : {shift, d}) {
+        expect(std::ranges::count_if(output->get_entries(),
+                                     [&](const auto& entry) {
+                                       return entry.get_event() == key && entry.get_event_type() == event_type::key_up;
+                                     }) == 1);
+      }
+      for (const auto& queue : {intermediate, output}) {
+        expect(queue->get_output_modifier_flag_manager().active_modifier_flags_size() == 0_u);
+      }
+      output->clear_events();
+    }
   };
 
   "needs_virtual_hid_pointing"_test = [] {

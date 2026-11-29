@@ -290,10 +290,11 @@ The caps lock is quite different from the normal modifier.
     - This event happens when the caps lock LED is changed.
     - The event changes the state of `modifier_flag_manager`.
         - `hid::usage::keyboard_or_keypad::keyboard_caps_lock` might be sent due to the `modifier_flag_manager` state change.
+- `event::type::caps_lock_modifier`
+    - The pipeline emits this internal event for Caps Lock in `from.modifiers.mandatory` and `to.modifiers`.
+    - The queue tracks changes with a deferred release ID until their matching release. Changes without a release ID bridge a HID toggle and its LED feedback.
 - `event::type::sticky_modifier`
-    - `basic > from.modifiers.mandatory` and `basic > to.modifiers` also send this event in order to change the state of `modifier_flag_manager`,
-    - The event changes the state of `modifier_flag_manager`.
-        - `hid::usage::keyboard_or_keypad::keyboard_caps_lock` might be sent due to the `modifier_flag_manager` state change.
+    - A configured sticky modifier updates the queue's sticky state. A valid non-modifier key down consumes that state.
 
 ### The flow of updating `modifier_flag_manager`
 
@@ -349,15 +350,15 @@ Example:
     - `key_event_dispatcher` is updated.
         - `pressed_keys_.erase(caps_lock)`
 - Press `down_arrow` key.j
-    - `sticky_modifier caps_lock false` is sent by `modifiers.mandatory`.
-        - `modifier_flag_manager decrease_sticky (caps_lock)`
+    - `caps_lock_modifier false` is sent by `modifiers.mandatory`.
+        - `modifier_flag_manager decrease_caps_lock_override (caps_lock)`
     - `hid::usage::keyboard_or_keypad::keyboard_caps_lock` is sent via virtual hid keyboard.
     - `key_event_dispatcher` is updated.
         - `pressed_modifier_flags_.erase(caps_lock)`
     - `d` is sent via virtual hid keyboard.
-    - sticky_modifiers are erased.
-    - `sticky_modifier caps_lock true` is sent by `modifiers.mandatory`.
-        - `modifier_flag_manager increase_sticky (caps_lock)`
+    - The one-shot Caps Lock override is consumed.
+    - `caps_lock_modifier true` is sent by `modifiers.mandatory`.
+        - `modifier_flag_manager increase_caps_lock_override (caps_lock)`
     - macOS update the caps lock LED state (off).
     - `event::type::caps_lock_state_changed (off)` is sent via `krbn::event_queue::utility::make_queue` in `Karabiner-Core-Service`.
         - `modifier_flag_manager decrease_led_lock (caps_lock)`
@@ -365,8 +366,8 @@ Example:
 - Release `down_arrow` key.
     - `d` is sent via virtual hid keyboard.
 - Press `tab` key.
-    - `hid::usage::keyboard_or_keypad::keyboard_caps_lock` is sent via virtual hid keyboard by sticky_modifier.
-    - sticky_modifiers are erased.
+    - `hid::usage::keyboard_or_keypad::keyboard_caps_lock` is sent via virtual hid keyboard to restore Caps Lock.
+    - The one-shot Caps Lock override is consumed.
     - `tab` is sent via virtual hid keyboard.
 
 ---
