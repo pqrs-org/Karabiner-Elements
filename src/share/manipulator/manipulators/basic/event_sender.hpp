@@ -69,7 +69,7 @@ decltype(auto) post_output(
     const deferred_modifier_key_up_event_filter& filter = {}) {
   if (output_session &&
       pipeline_output_state::starts_new_output(
-          current_manipulated_original_event.get_output(),
+          current_manipulated_original_event,
           [&] {
             return filter_and_replace_events(to_events,
                                              condition_context,
@@ -120,7 +120,7 @@ decltype(auto) post_output(
           .event = *event,
           .definition = *to,
           .last_output = it == std::end(filtered_to_events) - 1,
-          .transforms_generated_modifier = current_manipulated_original_event.get_output().transforms_generated_modifier(),
+          .transforms_generated_modifier = current_manipulated_original_event.transforms_generated_modifier(),
       };
       if (auto completed = handling.tap_completion()) {
         result.ends_with_tap = *completed;
@@ -220,7 +220,7 @@ decltype(auto) post_output(
 
   if (session) {
     return session->post_key_down(
-                      match.get_output(),
+                      match,
                       input,
                       queue,
                       delay,
@@ -259,7 +259,7 @@ inline void post_extra_to_events(const to_event_definitions& to_events,
                                                 time_stamp_delay,
                                                 original_event,
                                                 output_event_queue,
-                                                current_manipulated_original_event.get_output().transforms_generated_modifier(),
+                                                current_manipulated_original_event.transforms_generated_modifier(),
                                                 parent_output_press_id);
 
     if (to->get_halt() &&

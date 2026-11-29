@@ -75,12 +75,10 @@ public:
                           pipeline_output_state::match& owner,
                           absolute_time_duration& delay,
                           event_queue::queue& queue) {
-    if (auto replacement = owner.take_replacement()) {
-      pipeline_output_state::close_current_output(replacement->get_output(),
-                                                  input,
-                                                  delay,
-                                                  queue);
-    }
+    pipeline_output_state::finish_replacement(owner,
+                                              input,
+                                              delay,
+                                              queue);
 
     if (owner_.lock().get() == &owner) {
       owner_.reset();
@@ -121,34 +119,27 @@ public:
         continue;
       }
 
-      auto replacement = std::make_unique<pipeline_output_state::match>(
-          std::vector{manipulators::from_event(input)},
-          *mandatory_modifiers,
-          input.get_event_time_stamp().get_time_stamp(),
-          *output_device_id,
-          pipeline_output_state::modifier_snapshot{},
-          queue.make_output_only_modifier_flags_for_manipulation(input));
-      absolute_time_duration delay(0);
-      pipeline_output_state::close_current_output(owner->get_output(),
-                                                  input,
-                                                  delay,
-                                                  queue);
-
       const conditions::condition_context condition_context{
           .device_id = *output_device_id,
           .state = input.get_state(),
       };
-      const auto cancellation = event_sender::post_key_down_output(
-          entry->get_to(),
-          condition_context,
-          *replacement,
-          output_session,
+      return pipeline_output_state::start_replacement(
+          *owner,
           input,
+          *mandatory_modifiers,
           *output_device_id,
-          delay,
-          queue);
-      owner->set_replacement(std::move(replacement));
-      return cancellation;
+          queue,
+          [&](pipeline_output_state::match& replacement, absolute_time_duration& delay) {
+            return event_sender::post_key_down_output(
+                entry->get_to(),
+                condition_context,
+                replacement,
+                output_session,
+                input,
+                *output_device_id,
+                delay,
+                queue);
+          });
     }
     return to_if_alone_cancellation::not_required;
   }

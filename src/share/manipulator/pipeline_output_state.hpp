@@ -372,7 +372,6 @@ public:
   // it produced. Holds and replacements can finish that output and reuse
   // the match.
   struct output final {
-    std::vector<manipulators::from_event> sources;
     std::unordered_set<modifier_flag> mandatory_modifiers;
     std::unordered_set<modifier_flag> generated_modifiers;
     modifier_snapshot key_down_modifiers;
@@ -393,18 +392,6 @@ public:
     };
     std::unordered_map<modifier_flag, mandatory_modifier_key_up> suppressed_mandatory_modifiers;
     std::vector<pending_key_up> pending_key_ups;
-
-    [[nodiscard]] bool transforms_generated_modifier() const {
-      return std::ranges::any_of(sources,
-                                 [&](const manipulators::from_event& source) {
-                                   if (auto event = source.get_event().get_if<momentary_switch_event>()) {
-                                     if (auto modifier = event->make_modifier_flag()) {
-                                       return generated_modifiers.contains(*modifier);
-                                     }
-                                   }
-                                   return false;
-                                 });
-    }
 
     template <typename Predicate>
     void post_early_key_ups(const event_queue::event_time_stamp& time_stamp,
@@ -432,6 +419,8 @@ public:
   };
 
   class match final {
+    friend class pipeline_output_state;
+
   public:
     match(const std::vector<manipulators::from_event>& from_events,
           const std::unordered_set<modifier_flag>& from_mandatory_modifiers,
@@ -439,8 +428,8 @@ public:
           device_id output_device_id,
           modifier_snapshot key_down_modifiers,
           std::unordered_set<modifier_flag> output_only_modifier_flags)
-        : output_{
-              .sources = from_events,
+        : from_events_(from_events),
+          output_{
               .mandatory_modifiers = from_mandatory_modifiers,
               .generated_modifiers = std::move(output_only_modifier_flags),
               .key_down_modifiers = std::move(key_down_modifiers),
@@ -450,7 +439,7 @@ public:
     }
 
     [[nodiscard]] const std::vector<manipulators::from_event>& get_from_events() const {
-      return output_.sources;
+      return from_events_;
     }
 
     [[nodiscard]] output& get_output() {
@@ -483,31 +472,34 @@ public:
     }
 
     [[nodiscard]] bool from_event_exists(const manipulators::from_event& from_event) const {
-      return std::ranges::contains(output_.sources, from_event);
+      return std::ranges::contains(from_events_, from_event);
     }
 
     void erase_from_event(const manipulators::from_event& from_event) {
-      std::erase(output_.sources, from_event);
+      std::erase(from_events_, from_event);
     }
 
     void erase_from_events_by_device_id(device_id device_id) {
-      std::erase_if(output_.sources,
+      std::erase_if(from_events_,
                     [&](const auto& from_event) {
                       return from_event.get_device_id() == device_id;
                     });
     }
 
+    [[nodiscard]] bool transforms_generated_modifier() const {
+      return std::ranges::any_of(from_events_,
+                                 [&](const manipulators::from_event& source) {
+                                   if (auto event = source.get_event().get_if<momentary_switch_event>()) {
+                                     if (auto modifier = event->make_modifier_flag()) {
+                                       return output_.generated_modifiers.contains(*modifier);
+                                     }
+                                   }
+                                   return false;
+                                 });
+    }
+
     [[nodiscard]] match* get_replacement() {
       return replacement_.get();
-    }
-
-    void set_replacement(std::unique_ptr<match> replacement) {
-      replacement->replacement_trigger_pending_ = true;
-      replacement_ = std::move(replacement);
-    }
-
-    [[nodiscard]] std::unique_ptr<match> take_replacement() {
-      return std::move(replacement_);
     }
 
     [[nodiscard]] bool is_pending_replacement_trigger(const event_queue::entry& input) const {
@@ -524,6 +516,7 @@ public:
     }
 
   private:
+    std::vector<manipulators::from_event> from_events_;
     output output_;
     // The trigger identifies the replacement output. Its lifetime belongs to
     // this match, whose inputs alone participate in input matching.
@@ -833,6 +826,46 @@ public:
                                    context);
   }
 
+  template <typename Post>
+  static auto start_replacement(match& owner,
+                                const event_queue::entry& input,
+                                const std::unordered_set<modifier_flag>& mandatory_modifiers,
+                                device_id output_device_id,
+                                event_queue::queue& queue,
+                                Post post) {
+    auto replacement = std::make_unique<match>(
+        std::vector{manipulators::from_event(input)},
+        mandatory_modifiers,
+        input.get_event_time_stamp().get_time_stamp(),
+        output_device_id,
+        modifier_snapshot{},
+        queue.make_output_only_modifier_flags_for_manipulation(input));
+
+    absolute_time_duration delay(0);
+    close_current_output(owner.get_output(),
+                         input,
+                         delay,
+                         queue);
+
+    // Early release during posting only sees outputs already registered with the pipeline.
+    auto result = post(*replacement, delay);
+    replacement->replacement_trigger_pending_ = true;
+    owner.replacement_ = std::move(replacement);
+    return result;
+  }
+
+  static void finish_replacement(match& owner,
+                                 const event_queue::entry& input,
+                                 absolute_time_duration& delay,
+                                 event_queue::queue& queue) {
+    if (auto replacement = std::move(owner.replacement_)) {
+      close_current_output(replacement->get_output(),
+                           input,
+                           delay,
+                           queue);
+    }
+  }
+
   // The source can finish only once, even if more keys in its match are released.
   static bool finish_source_output(output& value,
                                    const event_queue::entry& input,
@@ -978,13 +1011,13 @@ public:
 
   [[nodiscard]] static event_queue::output_press_ids releases_after_key_down(
       bool ends_with_tap,
-      const output& output,
+      const match& value,
       const inherited_modifiers& inherited,
       const event_queue::entry& input,
       const event_queue::queue& queue) {
     // A completed tap has already emitted its key_up and no longer needs
     // the generated modifiers it carried.
-    if (!ends_with_tap || inherited.carried.empty() || output.transforms_generated_modifier()) {
+    if (!ends_with_tap || inherited.carried.empty() || value.transforms_generated_modifier()) {
       return {};
     }
     return queue.find_deferred_modifier_releases(input, inherited.carried);
@@ -1007,10 +1040,10 @@ public:
   }
 
   template <typename ResolveDefinitions>
-  [[nodiscard]] static bool starts_new_output(const output& output, ResolveDefinitions resolve_definitions) {
+  [[nodiscard]] static bool starts_new_output(const match& value, ResolveDefinitions resolve_definitions) {
     // A transformation of a generated modifier stays in the operation that
     // owns the modifier, even if it emits a different key code.
-    return !output.transforms_generated_modifier() && starts_new_output(resolve_definitions());
+    return !value.transforms_generated_modifier() && starts_new_output(resolve_definitions());
   }
 
   [[nodiscard]] static bool applies_rules(const event_queue::entry& input,
@@ -1152,7 +1185,7 @@ public:
                         // The remaining inputs of the owner govern the replacement's lifetime.
                         end_output(*replacement, has_sources);
                         if (!replacement->get_output_device_id()) {
-                          (void)value->take_replacement();
+                          value->replacement_.reset();
                         }
                       }
                       return !has_sources;
@@ -1342,29 +1375,38 @@ public:
     }
 
     template <typename ResolveDefinitions, typename Post>
-    auto post_key_down(const output& output,
+    auto post_key_down(const match& value,
                        const event_queue::entry& input,
                        event_queue::queue& queue,
                        const absolute_time_duration& delay,
                        ResolveDefinitions resolve_definitions,
                        Post post_events) const {
-      const auto inherited = inherit_modifiers(output, input, queue);
-      if (starts_new_output(output, resolve_definitions)) {
+      const auto inherited = inherit_modifiers(value.get_output(), input, queue);
+      if (starts_new_output(value, resolve_definitions)) {
         post_deferred_modifier_key_up_events(input, queue, inherited.before_output);
       }
       auto result = post_events();
-      finish_key_down_output(result.ends_with_tap, output, inherited, input, delay, queue);
+      finish_key_down_output(result.ends_with_tap,
+                             value,
+                             inherited,
+                             input,
+                             delay,
+                             queue);
       return result;
     }
 
   private:
     void finish_key_down_output(bool ends_with_tap,
-                                const output& output,
+                                const match& value,
                                 const inherited_modifiers& inherited,
                                 const event_queue::entry& input,
                                 absolute_time_duration delay,
                                 event_queue::queue& queue) const {
-      auto release_ids = releases_after_key_down(ends_with_tap, output, inherited, input, queue);
+      auto release_ids = releases_after_key_down(ends_with_tap,
+                                                 value,
+                                                 inherited,
+                                                 input,
+                                                 queue);
       if (!release_ids.empty()) {
         auto after_output = input;
         after_output.get_event_time_stamp().set_time_stamp(input.get_event_time_stamp().get_time_stamp() + delay);
