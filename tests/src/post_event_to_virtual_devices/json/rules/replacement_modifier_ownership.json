@@ -1,0 +1,21 @@
+[
+    {
+        "type": "basic",
+        "from": { "key_code": "a" },
+        "to": [{ "key_code": "vk_none" }],
+        "to_if_other_key_pressed": [
+            {
+                "other_keys": [{ "key_code": "b" }],
+                "to": [{ "key_code": "c", "modifiers": ["left_shift"] }]
+            }
+        ]
+    },
+    {
+        "type": "basic",
+        "from": { "key_code": "b", "modifiers": { "optional": ["any"] } },
+        "to": [
+            { "set_variable": { "name": "second_branch", "value": 1 } },
+            { "key_code": "c" }
+        ]
+    }
+]

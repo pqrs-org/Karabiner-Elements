@@ -67,6 +67,15 @@ void run_event_queue_test() {
 
     entry2.set_lazy(true);
     expect(entry1 != entry2);
+    entry1 = entry2;
+    expect(entry1 == entry2);
+
+    krbn::event_queue::queue forwarded;
+    forwarded.push_back_entry(entry1, b_event);
+    const auto& replacement = forwarded.get_entries().back();
+    expect(replacement.get_event() == b_event);
+    expect(replacement.get_original_event() == a_event);
+    expect(replacement.get_lazy());
   };
 
   "json"_test = [] {
@@ -539,6 +548,71 @@ void run_event_queue_test() {
       PUSH_BACK_ENTRY(expected, 1, 100, a_event, key_down, a_event);
       PUSH_BACK_ENTRY(expected, 2, 100, left_shift_event, key_up, left_shift_event);
       expect(event_queue.get_entries() == expected);
+    }
+  };
+
+  "overlapping modifier suppressions apply independently in each queue"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    const auto press = std::make_shared<const output_press>(nullptr, output_press::kind::deferred_modifier);
+    const auto first = std::make_shared<const modifier_suppression>();
+    const auto second = std::make_shared<const modifier_suppression>();
+    entry::parameters shift{
+        .device_id = device_id(1),
+        .event = left_shift_event,
+        .original_event = a_event,
+        .output_press = press,
+    };
+    queue upstream;
+    queue downstream;
+    upstream.emplace_back_entry(shift);
+    downstream.push_back_entry(upstream.get_entries().back());
+
+    shift.event_type = event_type::key_up;
+    shift.output_press = modifier_suppression_event{.output_press_id = press, .suppression_id = first};
+    upstream.emplace_back_entry(shift);
+    const auto* first_suppression = upstream.get_entries().back().get_modifier_suppression();
+    expect(first_suppression && first_suppression->changes_press);
+
+    shift.output_press = modifier_suppression_event{.output_press_id = press, .suppression_id = second};
+    upstream.emplace_back_entry(shift);
+    const auto& second_suppression = upstream.get_entries().back();
+    downstream.push_back_entry(second_suppression);
+    const auto* upstream_transition = second_suppression.get_modifier_suppression();
+    const auto* downstream_transition = downstream.get_entries().back().get_modifier_suppression();
+    expect(upstream_transition && !upstream_transition->changes_press);
+    expect(downstream_transition && downstream_transition->changes_press);
+    expect(downstream.get_entries().back().get_output_press_id() == press);
+    expect(downstream_transition && downstream_transition->suppression_id == second);
+
+    shift.event_type = event_type::key_down;
+    shift.output_press = modifier_suppression_event{.output_press_id = press, .suppression_id = first};
+    upstream.emplace_back_entry(shift);
+    expect(!upstream.get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+
+    shift.output_press = modifier_suppression_event{.output_press_id = press, .suppression_id = second};
+    upstream.emplace_back_entry(shift);
+    downstream.push_back_entry(upstream.get_entries().back());
+    expect(upstream.get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+    expect(downstream.get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+  };
+
+  "output-only modifier and all-released policy survive JSON round trips"_test = [] {
+    using namespace krbn::event_queue;
+
+    const entry modifier({
+        .event = left_shift_event,
+        .output_press = output_only_modifier_event{},
+    });
+    expect(entry::make_from_json(modifier.to_json()).get_output_only_modifier());
+
+    using output = event::released_device_output;
+    for (const auto policy : {output::release, output::preserve}) {
+      const auto notification = event::make_device_keys_and_pointing_buttons_are_released_event(policy);
+      const auto json = notification.to_json();
+      expect(json.contains("preserve_held_output") == (policy == output::preserve));
+      expect(event::make_from_json(json) == notification);
     }
   };
 

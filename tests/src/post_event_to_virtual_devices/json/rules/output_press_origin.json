@@ -1,0 +1,12 @@
+[
+    {
+        "type": "basic",
+        "from": { "key_code": "a" },
+        "to": [{ "key_code": "c", "modifiers": ["left_shift"] }]
+    },
+    {
+        "type": "basic",
+        "from": { "key_code": "b" },
+        "to": [{ "key_code": "d", "modifiers": ["left_shift"] }]
+    }
+]

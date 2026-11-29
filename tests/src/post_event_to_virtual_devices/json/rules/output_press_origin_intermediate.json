@@ -1,0 +1,12 @@
+[
+    {
+        "type": "basic",
+        "from": { "key_code": "c", "modifiers": { "optional": ["shift"] } },
+        "to": [{ "pointing_button": "button1" }]
+    },
+    {
+        "type": "basic",
+        "from": { "key_code": "d", "modifiers": { "optional": ["shift"] } },
+        "to": [{ "key_code": "left_option" }]
+    }
+]

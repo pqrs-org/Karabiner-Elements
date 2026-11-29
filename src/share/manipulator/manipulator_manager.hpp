@@ -58,6 +58,7 @@ public:
       if (auto output_event_queue = weak_output_event_queue.lock()) {
         if (!input_event_queue->empty()) {
           auto& front_input_event = input_event_queue->get_front_event();
+          bool preserve_held_output = false;
 
           switch (front_input_event.get_event().get_type()) {
             case event_queue::event::type::device_keys_and_pointing_buttons_are_released:
@@ -67,9 +68,11 @@ public:
               const auto is_secure_input_start =
                   front_input_event.get_event().get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started;
               if (!is_secure_input_start &&
-                  (front_input_event.get_preserve_held_output() ||
+                  (front_input_event.get_event().preserves_held_output() ||
                    manipulator_store_->output_state.has_output_held_by_another_device(device))) {
-                front_input_event.mark_preserve_held_output();
+                // Forward the decision made at this point in the input stream.
+                // A later key_up can change this stage's state before the next stage runs.
+                preserve_held_output = true;
                 break;
               }
 
@@ -212,7 +215,14 @@ public:
               manipulator_store_->output_state.before_forwarding(front_input_event, *output_event_queue);
             }
 
-            output_event_queue->push_back_entry(input_event_queue->get_front_event());
+            if (preserve_held_output) {
+              using event = event_queue::event;
+              output_event_queue->push_back_entry(
+                  front_input_event,
+                  event::make_device_keys_and_pointing_buttons_are_released_event(event::released_device_output::preserve));
+            } else {
+              output_event_queue->push_back_entry(front_input_event);
+            }
           }
 
           if (core_configuration->get_global_configuration().get_reorder_same_timestamp_input_events_to_prioritize_modifiers()) {

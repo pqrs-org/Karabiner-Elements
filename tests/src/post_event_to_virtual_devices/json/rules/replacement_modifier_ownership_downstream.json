@@ -1,0 +1,18 @@
+[
+    {
+        "type": "basic",
+        "from": { "key_code": "c", "modifiers": { "mandatory": ["shift"] } },
+        "to": [{ "key_code": "d" }],
+        "conditions": [
+            { "type": "variable_if", "name": "second_branch", "value": 1 }
+        ]
+    },
+    {
+        "type": "basic",
+        "from": { "key_code": "c" },
+        "to": [{ "key_code": "e" }],
+        "conditions": [
+            { "type": "variable_if", "name": "second_branch", "value": 1 }
+        ]
+    }
+]

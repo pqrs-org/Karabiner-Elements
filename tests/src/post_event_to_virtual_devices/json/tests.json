@@ -1281,6 +1281,25 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_other_key_pressed_2_result.json"
     },
     {
+        "description": "A replacement modifier belongs only to the key press it accompanies",
+        "rules": [
+            "json/rules/replacement_modifier_ownership.json",
+            "json/rules/replacement_modifier_ownership_downstream.json"
+        ],
+        "input_event_queue": "json/test_cases/replacement_modifier_ownership_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/replacement_modifier_ownership_result.json"
+    },
+    {
+        "description": "Keep generated modifiers through button and standalone modifier remappings",
+        "rules": [
+            "json/rules/output_press_origin.json",
+            "json/rules/output_press_origin_intermediate.json",
+            "json/rules/output_press_origin_downstream.json"
+        ],
+        "input_event_queue": "json/test_cases/output_press_origin_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/output_press_origin_result.json"
+    },
+    {
         "description": "Mouse motion: default deadline, output order, cancellation and unmapped direction",
         "rules": ["json/rules/mouse_motion_and_wheel_to_key.jsonc"],
         "input_event_queue": "json/test_cases/mouse_motion_and_wheel_to_key_default_window_input.jsonc",

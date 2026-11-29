@@ -22,6 +22,91 @@ int main() {
     helper = nullptr;
   };
 
+  "replacement and ordinary output hold the same key independently"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+    using namespace pqrs::hid::usage::keyboard_or_keypad;
+
+    auto configuration = std::make_shared<core_configuration::core_configuration>();
+    auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    for (const bool remap_again : {false, true}) {
+      auto rules = std::make_shared<manipulator::manipulator_manager>();
+      auto downstream = std::make_shared<manipulator::manipulator_manager>();
+      auto hid_manager = std::make_shared<manipulator::manipulator_manager>();
+      rules->push_back_manipulator(nlohmann::json::parse(R"({
+        "type": "basic",
+        "from": { "key_code": "a" },
+        "to": [{ "key_code": "vk_none" }],
+        "to_if_other_key_pressed": [{
+          "other_keys": [{ "key_code": "b" }],
+          "to": [{ "key_code": "c" }]
+        }]
+      })"),
+                                   parameters);
+      rules->push_back_manipulator(nlohmann::json::parse(R"({
+        "type": "basic",
+        "from": { "key_code": "b" },
+        "to": [{ "key_code": "c" }]
+      })"),
+                                   parameters);
+      if (remap_again) {
+        downstream->push_back_manipulator(nlohmann::json::parse(R"({
+          "type": "basic",
+          "from": { "key_code": "c" },
+          "to": [{ "key_code": "d" }]
+        })"),
+                                          parameters);
+      }
+      auto hid = std::make_shared<manipulator::manipulators::post_event_to_virtual_devices::post_event_to_virtual_devices>(
+          std::weak_ptr<console_user_server_peer>(),
+          std::weak_ptr<notification_message_manager>(),
+          std::weak_ptr<caps_lock_led_override_manager>());
+      hid_manager->push_back_manipulator(hid);
+
+      auto input = std::make_shared<queue>();
+      auto intermediate = std::make_shared<queue>();
+      auto output = std::make_shared<queue>();
+      auto posted = std::make_shared<queue>();
+      manipulator::manipulator_managers_connector connector;
+      connector.emplace_back_connection(rules, input, intermediate);
+      connector.emplace_back_connection(downstream, intermediate, output);
+      connector.emplace_back_connection(hid_manager, output, posted);
+
+      const auto key = [](auto usage) {
+        return momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad, usage);
+      };
+      absolute_time_point time_stamp(0);
+      const auto post = [&](auto usage, event_type type) {
+        const auto value = event(key(usage));
+        time_stamp += pqrs::osx::chrono::make_absolute_time_duration(std::chrono::milliseconds(10));
+        input->emplace_back_entry({
+            .device_id = device_id(1),
+            .event_time_stamp = event_time_stamp(time_stamp),
+            .event = value,
+            .event_type = type,
+            .original_event = value,
+        });
+        connector.manipulate(time_stamp,
+                             configuration);
+      };
+      const auto output_key = key(remap_again ? keyboard_d : keyboard_c);
+      const auto& reports = hid->get_queue().get_events();
+      for (const auto& [first_release, last_release] : {std::pair{keyboard_b, keyboard_a},
+                                                        std::pair{keyboard_a, keyboard_b}}) {
+        const auto report_count = reports.size();
+        post(keyboard_a, event_type::key_down);
+        post(keyboard_b, event_type::key_down);
+        expect(reports.size() == report_count + 1);
+        expect(!reports.empty() && reports.back().get_posted_momentary_switch_event() == std::pair{output_key, event_type::key_down});
+        post(first_release, event_type::key_up);
+        expect(reports.size() == report_count + 1);
+        post(last_release, event_type::key_up);
+        expect(reports.size() == report_count + 2);
+        expect(!reports.empty() && reports.back().get_posted_momentary_switch_event() == std::pair{output_key, event_type::key_up});
+      }
+    }
+  };
+
   "secure input releases CGEventTap output across pipeline stages"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;

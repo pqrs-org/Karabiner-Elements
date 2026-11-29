@@ -85,25 +85,6 @@ decltype(auto) post_output(
   return std::forward<F>(post_events)(output_event_queue);
 }
 
-inline void post_mandatory_modifier_change(pipeline_output_state::match& current_manipulated_original_event,
-                                           event_type type,
-                                           device_id device_id,
-                                           const event_queue::event_time_stamp& event_time_stamp,
-                                           absolute_time_duration& time_stamp_delay,
-                                           const event_queue::event& original_event,
-                                           event_queue::queue& output_event_queue,
-                                           const std::unordered_set<modifier_flag>* snapshot_flags = nullptr) {
-  pipeline_output_state::post_mandatory_modifier_change(
-      current_manipulated_original_event.get_output(),
-      type,
-      device_id,
-      event_time_stamp,
-      time_stamp_delay,
-      original_event,
-      output_event_queue,
-      snapshot_flags);
-}
-
 [[nodiscard]] inline key_down_output post_events_at_key_down(const to_event_definitions& to_events,
                                                              pipeline_output_state::match& current_manipulated_original_event,
                                                              const conditions::condition_context& condition_context,
@@ -111,6 +92,7 @@ inline void post_mandatory_modifier_change(pipeline_output_state::match& current
                                                              const event_queue::event_time_stamp& event_time_stamp,
                                                              absolute_time_duration& time_stamp_delay,
                                                              const event_queue::event& original_event,
+                                                             const event_queue::output_press_id& parent_output_press_id,
                                                              event_queue::queue& output_event_queue) {
   if (current_manipulated_original_event.get_halted()) {
     return {};
@@ -145,74 +127,47 @@ inline void post_mandatory_modifier_change(pipeline_output_state::match& current
       }
 
       const bool key_is_lazy = pipeline_output_state::is_lazy(pipeline_output_state::configured_modifier_report(*to));
-      auto output_modifier_release = handling.make_key_release_id();
+      const auto output_press = pipeline_output_state::make_key_output_press(
+          *event,
+          parent_output_press_id,
+          pipeline_output_state::key_output_press_policy{
+              .output_only_modifier = handling.key_is_output_only(),
+              .defers_modifier_release = handling.keeps_key_pressed(),
+          });
       const pipeline_output_state::modifier_output_context context{
           .device_id = device_id,
           .time_stamp = event_time_stamp,
           .delay = time_stamp_delay,
           .original_event = original_event,
           .queue = output_event_queue,
+          .output_press_id = output_press.associated_press_id,
       };
       auto modifier_releases = pipeline_output_state::press_accompanying_modifiers(
           to_modifier_events,
           context,
           handling.accompanying_modifiers());
 
-      // Post key_down event
-
-      {
-        auto t = event_time_stamp;
-        t.set_time_stamp(t.get_time_stamp() + time_stamp_delay++);
-
-        output_event_queue.emplace_back_entry({
-            .device_id = device_id,
-            .event_time_stamp = t,
-            .event = *event,
-            .event_type = event_type::key_down,
-            .original_event = original_event,
-            .state = event_queue::state::manipulated,
-            .lazy = key_is_lazy,
-            .output_only_modifier = handling.key_is_output_only(),
-            .deferred_modifier_release_id = output_modifier_release,
-        });
-
-        if (to->get_halt()) {
-          current_manipulated_original_event.set_halted();
-        }
+      auto key_event = pipeline_output_state::make_key_output_event_parameters(
+          *event,
+          output_press.event,
+          key_is_lazy,
+          context);
+      pipeline_output_state::post_key_output_event(key_event,
+                                                   context);
+      if (to->get_halt()) {
+        current_manipulated_original_event.set_halted();
       }
 
-      // Post key_up event
-
-      if (!handling.keeps_key_pressed()) {
-        time_stamp_delay += pqrs::osx::chrono::make_absolute_time_duration(to->get_hold_down_milliseconds());
-
-        auto t = event_time_stamp;
-        t.set_time_stamp(t.get_time_stamp() + time_stamp_delay++);
-
-        output_event_queue.emplace_back_entry({
-            .device_id = device_id,
-            .event_time_stamp = t,
-            .event = *event,
-            .event_type = event_type::key_up,
-            .original_event = original_event,
-            .state = event_queue::state::manipulated,
-            .lazy = key_is_lazy,
-            .output_only_modifier = handling.key_is_output_only(),
-        });
-      } else {
+      key_event.event_type = event_type::key_up;
+      if (handling.keeps_key_pressed()) {
         current_manipulated_original_event.get_output().pending_key_ups.push_back({
-            .event = {
-                .device_id = device_id,
-                .event = *event,
-                .event_type = event_type::key_up,
-                .original_event = original_event,
-                .state = event_queue::state::manipulated,
-                .lazy = key_is_lazy,
-                .output_only_modifier = handling.key_is_output_only(),
-                .deferred_modifier_release_id = output_modifier_release,
-            },
+            .event = std::move(key_event),
             .timing = handling.key_release_timing(),
         });
+      } else {
+        time_stamp_delay += pqrs::osx::chrono::make_absolute_time_duration(to->get_hold_down_milliseconds());
+        pipeline_output_state::post_key_output_event(std::move(key_event),
+                                                     context);
       }
 
       for (auto& release : modifier_releases) {
@@ -237,14 +192,14 @@ inline void post_mandatory_modifier_change(pipeline_output_state::match& current
     device_id output_device_id,
     absolute_time_duration& delay,
     event_queue::queue& queue) {
+  const auto context = pipeline_output_state::modifier_output_context::from_entry(
+      input,
+      delay,
+      queue);
   auto change_mandatory_modifiers = [&](event_type type) {
-    post_mandatory_modifier_change(match,
-                                   type,
-                                   input.get_device_id(),
-                                   input.get_event_time_stamp(),
-                                   delay,
-                                   input.get_original_event(),
-                                   queue);
+    pipeline_output_state::post_mandatory_modifier_change(match.get_output(),
+                                                           type,
+                                                           context);
   };
   auto post_events = [&] {
     change_mandatory_modifiers(event_type::key_up);
@@ -255,6 +210,7 @@ inline void post_mandatory_modifier_change(pipeline_output_state::match& current
                                           input.get_event_time_stamp(),
                                           delay,
                                           input.get_original_event(),
+                                          input.get_associated_output_press_id(),
                                           queue);
     if (pipeline_output_state::restores_mandatory_modifiers_after_key_down(definitions)) {
       change_mandatory_modifiers(event_type::key_down);
@@ -284,6 +240,7 @@ inline void post_extra_to_events(const to_event_definitions& to_events,
                                  const event_queue::event_time_stamp& event_time_stamp,
                                  absolute_time_duration& time_stamp_delay,
                                  const event_queue::event& original_event,
+                                 const event_queue::output_press_id& parent_output_press_id,
                                  event_queue::queue& output_event_queue) {
   if (current_manipulated_original_event.get_halted()) {
     return;
@@ -302,7 +259,8 @@ inline void post_extra_to_events(const to_event_definitions& to_events,
                                                 time_stamp_delay,
                                                 original_event,
                                                 output_event_queue,
-                                                current_manipulated_original_event.get_output().transforms_generated_modifier());
+                                                current_manipulated_original_event.get_output().transforms_generated_modifier(),
+                                                parent_output_press_id);
 
     if (to->get_halt() &&
         to->get_event_definition().to_event()) {
@@ -328,13 +286,10 @@ inline void post_extra_output(
       input,
       queue,
       [&](event_queue::queue& output) {
-        const pipeline_output_state::modifier_output_context context{
-            .device_id = input.get_device_id(),
-            .time_stamp = input.get_event_time_stamp(),
-            .delay = delay,
-            .original_event = input.get_original_event(),
-            .queue = output,
-        };
+        const auto context = pipeline_output_state::modifier_output_context::from_entry(
+            input,
+            delay,
+            output);
         pipeline_output_state::with_extra_output_modifiers(
             match.get_output(),
             context,
@@ -347,6 +302,7 @@ inline void post_extra_output(
                                    context.time_stamp,
                                    context.delay,
                                    context.original_event,
+                                   context.output_press_id,
                                    context.queue);
             });
       });

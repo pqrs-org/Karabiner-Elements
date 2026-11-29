@@ -45,6 +45,11 @@ public:
     virtual_hid_devices_state_changed,
   };
 
+  enum class released_device_output {
+    release,
+    preserve,
+  };
+
   using value_t = std::variant<momentary_switch_event,                                   // For type::momentary_switch_event
                                pointing_motion,                                          // For type::pointing_motion
                                bool,                                                     // For type::caps_lock_modifier
@@ -63,6 +68,7 @@ public:
                                pqrs::not_null_shared_ptr_t<device_properties>,           // For device_grabbed
                                pqrs::osx::system_preferences::properties,                // For system_preferences_properties_changed
                                virtual_hid_devices_state,                                // For virtual_hid_devices_state_changed
+                               released_device_output,                                   // For device_keys_and_pointing_buttons_are_released
                                std::monostate>;                                          // For virtual events
 
   event() = default;
@@ -110,6 +116,11 @@ public:
           } else if (key == "virtual_hid_devices_state") {
             result.value_ = value.get<virtual_hid_devices_state>();
           }
+        }
+        if (result.type_ == type::device_keys_and_pointing_buttons_are_released) {
+          result.value_ = pqrs::json::find<bool>(json, "preserve_held_output").value_or(false)
+                              ? released_device_output::preserve
+                              : released_device_output::release;
         }
       }
     } catch (...) {
@@ -228,8 +239,13 @@ public:
         }
         break;
 
-      case type::stop_keyboard_repeat:
       case type::device_keys_and_pointing_buttons_are_released:
+        if (preserves_held_output()) {
+          json["preserve_held_output"] = true;
+        }
+        break;
+
+      case type::stop_keyboard_repeat:
       case type::cgeventtap_fallback_secure_input_started:
       case type::device_grabbed:
       case type::device_ungrabbed:
@@ -326,8 +342,17 @@ public:
     return make_virtual_event(type::stop_keyboard_repeat);
   }
 
-  static event make_device_keys_and_pointing_buttons_are_released_event() {
-    return make_virtual_event(type::device_keys_and_pointing_buttons_are_released);
+  static event make_device_keys_and_pointing_buttons_are_released_event(
+      released_device_output output = released_device_output::release) {
+    event e;
+    e.type_ = type::device_keys_and_pointing_buttons_are_released;
+    e.value_ = output;
+    return e;
+  }
+
+  [[nodiscard]] bool preserves_held_output() const {
+    const auto* output = get_if<released_device_output>();
+    return output && *output == released_device_output::preserve;
   }
 
   static event make_cgeventtap_fallback_secure_input_started_event() {

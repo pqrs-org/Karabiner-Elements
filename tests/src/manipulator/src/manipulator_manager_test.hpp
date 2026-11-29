@@ -247,20 +247,19 @@ void run_manipulator_manager_test() {
         .event = control,
         .original_event = original,
         .state = state::manipulated,
-        .output_only_modifier = true,
     };
-    auto post = [&](event_type type, const deferred_modifier_release_id& release_id) {
+    auto post = [&](event_type type, const output_press_id& release_id) {
       key.event_type = type;
-      key.deferred_modifier_release_id = release_id;
+      key.output_press = release_id;
       input->emplace_back_entry(key);
       manager->manipulate(input, output, absolute_time_point(0), configuration);
-      key.deferred_modifier_release_id.reset();
+      key.output_press = output_press_id{};
     };
 
-    auto first = std::make_shared<const deferred_modifier_release>();
-    auto second = std::make_shared<const deferred_modifier_release>();
-    std::weak_ptr<const deferred_modifier_release> first_lifetime = first;
-    std::weak_ptr<const deferred_modifier_release> second_lifetime = second;
+    auto first = std::make_shared<const output_press>(nullptr, output_press::kind::deferred_modifier);
+    auto second = std::make_shared<const output_press>(nullptr, output_press::kind::deferred_modifier);
+    std::weak_ptr<const output_press> first_lifetime = first;
+    std::weak_ptr<const output_press> second_lifetime = second;
     post(event_type::key_down, first);
     post(event_type::key_down, second);
     expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_option));
@@ -281,10 +280,10 @@ void run_manipulator_manager_test() {
       std::vector<std::size_t> release_order(count);
       std::iota(release_order.begin(), release_order.end(), std::size_t{0});
       do {
-        std::vector<deferred_modifier_release_id> release_ids;
-        std::vector<std::weak_ptr<const deferred_modifier_release>> lifetimes;
+        std::vector<output_press_id> release_ids;
+        std::vector<std::weak_ptr<const output_press>> lifetimes;
         for (std::size_t i = 0; i < count; ++i) {
-          release_ids.push_back(std::make_shared<const deferred_modifier_release>());
+          release_ids.push_back(std::make_shared<const output_press>(nullptr, output_press::kind::deferred_modifier));
           lifetimes.push_back(release_ids.back());
           post(event_type::key_down, release_ids.back());
         }
@@ -378,19 +377,30 @@ void run_manipulator_manager_test() {
     for (int trial = 0; trial < 3; ++trial) {
       post(one, event_type::key_down);
       const entry source({.device_id = device, .event = one, .original_event = one});
-      std::vector<std::weak_ptr<const deferred_modifier_release>> lifetimes;
+      std::vector<std::weak_ptr<const output_press>> lifetimes;
       {
-        deferred_modifier_release_ids release_ids;
+        output_press_ids release_ids;
         const std::unordered_set<modifier_flag> modifiers{
             modifier_flag::left_control, modifier_flag::left_shift,
             modifier_flag::left_command, modifier_flag::left_option};
         for (const auto& queue : queues) {
-          release_ids.merge(queue->find_deferred_modifier_releases(source, modifiers));
+          for (const auto& press : queue->capture_output_only_modifier_presses(modifiers, nullptr)) {
+            if (press.release_id) {
+              if (auto release = press.release_id->lock()) {
+                release_ids.insert(std::move(release));
+              }
+            }
+          }
         }
         expect(release_ids.size() == 6_u);
+        output_press_ids associated_presses;
         for (const auto& release_id : release_ids) {
+          expect(is_deferred_modifier_press(release_id));
+          associated_presses.insert(associated_output_press(release_id));
           lifetimes.emplace_back(release_id);
         }
+        expect(associated_presses.size() == 1_u);
+        expect(!associated_presses.contains(nullptr));
       }
 
       post(one, event_type::key_up);
@@ -454,7 +464,9 @@ void run_manipulator_manager_test() {
     for (const auto& queue : {intermediate, output}) {
       expect(queue->get_output_modifier_flag_manager().is_pressed(caps_lock));
       expect(queue->get_output_modifier_flag_manager().sticky_size(caps_lock) == 0_u);
-      expect(queue->find_deferred_modifier_releases(source, {caps_lock}).size() == 1_u);
+      const auto presses = queue->capture_output_only_modifier_presses({caps_lock}, nullptr);
+      expect(presses.size() == 1_u);
+      expect(presses.size() == 1_u && presses.front().release_id.has_value());
     }
     output->clear_events();
 
@@ -467,7 +479,7 @@ void run_manipulator_manager_test() {
     expect(std::ranges::count_if(output->get_entries(), releases_caps_lock) == 1);
     for (const auto& queue : {intermediate, output}) {
       expect(!queue->get_output_modifier_flag_manager().is_pressed(caps_lock));
-      expect(queue->find_deferred_modifier_releases(source, {caps_lock}).empty());
+      expect(queue->capture_output_only_modifier_presses({caps_lock}, nullptr).empty());
       expect(queue->get_output_modifier_flag_manager().active_modifier_flags_size() == 0_u);
     }
   };
@@ -643,27 +655,52 @@ void run_manipulator_manager_test() {
     const auto a = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
                                                 pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
     const auto owner = device_id(1);
-    const auto release_id = std::make_shared<const deferred_modifier_release>();
+    const auto associated_press = std::make_shared<const output_press>();
+    const auto release_id = std::make_shared<const output_press>(associated_press, output_press::kind::deferred_modifier);
 
     queue output;
     output.emplace_back_entry({
         .device_id = owner,
         .event = shift,
         .original_event = a,
-        .output_only_modifier = true,
-        .deferred_modifier_release_id = release_id,
+        .output_press = release_id,
     });
 
     const std::unordered_set<modifier_flag> modifiers{shift_flag};
-    manipulator::pipeline_output_state::match match({}, modifiers, absolute_time_point(0), owner, {}, modifiers);
-    using manipulator::manipulators::basic::event_sender::post_mandatory_modifier_change;
+    using manipulator::pipeline_output_state;
+    pipeline_output_state::match match({}, modifiers, absolute_time_point(0), owner, {}, modifiers);
     absolute_time_duration delay(0);
-    post_mandatory_modifier_change(match, event_type::key_up, owner, event_time_stamp{}, delay, a, output);
+    const event_time_stamp time_stamp;
+    const pipeline_output_state::modifier_output_context suppress_context{
+        .device_id = owner,
+        .time_stamp = time_stamp,
+        .delay = delay,
+        .original_event = a,
+        .queue = output,
+        .output_press_id = associated_press,
+    };
+    pipeline_output_state::post_mandatory_modifier_change(match.get_output(),
+                                                           event_type::key_up,
+                                                           suppress_context);
     expect(!output.get_output_modifier_flag_manager().is_pressed(shift_flag));
 
-    post_mandatory_modifier_change(match, event_type::key_down, device_id(2), event_time_stamp{}, delay, shift, output);
+    const pipeline_output_state::modifier_output_context restore_context{
+        .device_id = device_id(2),
+        .time_stamp = time_stamp,
+        .delay = delay,
+        .original_event = shift,
+        .queue = output,
+    };
+    pipeline_output_state::post_mandatory_modifier_change(match.get_output(),
+                                                           event_type::key_down,
+                                                           restore_context);
     expect(output.get_output_modifier_flag_manager().is_pressed(shift_flag));
-    expect(output.find_deferred_modifier_releases(owner, a, modifiers).contains(release_id));
+    const output_press_origin origin{
+        .device_id = owner,
+        .original_event = a,
+        .output_press_id = associated_press,
+    };
+    expect(output.find_deferred_modifier_releases(origin, modifiers).contains(release_id));
     expect(output.get_entries().back().get_device_id() == owner);
     expect(output.get_entries().back().get_original_event() == a);
   };
@@ -678,7 +715,7 @@ void run_manipulator_manager_test() {
     const auto device = device_id(1);
     queue output;
     output.emplace_back_entry({.device_id = device, .event = control_event});
-    output.emplace_back_entry({.device_id = device, .event = shift_event, .output_only_modifier = true});
+    output.emplace_back_entry({.device_id = device, .event = shift_event, .output_press = output_only_modifier_event{}});
     output.clear_events();
 
     const event_time_stamp time_stamp;
@@ -792,8 +829,9 @@ void run_manipulator_manager_test() {
                            configuration);
       expect(std::ranges::any_of(output->get_entries(),
                                  [&](const auto& entry) {
-                                   return entry.get_event() == released && entry.get_device_id() == owner &&
-                                          entry.get_preserve_held_output();
+                                   return entry.get_event().preserves_held_output() &&
+                                          entry.get_device_id() == owner &&
+                                          entry.get_original_event() == released;
                                  }));
       for (const auto& key : {shift, d}) {
         expect(std::ranges::count_if(output->get_entries(),

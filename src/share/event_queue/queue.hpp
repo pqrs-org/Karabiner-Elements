@@ -7,6 +7,7 @@
 #include "manipulator/condition_expression_manager.hpp"
 #include "pointing_button_manager.hpp"
 #include <string_view>
+#include <utility>
 
 namespace krbn::event_queue {
 class queue {
@@ -22,8 +23,8 @@ public:
 
     auto& entry = events_.back();
     const bool changed = modifier_state_manager_.apply(entry);
-    if (entry.get_modifier_suppression_id()) {
-      entry.modifier_suppression_changes_press_ = changed;
+    if (auto* suppression = std::get_if<modifier_suppression_event>(&entry.parameters_.output_press)) {
+      suppression->changes_press = changed;
     }
 
     const auto& event = parameters.event;
@@ -125,22 +126,13 @@ public:
   }
 
   void push_back_entry(const entry& entry) {
-    emplace_back_entry({
-        .device_id = entry.get_device_id(),
-        .event_time_stamp = entry.get_event_time_stamp(),
-        .event = entry.get_event(),
-        .event_type = entry.get_event_type(),
-        .event_integer_value = entry.get_event_integer_value(),
-        .original_event = entry.get_original_event(),
-        .state = entry.get_state(),
-        .lazy = entry.get_lazy(),
-        .validity = entry.get_validity(),
-        .output_only_modifier = entry.get_output_only_modifier(),
-        .deferred_modifier_release_id = entry.get_deferred_modifier_release_id(),
-        .modifier_suppression_id = entry.get_modifier_suppression_id(),
-        .modifier_suppression_changes_press = entry.get_modifier_suppression_changes_press(),
-        .preserve_held_output = entry.get_preserve_held_output(),
-    });
+    emplace_back_entry(entry.make_parameters());
+  }
+
+  void push_back_entry(const entry& entry, const event& event) {
+    auto parameters = entry.make_parameters();
+    parameters.event = event;
+    emplace_back_entry(std::move(parameters));
   }
 
   void clear_events() {
@@ -188,33 +180,43 @@ public:
   }
 
   [[nodiscard]] auto capture_output_only_modifier_presses(const std::unordered_set<modifier_flag>& modifiers,
+                                                          const output_press_origin& origin) const {
+    return modifier_state_manager_.capture_output_only_modifier_presses(modifiers, &origin);
+  }
+
+  [[nodiscard]] auto capture_output_only_modifier_presses(const std::unordered_set<modifier_flag>& modifiers,
                                                           const entry* source) const {
-    return modifier_state_manager_.capture_output_only_modifier_presses(modifiers, source);
+    if (source) {
+      return capture_output_only_modifier_presses(modifiers, output_press_origin::from_entry(*source));
+    }
+    return modifier_state_manager_.capture_output_only_modifier_presses(modifiers, nullptr);
   }
 
   [[nodiscard]] bool is_output_only_modifier_pressed(const modifier_state_manager::output_only_modifier_press& press) const {
     return modifier_state_manager_.is_output_only_modifier_pressed(press);
   }
 
-  [[nodiscard]] deferred_modifier_release_ids find_deferred_modifier_releases(
+  [[nodiscard]] output_press_ids find_deferred_modifier_releases(
       const entry& entry,
       const std::unordered_set<modifier_flag>& modifiers) const {
-    return modifier_state_manager_.find_deferred_modifier_releases(entry, modifiers);
+    return find_deferred_modifier_releases(output_press_origin::from_entry(entry),
+                                           modifiers);
   }
 
-  [[nodiscard]] deferred_modifier_release_ids find_deferred_modifier_releases(
-      device_id device_id,
-      const event& original_event,
+  [[nodiscard]] output_press_ids find_deferred_modifier_releases(
+      const output_press_origin& origin,
       const std::unordered_set<modifier_flag>& modifiers) const {
-    return modifier_state_manager_.find_deferred_modifier_releases(device_id, original_event, modifiers);
+    return modifier_state_manager_.find_deferred_modifier_releases(origin,
+                                                                   modifiers);
   }
 
   [[nodiscard]] bool is_deferred_modifier_release_suspended(
-      device_id device_id,
-      const event& original_event,
-      const deferred_modifier_release_id& id,
+      const output_press_origin& origin,
+      const output_press_id& id,
       const modifier_suppression_id& suppression_id) const {
-    return modifier_state_manager_.is_deferred_modifier_release_suspended(device_id, original_event, id, suppression_id);
+    return modifier_state_manager_.is_deferred_modifier_release_suspended(origin,
+                                                                           id,
+                                                                           suppression_id);
   }
 
   [[nodiscard]] bool modifier_suppression_changes_press(const entry& entry) const {
