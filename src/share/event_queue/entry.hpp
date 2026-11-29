@@ -7,7 +7,7 @@
 #include "output_press.hpp"
 #include "state.hpp"
 #include "types.hpp"
-#include <gsl/gsl>
+#include <pqrs/gsl.hpp>
 #include <pqrs/json.hpp>
 #include <utility>
 #include <variant>

@@ -197,8 +197,8 @@ void run_manipulator_manager_test() {
         .event = b,
         .original_event = b,
     });
-    callbacks.post_deferred_modifier_key_up_events(unrelated, *output, {});
-    callbacks.post_deferred_modifier_key_up_events(unrelated, *output, {});
+    callbacks.post_deferred_modifier_key_up_events(unrelated, *output, {}, true);
+    callbacks.post_deferred_modifier_key_up_events(unrelated, *output, {}, true);
     expect(output->get_entries().size() == 1_ul);
     if (!output->empty()) {
       const auto& release = output->get_entries().front();
@@ -215,7 +215,7 @@ void run_manipulator_manager_test() {
     expect(manager->manipulate(input, output, absolute_time_point(200), configuration));
     expect(!manager->manipulate(input, output, absolute_time_point(200), configuration));
     expect(manager->get_manipulators_size() == 0_ul);
-    callbacks.post_deferred_modifier_key_up_events(unrelated, *output, {});
+    callbacks.post_deferred_modifier_key_up_events(unrelated, *output, {}, true);
     expect(output->get_entries().size() == 1_ul);
     if (!output->empty()) {
       expect(output->get_entries().front().get_event() == a);
@@ -527,8 +527,10 @@ void run_manipulator_manager_test() {
     const auto owner = device_id(1);
     const auto trigger = device_id(2);
     absolute_time_point time_stamp(0);
-    const auto post = [&](const event& key, event_type type, device_id device) {
-      time_stamp += absolute_time_duration(100);
+    const auto post = [&](const event& key, event_type type, device_id device, bool advance_time = true) {
+      if (advance_time) {
+        time_stamp += absolute_time_duration(100);
+      }
       input->emplace_back_entry({
           .device_id = device,
           .event_time_stamp = event_time_stamp(time_stamp),
@@ -547,6 +549,10 @@ void run_manipulator_manager_test() {
                                [&](const auto& entry) {
                                  return entry.get_event() == d && entry.get_event_type() == event_type::key_down &&
                                         entry.get_device_id() == owner && entry.get_original_event() == b;
+                               }));
+    expect(std::ranges::any_of(output->get_entries(),
+                               [&](const auto& entry) {
+                                 return entry.get_event() == b && entry.get_event_type() == event_type::key_down;
                                }));
     output->clear_events();
 
@@ -570,6 +576,8 @@ void run_manipulator_manager_test() {
 
     // A second physical press of the original trigger is unrelated to the
     // replacement, even when it shares the emitted device and original event.
+    // Same-device presses also share a timestamp to verify that dequeuing
+    // the first press ends its protection.
     const auto all_released = event::make_device_keys_and_pointing_buttons_are_released_event();
     const auto disconnect = event::make_device_ungrabbed_event();
     const auto reconnect = event::make_device_grabbed_event(
@@ -588,7 +596,7 @@ void run_manipulator_manager_test() {
         post(disconnect, event_type::single, trigger_device);
         post(reconnect, event_type::single, trigger_device);
       } else {
-        post(b, event_type::key_up, trigger_device);
+        post(b, event_type::key_up, trigger_device, trigger_device != owner);
         if (trigger_device != owner) {
           post(all_released, event_type::single, trigger_device);
         }
@@ -600,7 +608,7 @@ void run_manipulator_manager_test() {
                                   }));
 
       output->clear_events();
-      post(b, event_type::key_down, trigger_device);
+      post(b, event_type::key_down, trigger_device, trigger_device != owner);
       const auto& entries = output->get_entries();
       expect(entries.size() == 2_u);
       if (entries.size() == 2) {
@@ -644,6 +652,29 @@ void run_manipulator_manager_test() {
         expect(queue->get_output_modifier_flag_manager().active_modifier_flags_size() == 0_u);
       }
     }
+
+    post(a, event_type::key_down, owner);
+    post(b, event_type::key_down, trigger);
+    post(b, event_type::key_up, trigger);
+    expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+
+    // Consuming the next trigger press without emitting a key keeps Shift held.
+    upstream->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "b" },
+      "to": [{ "key_code": "vk_none" }]
+    })"),
+                                    parameters);
+    output->clear_events();
+    post(b, event_type::key_down, trigger);
+    expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+    expect(std::ranges::none_of(output->get_entries(),
+                                [&](const auto& entry) {
+                                  return released(entry, shift) || entry.get_event() == b;
+                                }));
+    post(b, event_type::key_up, trigger);
+    post(a, event_type::key_up, owner);
+    expect(!output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
   };
 
   "restore a generated modifier to its suppressed origin"_test = [] {

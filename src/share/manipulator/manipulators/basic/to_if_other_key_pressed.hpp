@@ -128,7 +128,6 @@ public:
           *output_device_id,
           pipeline_output_state::modifier_snapshot{},
           queue.make_output_only_modifier_flags_for_manipulation(input));
-
       absolute_time_duration delay(0);
       pipeline_output_state::close_current_output(owner->get_output(),
                                                   input,

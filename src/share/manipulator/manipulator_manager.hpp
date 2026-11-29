@@ -159,9 +159,6 @@ public:
                 if (manipulator_store_->output_state.already_manipulated(front_input_event)) {
                   front_input_event.set_validity(validity::invalid);
                   skip = true;
-                } else {
-                  manipulator_store_->output_state.handle_replacement_trigger(front_input_event,
-                                                                              *output_event_queue);
                 }
               }
 
@@ -208,13 +205,16 @@ public:
             }
           }
 
-          if (input_event_queue->get_front_event().get_validity() == validity::valid) {
-            {
-              std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
+          const bool forwards_input = front_input_event.get_validity() == validity::valid;
+          {
+            std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 
-              manipulator_store_->output_state.before_forwarding(front_input_event, *output_event_queue);
-            }
+            manipulator_store_->output_state.finish_input(front_input_event,
+                                                          *output_event_queue,
+                                                          forwards_input);
+          }
 
+          if (forwards_input) {
             if (preserve_held_output) {
               using event = event_queue::event;
               output_event_queue->push_back_entry(
@@ -266,11 +266,12 @@ public:
     return {
         .post_deferred_modifier_key_up_events = [weak_store](const event_queue::entry& event,
                                                              event_queue::queue& queue,
-                                                             const deferred_modifier_key_up_event_filter& filter) {
+                                                             const deferred_modifier_key_up_event_filter& filter,
+                                                             bool is_current_stage) {
           if (auto store = weak_store.lock()) {
             std::lock_guard<std::recursive_mutex> lock(store->mutex);
 
-            store->output_state.post_early_key_ups(event, queue, filter);
+            store->output_state.post_early_key_ups(event, queue, filter, is_current_stage);
           } },
         .cancel_to_if_alone = [weak_store](const event_queue::entry& event) {
           if (auto store = weak_store.lock()) {
