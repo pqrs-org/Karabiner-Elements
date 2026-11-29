@@ -1,35 +1,51 @@
 #pragma once
 
+#include "../from_event.hpp"
 #include "queue.hpp"
 
 namespace krbn::manipulator::manipulators::post_event_to_virtual_devices {
 class key_event_dispatcher final {
 public:
-  void dispatch_key_down_event(device_id device_id,
-                               const pqrs::hid::usage_pair usage_pair,
+  void dispatch_key_down_event(const event_queue::entry& entry,
                                queue& queue,
                                absolute_time_point time_stamp) {
-    // Enqueue key_down event if it is not sent yet.
+    const from_event source(entry);
+    const auto already_held = key_event_exists(source.get_event());
 
-    if (!key_event_exists(usage_pair)) {
-      pressed_keys_.emplace_back(device_id, usage_pair);
-      enqueue_key_event(usage_pair, event_type::key_down, queue, time_stamp);
+    if (!std::ranges::contains(pressed_keys_, source)) {
+      pressed_keys_.push_back(source);
+    }
+    if (!already_held) {
+      enqueue_key_event(entry.get_event().get_if<momentary_switch_event>()->get_usage_pair(),
+                        event_type::key_down,
+                        queue,
+                        time_stamp);
     }
   }
 
-  void dispatch_key_up_event(const pqrs::hid::usage_pair usage_pair,
+  void dispatch_key_up_event(const event_queue::entry& entry,
                              queue& queue,
                              absolute_time_point time_stamp) {
-    // Enqueue key_up event if it is already sent.
+    if (std::erase(pressed_keys_, from_event(entry)) && !key_event_exists(entry.get_event())) {
+      enqueue_key_event(entry.get_event().get_if<momentary_switch_event>()->get_usage_pair(),
+                        event_type::key_up,
+                        queue,
+                        time_stamp);
+    }
+  }
 
-    if (key_event_exists(usage_pair)) {
-      pressed_keys_.erase(std::remove_if(std::begin(pressed_keys_),
-                                         std::end(pressed_keys_),
-                                         [&](auto& k) {
-                                           return k.second == usage_pair;
-                                         }),
-                          std::end(pressed_keys_));
-      enqueue_key_event(usage_pair, event_type::key_up, queue, time_stamp);
+  // Stopping repeat or toggling Caps Lock deliberately ends all holds of this key.
+  void release_key(const momentary_switch_event& key,
+                   queue& queue,
+                   absolute_time_point time_stamp) {
+    const event_queue::event event(key);
+    if (std::erase_if(pressed_keys_, [&](const auto& source) {
+          return source.get_event() == event;
+        })) {
+      enqueue_key_event(key.get_usage_pair(),
+                        event_type::key_up,
+                        queue,
+                        time_stamp);
     }
   }
 
@@ -94,11 +110,9 @@ public:
       if (send_caps_lock) {
         momentary_switch_event e(modifier_flag::caps_lock);
 
-        if (key_event_exists(e.get_usage_pair())) {
-          dispatch_key_up_event(e.get_usage_pair(),
-                                queue,
-                                time_stamp);
-        }
+        release_key(e,
+                    queue,
+                    time_stamp);
 
         enqueue_key_event(e.get_usage_pair(),
                           event_type::key_down,
@@ -115,19 +129,18 @@ public:
   void dispatch_key_up_events_by_device_id(device_id device_id,
                                            queue& queue,
                                            absolute_time_point time_stamp) {
-    while (true) {
-      bool found = false;
-      for (const auto& k : pressed_keys_) {
-        if (k.first == device_id) {
-          found = true;
-          dispatch_key_up_event(k.second,
-                                queue,
-                                time_stamp);
-          break;
-        }
+    for (auto it = pressed_keys_.begin(); it != pressed_keys_.end();) {
+      if (it->get_device_id() != device_id) {
+        ++it;
+        continue;
       }
-      if (!found) {
-        break;
+      const auto event = it->get_event();
+      it = pressed_keys_.erase(it);
+      if (!key_event_exists(event)) {
+        enqueue_key_event(event.get_if<momentary_switch_event>()->get_usage_pair(),
+                          event_type::key_up,
+                          queue,
+                          time_stamp);
       }
     }
   }
@@ -141,13 +154,8 @@ public:
   }
 
 private:
-  [[nodiscard]] bool key_event_exists(const pqrs::hid::usage_pair& usage_pair) const {
-    auto it = std::find_if(std::begin(pressed_keys_),
-                           std::end(pressed_keys_),
-                           [&](auto& k) {
-                             return k.second == usage_pair;
-                           });
-    return (it != std::end(pressed_keys_));
+  [[nodiscard]] bool key_event_exists(const event_queue::event& event) const {
+    return std::ranges::contains(pressed_keys_, event, &from_event::get_event);
   }
 
   void enqueue_key_event(const pqrs::hid::usage_pair& usage_pair,
@@ -157,7 +165,7 @@ private:
     queue.emplace_back_key_event(usage_pair, event_type, time_stamp);
   }
 
-  std::vector<std::pair<device_id, pqrs::hid::usage_pair>> pressed_keys_;
+  std::vector<from_event> pressed_keys_;
   std::unordered_set<modifier_flag> pressed_modifier_flags_;
 };
 } // namespace krbn::manipulator::manipulators::post_event_to_virtual_devices

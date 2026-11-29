@@ -43,6 +43,18 @@ int main() {
       "to": [{ "key_code": "z" }]
     })"),
                                  parameters);
+    first->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "v" },
+      "to": [{ "set_variable": { "name": "layer", "value": 1, "key_up_value": 0 } }]
+    })"),
+                                 parameters);
+    first->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "w" },
+      "to": [{ "set_variable": { "name": "releases", "value": 0, "key_up_expression": "releases + 1" } }]
+    })"),
+                                 parameters);
     second->push_back_manipulator(nlohmann::json::parse(R"({
       "type": "basic",
       "from": { "key_code": "b", "modifiers": { "optional": ["any"] } },
@@ -83,6 +95,8 @@ int main() {
     const auto a = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_a);
     const auto c = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_c);
     const auto d = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_d);
+    const auto v = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_v);
+    const auto w = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_w);
     const auto x = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_x);
     const auto shift = momentary_switch_event(modifier_flag::left_shift);
     const auto secure_input = event::make_cgeventtap_fallback_secure_input_started_event();
@@ -130,6 +144,58 @@ int main() {
         {shift, event_type::key_up},
     };
     expect(transitions == expected) << nlohmann::json(hid->get_queue().get_events()).dump();
+
+    const auto hid_device = device_id(1);
+    const auto fallback_device = device_id(0);
+    const auto ungrabbed = event::make_device_ungrabbed_event();
+
+    // Both inputs hold c, even when one arrives through a chain of remappings.
+    for (const auto& [ending, type] : {
+             std::pair{secure_input, event_type::single},
+             std::pair{event(a), event_type::key_up},
+         }) {
+      for (bool fallback_first : {true, false}) {
+        if (fallback_first) {
+          post(event(a), event_type::key_down, fallback_device);
+          post(event(c), event_type::key_down, hid_device);
+        } else {
+          post(event(c), event_type::key_down, hid_device);
+          post(event(a), event_type::key_down, fallback_device);
+        }
+        const auto report_count = hid->get_queue().get_events().size();
+        post(ending, type, fallback_device);
+        const auto count_c_releases = [&] {
+          const auto& reports = hid->get_queue().get_events();
+          return std::ranges::count_if(reports | std::views::drop(report_count), [&](const auto& report) {
+            return report.get_posted_momentary_switch_event() == key_transition{c, event_type::key_up};
+          });
+        };
+        expect(count_c_releases() == 0);
+        post(event(c), event_type::key_up, device_id(2));
+        expect(count_c_releases() == 0);
+        post(event(c), event_type::key_up, hid_device);
+        expect(count_c_releases() == 1);
+        post(event::make_device_keys_and_pointing_buttons_are_released_event(), event_type::single, hid_device);
+      }
+    }
+
+    for (const auto& [ending, device] : {std::pair{secure_input, fallback_device},
+                                         std::pair{ungrabbed, hid_device}}) {
+      const auto check_variables = [&](int layer, int releases) {
+        for (const auto& queue : {intermediate, output, posted}) {
+          const auto& environment = queue->get_manipulator_environment();
+          expect(environment.get_variable("layer") == manipulator_environment_variable_value(layer));
+          expect(environment.get_variable("releases") == manipulator_environment_variable_value(releases));
+        }
+      };
+      post(event(v), event_type::key_down, device);
+      post(event(w), event_type::key_down, device);
+      check_variables(1, 0);
+      post(ending, event_type::single, device);
+      check_variables(0, 1);
+      post(ending, event_type::single, device);
+      check_variables(0, 1);
+    }
   };
 
   "set_caps_lock_led"_test = [] {

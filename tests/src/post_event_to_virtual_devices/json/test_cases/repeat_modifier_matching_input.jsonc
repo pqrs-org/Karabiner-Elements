@@ -1,4 +1,7 @@
 [
+    // Two separate basic rules map Control+e to Command+Right Arrow and Control+f to Right Arrow.
+    // Press f while e is held. Releasing f at 8 leaves Right Arrow held by e.
+    // The virtual HID Right Arrow key_up is sent when e is released at 10.
     {
         "device_id": 1,
         "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },

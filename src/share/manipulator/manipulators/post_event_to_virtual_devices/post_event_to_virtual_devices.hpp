@@ -122,14 +122,13 @@ public:
                         *output_event_queue,
                         front_input_event.get_event_time_stamp().get_time_stamp());
 
-                    key_event_dispatcher_.dispatch_key_down_event(front_input_event.get_device_id(),
-                                                                  e->get_usage_pair(),
+                    key_event_dispatcher_.dispatch_key_down_event(front_input_event,
                                                                   queue_,
                                                                   time_stamp);
                   } break;
 
                   case event_type::key_up:
-                    key_event_dispatcher_.dispatch_key_up_event(e->get_usage_pair(),
+                    key_event_dispatcher_.dispatch_key_up_event(front_input_event,
                                                                 queue_,
                                                                 front_input_event.get_event_time_stamp().get_time_stamp());
                     break;
@@ -219,9 +218,9 @@ public:
 
         case event_queue::event::type::stop_keyboard_repeat:
           if (auto e = queue_.get_keyboard_repeat_detector().get_repeating_key()) {
-            key_event_dispatcher_.dispatch_key_up_event(e->get_usage_pair(),
-                                                        queue_,
-                                                        front_input_event.get_event_time_stamp().get_time_stamp());
+            key_event_dispatcher_.release_key(*e,
+                                              queue_,
+                                              front_input_event.get_event_time_stamp().get_time_stamp());
           }
           break;
 

@@ -1086,9 +1086,12 @@ public:
       }
 
       if (*owner == device) {
-        // The lifecycle event releases this device's output downstream.
-        // Pending releases for output owned by another device still need to run.
-        output.pending_key_ups.clear();
+        // The lifecycle event releases this device's HID output downstream.
+        // A set_variable key_up still needs to reach each queue's environment.
+        std::erase_if(output.pending_key_ups,
+                      [](const auto& key_up) {
+                        return key_up.event.event.get_type() != event_queue::event::type::set_variable;
+                      });
       }
       close_current_output(output,
                            input,
