@@ -42,8 +42,7 @@ public:
              std::weak_ptr<event_queue::queue> output_event_queue,
              std::shared_ptr<const pipeline_output_state::session> output_session,
              std::chrono::milliseconds threshold_milliseconds) {
-    held_down_task_.cancel();
-    pending_action_.reset();
+    cancel();
 
     if (front_input_event.get_event_type() != event_type::key_down) {
       return;
@@ -97,15 +96,18 @@ public:
 
   void cancel(const event_queue::entry& front_input_event) {
     if (front_input_event.get_event_type() == event_type::key_down) {
-      held_down_task_.cancel();
-      pending_action_.reset();
+      cancel();
     }
+  }
+
+  void cancel() {
+    held_down_task_.cancel();
+    pending_action_.reset();
   }
 
   void cancel_for_device(device_id device) {
     if (pending_action_ && pending_action_->input.get_device_id() == device) {
-      held_down_task_.cancel();
-      pending_action_.reset();
+      cancel();
     }
   }
 

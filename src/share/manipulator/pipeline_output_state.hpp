@@ -418,6 +418,19 @@ public:
       halted_ = true;
     }
 
+    [[nodiscard]] bool transforms_generated_modifier() const {
+      return std::ranges::any_of(from_events_,
+                                 [&](const manipulators::from_event& source) {
+                                   if (auto event = source.get_event().get_if<momentary_switch_event>()) {
+                                     if (auto modifier = event->make_modifier_flag()) {
+                                       return output_.generated_modifiers.contains(*modifier);
+                                     }
+                                   }
+                                   return false;
+                                 });
+    }
+
+  private:
     [[nodiscard]] bool from_event_exists(const manipulators::from_event& from_event) const {
       return std::ranges::contains(from_events_, from_event);
     }
@@ -433,22 +446,6 @@ public:
                     });
     }
 
-    [[nodiscard]] bool transforms_generated_modifier() const {
-      return std::ranges::any_of(from_events_,
-                                 [&](const manipulators::from_event& source) {
-                                   if (auto event = source.get_event().get_if<momentary_switch_event>()) {
-                                     if (auto modifier = event->make_modifier_flag()) {
-                                       return output_.generated_modifiers.contains(*modifier);
-                                     }
-                                   }
-                                   return false;
-                                 });
-    }
-
-    [[nodiscard]] match* get_replacement() {
-      return replacement_.get();
-    }
-
     [[nodiscard]] bool is_pending_replacement_trigger(const event_queue::entry& input) const {
       return replacement_trigger_pending_ &&
              input.get_event_type() == event_type::key_down &&
@@ -462,7 +459,6 @@ public:
       }
     }
 
-  private:
     std::vector<manipulators::from_event> from_events_;
     output output_;
     // The trigger identifies the replacement output. Its lifetime belongs to
@@ -803,24 +799,28 @@ public:
                                    context);
   }
 
+  struct replacement_owner final {
+    std::shared_ptr<match> value;
+    krbn::device_id device_id;
+  };
+
   template <typename Post>
-  static auto start_replacement(match& owner,
+  static auto start_replacement(const replacement_owner& owner,
                                 const event_queue::entry& input,
                                 const std::unordered_set<modifier_flag>& mandatory_modifiers,
                                 const std::unordered_set<modifier_flag>& generated_modifiers,
-                                device_id output_device_id,
                                 event_queue::queue& queue,
                                 Post post) {
     auto replacement = std::make_unique<match>(
         std::vector{manipulators::from_event(input)},
         mandatory_modifiers,
         input.get_event_time_stamp().get_time_stamp(),
-        output_device_id,
+        owner.device_id,
         modifier_snapshot{},
         generated_modifiers);
 
     absolute_time_duration delay(0);
-    close_current_output(owner,
+    close_current_output(*owner.value,
                          input,
                          delay,
                          queue);
@@ -828,7 +828,7 @@ public:
     // Early release during posting only sees outputs already registered with the pipeline.
     auto result = post(*replacement, delay);
     replacement->replacement_trigger_pending_ = true;
-    owner.replacement_ = std::move(replacement);
+    owner.value->replacement_ = std::move(replacement);
     return result;
   }
 
@@ -836,8 +836,13 @@ public:
     rules_.at(&rule).replacement_owner = owner;
   }
 
-  [[nodiscard]] std::shared_ptr<match> get_replacement_owner(const manipulators::base& rule) const {
-    return rules_.at(&rule).replacement_owner.lock();
+  [[nodiscard]] std::optional<replacement_owner> find_replacement_owner(const manipulators::base& rule) const {
+    auto value = rules_.at(&rule).replacement_owner.lock();
+    if (!value || value->from_events_.empty() || value->replacement_ || !value->output_device_id_) {
+      return std::nullopt;
+    }
+    const auto device = *value->output_device_id_;
+    return replacement_owner{.value = std::move(value), .device_id = device};
   }
 
   void finish_replacement(const manipulators::base& rule,
@@ -1165,7 +1170,7 @@ private:
     };
     for (const auto& [order, state] : active_rules_) {
       for (const auto& value : state->matches) {
-        const auto replacement = value->get_replacement();
+        const auto replacement = value->replacement_.get();
         if ((has_pending_output(*value) || (replacement && has_pending_output(*replacement))) &&
             std::ranges::any_of(value->get_from_events(),
                                 [&](const auto& source) {
@@ -1216,7 +1221,7 @@ private:
                       value->erase_from_events_by_device_id(device);
                       const bool has_sources = !value->get_from_events().empty();
                       end_output(*value, has_sources);
-                      if (auto replacement = value->get_replacement()) {
+                      if (auto replacement = value->replacement_.get()) {
                         // The remaining inputs of the owner govern the replacement's lifetime.
                         end_output(*replacement, has_sources);
                         if (!replacement->get_output_device_id()) {
@@ -1274,7 +1279,7 @@ public:
     if (input.get_event_type() == event_type::key_down) {
       for (const auto& [order, state] : active_rules_) {
         for (const auto& value : state->matches) {
-          if (auto replacement = value->get_replacement()) {
+          if (auto replacement = value->replacement_.get()) {
             replacement->finish_replacement_trigger(input);
           }
         }
@@ -1308,18 +1313,12 @@ public:
             delay,
             queue,
             [&](const auto& key_up) {
-              const bool same_output = excludes_same_origin &&
-                                       (is_replacement_trigger || belongs_to_same_output(input, key_up));
-              if (same_output && scope == deferred_modifier_key_up_event_scope::except_front_input_event) {
-                return false;
-              }
-              return (!same_output && scope != deferred_modifier_key_up_event_scope::selected_releases) ||
-                     filter.release_ids.contains(event_queue::get_output_press_id(key_up.event.output_press));
+              return should_release_early(input, key_up, filter, is_replacement_trigger);
             });
       };
       for (const auto& value : state->matches) {
         post_output_releases(value->output_);
-        if (auto replacement = value->get_replacement()) {
+        if (auto replacement = value->replacement_.get()) {
           // Forwarding the first trigger keeps the modifiers it just generated.
           // A later press of that key can release them before it is forwarded.
           post_output_releases(replacement->output_,
@@ -1332,6 +1331,29 @@ public:
   }
 
 private:
+  [[nodiscard]] static bool should_release_early(const event_queue::entry& input,
+                                                 const pending_key_up& key_up,
+                                                 const deferred_modifier_key_up_event_filter& filter,
+                                                 bool is_replacement_trigger) {
+    const auto same_output = [&] {
+      return is_replacement_trigger || belongs_to_same_output(input, key_up);
+    };
+    const auto selected = [&] {
+      return filter.release_ids.contains(event_queue::get_output_press_id(key_up.event.output_press));
+    };
+    switch (filter.scope) {
+      case deferred_modifier_key_up_event_scope::all:
+        return true;
+      case deferred_modifier_key_up_event_scope::except_front_input_event:
+        return !same_output();
+      case deferred_modifier_key_up_event_scope::except_same_origin:
+        return !same_output() || selected();
+      case deferred_modifier_key_up_event_scope::selected_releases:
+        return selected();
+    }
+    return false;
+  }
+
   [[nodiscard]] static bool belongs_to_same_output(const event_queue::entry& input,
                                                    const pending_key_up& key_up) {
     const auto pending_origin = event_queue::associated_output_press(event_queue::get_output_press_id(key_up.event.output_press));

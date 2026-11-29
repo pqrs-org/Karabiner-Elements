@@ -68,21 +68,12 @@ public:
   }
 
   [[nodiscard]] event_sender::to_if_alone_cancellation handle_other_key_pressed(
-      const std::shared_ptr<pipeline_output_state::match>& owner,
+      const pipeline_output_state::replacement_owner& owner,
       const event_queue::entry& input,
       const event_queue::modifier_state_manager::input_modifier_flags& modifier_flags,
       event_queue::queue& queue,
       const std::shared_ptr<const pipeline_output_state::session>& output_session) {
     using event_sender::to_if_alone_cancellation;
-    if (!owner || owner->get_from_events().empty() || owner->get_replacement()) {
-      return to_if_alone_cancellation::not_required;
-    }
-
-    const auto output_device_id = owner->get_output_device_id();
-    if (!output_device_id) {
-      return to_if_alone_cancellation::not_required;
-    }
-
     for (const auto& entry : entries_) {
       auto other_key = std::ranges::find_if(entry->get_other_keys(),
                                             [&](const auto& definition) {
@@ -98,15 +89,14 @@ public:
       }
 
       const conditions::condition_context condition_context{
-          .device_id = *output_device_id,
+          .device_id = owner.device_id,
           .state = input.get_state(),
       };
       return pipeline_output_state::start_replacement(
-          *owner,
+          owner,
           input,
           *mandatory_modifiers,
           modifier_flags.output_only_for_manipulation,
-          *output_device_id,
           queue,
           [&](pipeline_output_state::match& replacement, absolute_time_duration& delay) {
             return event_sender::post_key_down_output(
@@ -115,7 +105,7 @@ public:
                 replacement,
                 output_session,
                 input,
-                *output_device_id,
+                owner.device_id,
                 delay,
                 queue);
           });

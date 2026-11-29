@@ -150,195 +150,29 @@ public:
                                absolute_time_point now,
                                pipeline_output_state& output_state,
                                std::shared_ptr<const pipeline_output_state::session> output_session = nullptr) override {
-    if (output_event_queue) {
-      if (to_if_held_down_) {
-        to_if_held_down_->cancel(front_input_event);
-      }
-
-      if (to_delayed_action_) {
-        to_delayed_action_->cancel(front_input_event);
-      }
-
-      // ----------------------------------------
-
-      if (front_input_event.get_validity() == validity::invalid) {
-        return manipulate_result::passed;
-      }
-
-      // ----------------------------------------
-
-      const auto condition_context = manipulator::conditions::make_device_and_state_condition_context(front_input_event);
-      const bool key_down = front_input_event.get_event_type() == event_type::key_down;
-      auto modifier_flags = key_down ? output_event_queue->make_input_modifier_flags(front_input_event)
-                                     : event_queue::modifier_state_manager::input_modifier_flags{};
-
-      auto modifier_snapshot =
-          key_down && (!to_if_alone_.empty() || to_delayed_action_)
-              ? pipeline_output_state::capture_modifier_snapshot(*output_event_queue, modifier_flags.for_matching, &front_input_event)
-              : pipeline_output_state::modifier_snapshot{};
-
-      if (key_down && to_if_other_key_pressed_) {
-        auto cancellation = to_if_other_key_pressed_->handle_other_key_pressed(output_state.get_replacement_owner(*this),
-                                                                               front_input_event,
-                                                                               modifier_flags,
-                                                                               *output_event_queue,
-                                                                               output_session);
-        if (cancellation == event_sender::to_if_alone_cancellation::required &&
-            output_session) {
-          output_session->cancel_to_if_alone(front_input_event);
-        }
-      }
-
-      // ----------------------------------------
-
-      if (from_event_definition::test_event(front_input_event.get_event(), from_)) {
-        std::shared_ptr<pipeline_output_state::match> current_manipulated_original_event;
-
-        switch (front_input_event.get_event_type()) {
-          case event_type::key_down: {
-            if (validity_ == validity::invalid) {
-              break;
-            }
-
-            auto mandatory_modifiers = from_.get_from_modifiers_definition().test_modifiers(modifier_flags.for_matching);
-            if (!mandatory_modifiers) {
-              break;
-            }
-
-            if (auto value = from_.get_event_integer_value(); value && value != front_input_event.get_event_integer_value()) {
-              break;
-            }
-
-            if (!condition_manager_.is_fulfilled(condition_context, output_event_queue->get_manipulator_environment())) {
-              break;
-            }
-
-            auto result = find_input_match(front_input_event, input_event_queue, now);
-            switch (result.status) {
-              case input_match_status::unmatched:
-                break;
-
-              case input_match_status::waiting:
-                post_stop_keyboard_repeat(front_input_event, *output_event_queue, output_session);
-                return manipulate_result::needs_wait_until_time_stamp;
-
-              case input_match_status::matched:
-                current_manipulated_original_event =
-                    std::make_shared<pipeline_output_state::match>(
-                        result.from_events,
-                        *mandatory_modifiers,
-                        front_input_event.get_event_time_stamp().get_time_stamp(),
-                        front_input_event.get_device_id(),
-                        std::move(modifier_snapshot),
-                        std::move(modifier_flags.output_only_for_manipulation));
-                output_state.add_match(*this, current_manipulated_original_event);
-                break;
-            }
-            break;
-          }
-
-          case event_type::key_up: {
-            // event_type::key_up
-
-            // Look up the key_down with the same input and modifier release ID.
-
-            current_manipulated_original_event = output_state.release_source(*this, manipulators::from_event(front_input_event));
-            break;
-          }
-
-          case event_type::single:
-            break;
-        }
-
-        if (current_manipulated_original_event) {
-          front_input_event.set_validity(validity::invalid);
-
-          absolute_time_duration time_stamp_delay(0);
-          auto cancellation = event_sender::to_if_alone_cancellation::not_required;
-
-          // Send events
-
-          switch (front_input_event.get_event_type()) {
-            case event_type::key_down: {
-              cancellation = event_sender::post_key_down_output(
-                  to_,
-                  condition_context,
-                  *current_manipulated_original_event,
-                  output_session,
-                  front_input_event,
-                  front_input_event.get_device_id(),
-                  time_stamp_delay,
-                  *output_event_queue);
-              break;
-            }
-
-            case event_type::key_up:
-              post_key_up_output(front_input_event,
-                                 condition_context,
-                                 *current_manipulated_original_event,
-                                 output_session,
-                                 time_stamp_delay,
-                                 *output_event_queue);
-              break;
-
-            case event_type::single:
-              break;
-          }
-
-          // to_if_held_down_
-
-          if (to_if_held_down_) {
-            to_if_held_down_->setup(front_input_event,
-                                    current_manipulated_original_event,
-                                    output_event_queue,
-                                    output_session,
-                                    std::chrono::milliseconds(parameters_->get_basic_to_if_held_down_threshold_milliseconds()));
-          }
-
-          // to_if_other_key_pressed_
-
-          if (to_if_other_key_pressed_) {
-            switch (front_input_event.get_event_type()) {
-              case event_type::key_down:
-                output_state.set_replacement_owner(*this, current_manipulated_original_event);
-                break;
-              case event_type::key_up:
-                output_state.finish_replacement(
-                    *this,
-                    *current_manipulated_original_event,
-                    front_input_event,
-                    time_stamp_delay,
-                    *output_event_queue);
-                break;
-              case event_type::single:
-                break;
-            }
-          }
-
-          // to_delayed_action_
-
-          if (to_delayed_action_) {
-            to_delayed_action_->setup(front_input_event,
-                                      current_manipulated_original_event,
-                                      output_event_queue,
-                                      output_session,
-                                      std::chrono::milliseconds(parameters_->get_basic_to_delayed_action_delay_milliseconds()));
-          }
-
-          output_event_queue->advance_time_stamp_delay(
-              time_stamp_delay,
-              event_queue::queue::output_time_stamp_position::last_output);
-
-          if (front_input_event.get_event_type() == event_type::key_down &&
-              cancellation != event_sender::to_if_alone_cancellation::required) {
-            return manipulate_result::manipulated_without_cancelling_to_if_alone;
-          }
-
-          return manipulate_result::manipulated;
-        }
-      }
+    if (!output_event_queue) {
+      return manipulate_result::passed;
     }
 
+    if (to_if_held_down_) {
+      to_if_held_down_->cancel(front_input_event);
+    }
+    if (to_delayed_action_) {
+      to_delayed_action_->cancel(front_input_event);
+    }
+
+    if (front_input_event.get_validity() == validity::invalid) {
+      return manipulate_result::passed;
+    }
+
+    switch (front_input_event.get_event_type()) {
+      case event_type::key_down:
+        return manipulate_key_down(front_input_event, input_event_queue, output_event_queue, now, output_state, output_session);
+      case event_type::key_up:
+        return manipulate_key_up(front_input_event, *output_event_queue, output_state, output_session);
+      case event_type::single:
+        return manipulate_result::passed;
+    }
     return manipulate_result::passed;
   }
 
@@ -402,6 +236,113 @@ public:
   }
 
 private:
+  manipulate_result manipulate_key_down(
+      event_queue::entry& input,
+      const event_queue::queue& input_queue,
+      const std::shared_ptr<event_queue::queue>& output,
+      absolute_time_point now,
+      pipeline_output_state& output_state,
+      const std::shared_ptr<const pipeline_output_state::session>& session) {
+    const auto condition_context = conditions::make_device_and_state_condition_context(input);
+    auto modifier_flags = output->make_input_modifier_flags(input);
+    auto modifier_snapshot =
+        !to_if_alone_.empty() || to_delayed_action_
+            ? pipeline_output_state::capture_modifier_snapshot(*output, modifier_flags.for_matching, &input)
+            : pipeline_output_state::modifier_snapshot{};
+
+    if (to_if_other_key_pressed_) {
+      if (auto owner = output_state.find_replacement_owner(*this)) {
+        const auto cancellation = to_if_other_key_pressed_->handle_other_key_pressed(*owner, input, modifier_flags, *output, session);
+        if (cancellation == event_sender::to_if_alone_cancellation::required && session) {
+          session->cancel_to_if_alone(input);
+        }
+      }
+    }
+
+    if (validity_ == validity::invalid || !from_event_definition::test_event(input.get_event(), from_)) {
+      return manipulate_result::passed;
+    }
+
+    auto mandatory_modifiers = from_.get_from_modifiers_definition().test_modifiers(modifier_flags.for_matching);
+    if (!mandatory_modifiers) {
+      return manipulate_result::passed;
+    }
+    if (auto value = from_.get_event_integer_value(); value && value != input.get_event_integer_value()) {
+      return manipulate_result::passed;
+    }
+    if (!condition_manager_.is_fulfilled(condition_context, output->get_manipulator_environment())) {
+      return manipulate_result::passed;
+    }
+
+    auto result = find_input_match(input, input_queue, now);
+    switch (result.status) {
+      case input_match_status::unmatched:
+        return manipulate_result::passed;
+      case input_match_status::waiting:
+        post_stop_keyboard_repeat(input, *output, session);
+        return manipulate_result::needs_wait_until_time_stamp;
+      case input_match_status::matched:
+        break;
+    }
+
+    auto match = std::make_shared<pipeline_output_state::match>(
+        result.from_events,
+        *mandatory_modifiers,
+        input.get_event_time_stamp().get_time_stamp(),
+        input.get_device_id(),
+        std::move(modifier_snapshot),
+        std::move(modifier_flags.output_only_for_manipulation));
+    output_state.add_match(*this, match);
+    input.set_validity(validity::invalid);
+
+    absolute_time_duration delay(0);
+    const auto cancellation = event_sender::post_key_down_output(
+        to_, condition_context, *match, session, input, input.get_device_id(), delay, *output);
+    if (to_if_held_down_) {
+      to_if_held_down_->setup(input, match, output, session,
+                              std::chrono::milliseconds(parameters_->get_basic_to_if_held_down_threshold_milliseconds()));
+    }
+    if (to_if_other_key_pressed_) {
+      output_state.set_replacement_owner(*this, match);
+    }
+    if (to_delayed_action_) {
+      to_delayed_action_->setup(input, match, output, session,
+                                std::chrono::milliseconds(parameters_->get_basic_to_delayed_action_delay_milliseconds()));
+    }
+    output->advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::last_output);
+
+    return cancellation == event_sender::to_if_alone_cancellation::required
+               ? manipulate_result::manipulated
+               : manipulate_result::manipulated_without_cancelling_to_if_alone;
+  }
+
+  manipulate_result manipulate_key_up(
+      event_queue::entry& input,
+      event_queue::queue& output,
+      pipeline_output_state& output_state,
+      const std::shared_ptr<const pipeline_output_state::session>& session) {
+    if (!from_event_definition::test_event(input.get_event(), from_)) {
+      return manipulate_result::passed;
+    }
+    auto match = output_state.release_source(*this, manipulators::from_event(input));
+    if (!match) {
+      return manipulate_result::passed;
+    }
+    const auto condition_context = conditions::make_device_and_state_condition_context(input);
+    input.set_validity(validity::invalid);
+
+    absolute_time_duration delay(0);
+    post_key_up_output(input, condition_context, *match, session, delay, output);
+    if (to_if_held_down_) {
+      to_if_held_down_->cancel();
+    }
+    if (to_if_other_key_pressed_) {
+      output_state.finish_replacement(*this, *match, input, delay, output);
+    }
+    output.advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::last_output);
+    return manipulate_result::manipulated;
+  }
+
   enum class input_match_status {
     unmatched,
     waiting,

@@ -384,6 +384,71 @@ void run_manipulator_manager_test() {
     expect(output.get_entries().back().get_event_time_stamp().get_time_stamp() == absolute_time_point(3));
   };
 
+  "early key-up scopes distinguish shared origin from explicitly selected releases"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+    using manipulator::pipeline_output_state;
+    using scope = manipulator::deferred_modifier_key_up_event_scope;
+    namespace sender = manipulator::manipulators::basic::event_sender;
+
+    struct scenario {
+      scope release_scope;
+      bool select_shift;
+      std::vector<std::optional<modifier_flag>> expected;
+    };
+    for (const auto& test : {
+             scenario{scope::all, false, {modifier_flag::left_shift, modifier_flag::left_control}},
+             scenario{scope::except_front_input_event, true, {modifier_flag::left_control}},
+             scenario{scope::except_same_origin, false, {modifier_flag::left_control}},
+             scenario{scope::except_same_origin, true, {modifier_flag::left_shift, modifier_flag::left_control}},
+             scenario{scope::selected_releases, true, {modifier_flag::left_shift}},
+         }) {
+      manipulator::manipulators::nop rule;
+      pipeline_output_state state;
+      state.add_rule(rule);
+      queue output;
+      const auto device = device_id(1);
+      const entry source({
+          .device_id = device,
+          .event = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_a)),
+      });
+      const auto add_output = [&](const char* modifier) {
+        auto match = std::make_shared<pipeline_output_state::match>(
+            std::vector{manipulator::manipulators::from_event(source)},
+            std::unordered_set<modifier_flag>{},
+            absolute_time_point(0),
+            device,
+            pipeline_output_state::modifier_snapshot{},
+            std::unordered_set<modifier_flag>{});
+        state.add_match(rule, match);
+        const manipulator::to_event_definitions definitions{
+            std::make_shared<manipulator::to_event_definition>(
+                nlohmann::json{{"key_code", "b"}, {"modifiers", nlohmann::json::array({modifier})}}),
+        };
+        absolute_time_duration delay(0);
+        const auto conditions = manipulator::conditions::make_device_and_state_condition_context(source);
+        expect(sender::post_key_down_output(definitions, conditions, *match, nullptr, source, device, delay, output) ==
+               sender::to_if_alone_cancellation::required);
+      };
+
+      add_output("left_shift");
+      const auto shift_release_id = output.get_entries().front().get_output_press_id();
+      const entry input(output.get_entries().back());
+      add_output("left_control");
+      output.clear_events();
+
+      state.post_early_key_ups(input, output,
+                               {.scope = test.release_scope,
+                                .release_ids = test.select_shift ? output_press_ids{shift_release_id} : output_press_ids{}},
+                               true);
+      expect(std::ranges::equal(output.get_entries(), test.expected, {}, [](const auto& entry) {
+        const auto* key = entry.get_event().template get_if<momentary_switch_event>();
+        return key ? key->make_modifier_flag() : std::nullopt;
+      }));
+    }
+  };
+
   "release independently generated modifiers with the same key and source"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;
