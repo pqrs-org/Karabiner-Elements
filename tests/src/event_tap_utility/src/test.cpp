@@ -62,15 +62,19 @@ int main() {
   "make_event"_test = [] {
     {
       auto actual = krbn::event_tap_utility::make_event(kCGEventLeftMouseDown, nullptr);
+      expect(actual.has_value()) << fatal;
       expect(actual->first == krbn::event_type::key_down);
-      expect(actual->second == krbn::event_queue::event(krbn::momentary_switch_event(pqrs::hid::usage_page::button,
-                                                                                     pqrs::hid::usage::button::button_1)));
+      expect(actual->second == krbn::event_queue::event::make_pointing_device_event_from_event_tap_event(
+                                   krbn::momentary_switch_event(pqrs::hid::usage_page::button,
+                                                                pqrs::hid::usage::button::button_1)));
     }
     {
       auto actual = krbn::event_tap_utility::make_event(kCGEventOtherMouseUp, nullptr);
+      expect(actual.has_value()) << fatal;
       expect(actual->first == krbn::event_type::key_up);
-      expect(actual->second == krbn::event_queue::event(krbn::momentary_switch_event(pqrs::hid::usage_page::button,
-                                                                                     pqrs::hid::usage::button::button_3)));
+      expect(actual->second == krbn::event_queue::event::make_pointing_device_event_from_event_tap_event(
+                                   krbn::momentary_switch_event(pqrs::hid::usage_page::button,
+                                                                pqrs::hid::usage::button::button_3)));
     }
   };
 
