@@ -270,6 +270,13 @@ public:
     return false;
   }
 
+  void handle_caps_lock_modifier_event(const event_queue::entry& front_input_event,
+                                       const event_queue::queue& output_event_queue) override {
+    key_event_dispatcher_.dispatch_caps_lock(output_event_queue.get_output_modifier_flag_manager(),
+                                             queue_,
+                                             front_input_event.get_event_time_stamp().get_time_stamp());
+  }
+
   void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& front_input_event,
                                                              event_queue::queue& output_event_queue) override {
     // Release CGEventTap keys in queue order, including keys whose reports are still pending.
@@ -405,6 +412,7 @@ public:
 
   void clear_virtual_hid_keyboard_pressed_keys() {
     virtual_hid_keyboard_pressed_keys_manager_->clear();
+    key_event_dispatcher_.reset_caps_lock_led_tracking();
   }
 
   [[nodiscard]] const queue& get_queue() const {

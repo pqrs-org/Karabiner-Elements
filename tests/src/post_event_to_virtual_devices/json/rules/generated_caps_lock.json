@@ -1,0 +1,7 @@
+[
+    {
+        "type": "basic",
+        "from": { "key_code": "a" },
+        "to": [{ "key_code": "b", "modifiers": ["caps_lock"] }]
+    }
+]

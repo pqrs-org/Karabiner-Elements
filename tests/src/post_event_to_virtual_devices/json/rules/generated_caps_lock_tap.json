@@ -1,0 +1,12 @@
+[
+    {
+        "type": "basic",
+        "from": { "key_code": "b", "modifiers": { "optional": ["caps_lock"] } },
+        "to": [{ "key_code": "c", "repeat": false }]
+    },
+    {
+        "type": "basic",
+        "from": { "key_code": "d", "modifiers": { "mandatory": ["caps_lock"] } },
+        "to": [{ "key_code": "e" }]
+    }
+]

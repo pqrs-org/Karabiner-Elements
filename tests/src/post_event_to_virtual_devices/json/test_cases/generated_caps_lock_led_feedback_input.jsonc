@@ -1,0 +1,45 @@
+[
+    // The generated Caps Lock causes an on notification before the source key is released.
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 10 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 0,
+        "event": { "caps_lock_state_changed": 1, "type": "caps_lock_state_changed" },
+        "event_time_stamp": { "time_stamp": 100 },
+        "event_type": "single"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 200 },
+        "event_type": "key_up"
+    },
+    {
+        "device_id": 1,
+        "event": { "type": "device_keys_and_pointing_buttons_are_released" },
+        "event_time_stamp": { "time_stamp": 250 },
+        "event_type": "single"
+    },
+    {
+        "device_id": 0,
+        "event": { "caps_lock_state_changed": 0, "type": "caps_lock_state_changed" },
+        "event_time_stamp": { "time_stamp": 270 },
+        "event_type": "single"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 300 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 350 },
+        "event_type": "key_up"
+    }
+]

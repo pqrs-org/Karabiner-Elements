@@ -161,6 +161,13 @@ public:
     return std::ranges::any_of(active_modifier_flags_, &active_modifier_flag::caps_lock_override);
   }
 
+  [[nodiscard]] bool has_generated_caps_lock_press() const {
+    return std::ranges::any_of(active_modifier_flags_, [](const auto& flag) {
+      return flag.get_modifier_flag() == modifier_flag::caps_lock &&
+             flag.get_type() == active_modifier_flag::type::increase;
+    });
+  }
+
   [[nodiscard]] size_t sticky_size(modifier_flag modifier_flag) const {
     return std::count_if(std::begin(active_modifier_flags_),
                          std::end(active_modifier_flags_),

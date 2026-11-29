@@ -1,0 +1,93 @@
+[
+    // Both taps finish before the LED sends any feedback.
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 10 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 45 },
+        "event_type": "key_up"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 60 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 0,
+        "event": { "caps_lock_state_changed": 1, "type": "caps_lock_state_changed" },
+        "event_time_stamp": { "time_stamp": 100 },
+        "event_type": "single"
+    },
+    {
+        "device_id": 0,
+        "event": { "caps_lock_state_changed": 0, "type": "caps_lock_state_changed" },
+        "event_time_stamp": { "time_stamp": 110 },
+        "event_type": "single"
+    },
+    {
+        "device_id": 0,
+        "event": { "caps_lock_state_changed": 1, "type": "caps_lock_state_changed" },
+        "event_time_stamp": { "time_stamp": 120 },
+        "event_type": "single"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 140 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 160 },
+        "event_type": "key_up"
+    },
+    {
+        "device_id": 0,
+        "event": { "caps_lock_state_changed": 0, "type": "caps_lock_state_changed" },
+        "event_time_stamp": { "time_stamp": 170 },
+        "event_type": "single"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 200 },
+        "event_type": "key_up"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "caps_lock" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 300 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "caps_lock" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 330 },
+        "event_type": "key_up"
+    },
+    {
+        "device_id": 0,
+        "event": { "caps_lock_state_changed": 1, "type": "caps_lock_state_changed" },
+        "event_time_stamp": { "time_stamp": 350 },
+        "event_type": "single"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 400 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 430 },
+        "event_type": "key_up"
+    }
+]

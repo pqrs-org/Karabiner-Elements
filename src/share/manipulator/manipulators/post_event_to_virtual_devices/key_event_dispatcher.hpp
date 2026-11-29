@@ -16,7 +16,12 @@ public:
       pressed_keys_.push_back(source);
     }
     if (!already_held) {
-      enqueue_key_event(entry.get_event().get_if<momentary_switch_event>()->get_usage_pair(),
+      const auto& key = *entry.get_event().get_if<momentary_switch_event>();
+      if (key.caps_lock()) {
+        // An explicit Caps Lock key press can change the underlying lock state.
+        reset_caps_lock_led_tracking();
+      }
+      enqueue_key_event(key.get_usage_pair(),
                         event_type::key_down,
                         queue,
                         time_stamp);
@@ -52,78 +57,71 @@ public:
   void dispatch_modifier_key_event(const modifier_flag_manager& modifier_flag_manager,
                                    queue& queue,
                                    absolute_time_point time_stamp) {
-    auto modifier_flags = {
-        // General modifier keys
-        modifier_flag::left_control,
-        modifier_flag::left_shift,
-        modifier_flag::left_option,
-        modifier_flag::left_command,
-        modifier_flag::right_control,
-        modifier_flag::right_shift,
-        modifier_flag::right_option,
-        modifier_flag::right_command,
-        modifier_flag::fn,
-        // Lock keys
-        modifier_flag::caps_lock,
-    };
-    for (const auto& m : modifier_flags) {
-      bool pressed = pressed_modifier_flags_.find(m) != std::end(pressed_modifier_flags_);
-      bool send_caps_lock = false;
-
-      if (modifier_flag_manager.is_pressed(m)) {
-        if (!pressed) {
-          if (m == modifier_flag::caps_lock) {
-            send_caps_lock = true;
-          } else {
-            momentary_switch_event e(m);
-            if (e.valid()) {
-              enqueue_key_event(e.get_usage_pair(),
-                                event_type::key_down,
-                                queue,
-                                time_stamp);
-            }
-          }
-          pressed_modifier_flags_.insert(m);
-        }
-
-      } else {
-        if (pressed) {
-          if (m == modifier_flag::caps_lock) {
-            send_caps_lock = true;
-          } else {
-            momentary_switch_event e(m);
-            if (e.valid()) {
-              enqueue_key_event(e.get_usage_pair(),
-                                event_type::key_up,
-                                queue,
-                                time_stamp);
-            }
-          }
-          pressed_modifier_flags_.erase(m);
-        }
+    for (auto modifier : {
+             modifier_flag::left_control,
+             modifier_flag::left_shift,
+             modifier_flag::left_option,
+             modifier_flag::left_command,
+             modifier_flag::right_control,
+             modifier_flag::right_shift,
+             modifier_flag::right_option,
+             modifier_flag::right_command,
+             modifier_flag::fn,
+         }) {
+      const bool pressed = modifier_flag_manager.is_pressed(modifier);
+      if (pressed == pressed_modifier_flags_.contains(modifier)) {
+        continue;
       }
-
-      //
-      // caps_lock handling
-      //
-
-      if (send_caps_lock) {
-        momentary_switch_event e(modifier_flag::caps_lock);
-
-        release_key(e,
-                    queue,
-                    time_stamp);
-
-        enqueue_key_event(e.get_usage_pair(),
-                          event_type::key_down,
+      momentary_switch_event key(modifier);
+      if (key.valid()) {
+        enqueue_key_event(key.get_usage_pair(),
+                          pressed ? event_type::key_down : event_type::key_up,
                           queue,
                           time_stamp);
-        enqueue_key_event(e.get_usage_pair(),
-                          event_type::key_up,
-                          queue,
-                          time_stamp);
+      }
+      if (pressed) {
+        pressed_modifier_flags_.insert(modifier);
+      } else {
+        pressed_modifier_flags_.erase(modifier);
       }
     }
+    dispatch_caps_lock(modifier_flag_manager, queue, time_stamp);
+  }
+
+  void dispatch_caps_lock(const modifier_flag_manager& modifier_flag_manager,
+                          queue& queue,
+                          absolute_time_point time_stamp) {
+    constexpr auto modifier = modifier_flag::caps_lock;
+    const bool pressed = modifier_flag_manager.is_pressed(modifier);
+    if (pressed == pressed_modifier_flags_.contains(modifier)) {
+      return;
+    }
+
+    if (pressed) {
+      if (modifier_flag_manager.has_generated_caps_lock_press() &&
+          modifier_flag_manager.led_lock_size(modifier) == 0) {
+        generated_caps_lock_on_ = true;
+      }
+      pressed_modifier_flags_.insert(modifier);
+    } else {
+      if (std::exchange(generated_caps_lock_on_, false)) {
+        ++pending_generated_caps_lock_off_feedback_;
+      }
+      pressed_modifier_flags_.erase(modifier);
+    }
+
+    momentary_switch_event key(modifier);
+    release_key(key,
+                queue,
+                time_stamp);
+    enqueue_key_event(key.get_usage_pair(),
+                      event_type::key_down,
+                      queue,
+                      time_stamp);
+    enqueue_key_event(key.get_usage_pair(),
+                      event_type::key_up,
+                      queue,
+                      time_stamp);
   }
 
   void dispatch_key_up_events_by_device_id(device_id device_id,
@@ -143,6 +141,21 @@ public:
                           time_stamp);
       }
     }
+  }
+
+  [[nodiscard]] bool should_forward_caps_lock_led_state(bool enabled) {
+    // Generated holds temporarily turn on an unlocked Caps Lock. Ignore their
+    // on feedback even after release. Each off acknowledgement belongs to one
+    // restoration, so the first one cannot expose a later generated hold.
+    if (!enabled && pending_generated_caps_lock_off_feedback_ > 0) {
+      --pending_generated_caps_lock_off_feedback_;
+    }
+    return !generated_caps_lock_on_ && pending_generated_caps_lock_off_feedback_ == 0;
+  }
+
+  void reset_caps_lock_led_tracking() {
+    generated_caps_lock_on_ = false;
+    pending_generated_caps_lock_off_feedback_ = 0;
   }
 
   void insert_pressed_modifier_flag(modifier_flag modifier_flag) {
@@ -167,5 +180,7 @@ private:
 
   std::vector<from_event> pressed_keys_;
   std::unordered_set<modifier_flag> pressed_modifier_flags_;
+  bool generated_caps_lock_on_{false};
+  std::size_t pending_generated_caps_lock_off_feedback_{0};
 };
 } // namespace krbn::manipulator::manipulators::post_event_to_virtual_devices

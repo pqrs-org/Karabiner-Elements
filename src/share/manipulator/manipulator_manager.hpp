@@ -103,13 +103,27 @@ public:
               }
             } break;
 
+            case event_queue::event::type::caps_lock_modifier: {
+              if (front_input_event.get_validity() == validity::valid) {
+                output_event_queue->push_back_entry(front_input_event);
+                front_input_event.set_validity(validity::invalid);
+                if (!front_input_event.get_lazy() &&
+                    event_queue::is_deferred_modifier_press(front_input_event.get_output_press_id())) {
+                  std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
+                  for (const auto& manipulator : manipulator_store_->manipulators) {
+                    manipulator->handle_caps_lock_modifier_event(front_input_event, *output_event_queue);
+                  }
+                }
+              }
+              break;
+            }
+
             case event_queue::event::type::none:
             case event_queue::event::type::device_grabbed:
             case event_queue::event::type::frontmost_application_changed:
             case event_queue::event::type::input_source_changed:
             case event_queue::event::type::set_variable:
             case event_queue::event::type::virtual_hid_devices_state_changed:
-            case event_queue::event::type::caps_lock_modifier:
               // Forward state events without running input rules.
               break;
 

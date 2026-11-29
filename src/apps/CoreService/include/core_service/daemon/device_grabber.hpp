@@ -882,6 +882,11 @@ private:
   }
 
   void post_caps_lock_state_changed_event(bool caps_lock_state) {
+    if (post_event_to_virtual_devices_manipulator_ &&
+        !post_event_to_virtual_devices_manipulator_->get_key_event_dispatcher().should_forward_caps_lock_led_state(caps_lock_state)) {
+      return;
+    }
+
     auto event = event_queue::event::make_caps_lock_state_changed_event(caps_lock_state);
     event_queue::entry entry({
         .device_id = device_id(0),

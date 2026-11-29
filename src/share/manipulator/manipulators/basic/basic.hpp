@@ -291,7 +291,8 @@ private:
         input.get_event_time_stamp().get_time_stamp(),
         input.get_device_id(),
         std::move(modifier_snapshot),
-        std::move(modifier_flags.output_only_for_manipulation));
+        std::move(modifier_flags.output_only_for_manipulation),
+        from_.get_simultaneous_options()->get_key_up_when());
     output_state.add_match(*this, match);
     input.set_validity(validity::invalid);
 
@@ -468,7 +469,7 @@ private:
                           event_queue::queue& output) const {
     const auto& options = *from_.get_simultaneous_options();
     const bool all_released = match.get_from_events().empty();
-    if (options.get_key_up_when() == simultaneous_options::key_up_when::all && !all_released) {
+    if (!match.releases_output_when_source_ends()) {
       return;
     }
 

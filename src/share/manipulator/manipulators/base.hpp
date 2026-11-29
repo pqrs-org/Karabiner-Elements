@@ -33,6 +33,10 @@ public:
   virtual void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry& front_input_event,
                                                                           event_queue::queue& output_event_queue) = 0;
 
+  virtual void handle_caps_lock_modifier_event(const event_queue::entry&,
+                                               const event_queue::queue&) {
+  }
+
   virtual void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry&,
                                                                      event_queue::queue&) {
   }

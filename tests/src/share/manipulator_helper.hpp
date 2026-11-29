@@ -210,6 +210,13 @@ public:
 
           } else {
             auto parameters = event_queue::entry::make_parameters_from_json(j);
+            if (parameters.event.get_type() == event_queue::event::type::caps_lock_state_changed &&
+                post_event_to_virtual_devices_manipulator) {
+              if (auto state = parameters.event.get_integer_value();
+                  state && !post_event_to_virtual_devices_manipulator->get_key_event_dispatcher().should_forward_caps_lock_led_state(*state)) {
+                return;
+              }
+            }
             if (parameters.event.get_type() == event_queue::event::type::device_ungrabbed ||
                 parameters.event.get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
               input_presses.erase_device(parameters.device_id);

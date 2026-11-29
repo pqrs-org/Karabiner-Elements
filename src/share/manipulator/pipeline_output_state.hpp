@@ -3,6 +3,7 @@
 #include "event_queue.hpp"
 #include "manipulator/pipeline_output_router.hpp"
 #include "manipulator/types/to_event_definition.hpp"
+#include "manipulators/basic/simultaneous_options.hpp"
 #include "manipulators/from_event.hpp"
 #include <algorithm>
 #include <map>
@@ -178,8 +179,8 @@ public:
 
   [[nodiscard]] static std::pair<event_queue::event, event_type> make_modifier_event(const momentary_switch_event& modifier,
                                                                                      event_type type) {
-    // A generated Caps Lock transition is a state update, so it cannot
-    // interrupt key matching or trigger HID synchronization on its own.
+    // A generated Caps Lock transition updates modifier state without
+    // participating in key matching.
     if (modifier.caps_lock()) {
       return {event_queue::event::make_caps_lock_modifier_event(type == event_type::key_down), event_type::single};
     }
@@ -347,6 +348,7 @@ private:
 public:
   class match final {
     friend class pipeline_output_state;
+    using key_up_when = manipulators::basic::simultaneous_options::key_up_when;
 
   public:
     match(const std::vector<manipulators::from_event>& from_events,
@@ -354,17 +356,23 @@ public:
           absolute_time_point key_down_time_stamp,
           device_id output_device_id,
           modifier_snapshot key_down_modifiers,
-          std::unordered_set<modifier_flag> output_only_modifier_flags)
+          std::unordered_set<modifier_flag> output_only_modifier_flags,
+          key_up_when release_policy = key_up_when::any)
         : from_events_(from_events),
           output_(from_mandatory_modifiers,
                   std::move(output_only_modifier_flags),
                   std::move(key_down_modifiers)),
           key_down_time_stamp_(key_down_time_stamp),
-          output_device_id_(output_device_id) {
+          output_device_id_(output_device_id),
+          release_policy_(release_policy) {
     }
 
     [[nodiscard]] const std::vector<manipulators::from_event>& get_from_events() const {
       return from_events_;
+    }
+
+    [[nodiscard]] bool releases_output_when_source_ends() const {
+      return release_policy_ == key_up_when::any || from_events_.empty();
     }
 
     [[nodiscard]] bool is_alone() const {
@@ -408,11 +416,11 @@ public:
       std::erase(from_events_, from_event);
     }
 
-    void erase_from_events_by_device_id(device_id device_id) {
-      std::erase_if(from_events_,
-                    [&](const auto& from_event) {
-                      return from_event.get_device_id() == device_id;
-                    });
+    bool erase_from_events_by_device_id(device_id device_id) {
+      return std::erase_if(from_events_,
+                           [&](const auto& from_event) {
+                             return from_event.get_device_id() == device_id;
+                           });
     }
 
     [[nodiscard]] bool is_pending_replacement_trigger(const event_queue::entry& input) const {
@@ -435,6 +443,7 @@ public:
     std::unique_ptr<match> replacement_;
     absolute_time_point key_down_time_stamp_;
     std::optional<device_id> output_device_id_;
+    key_up_when release_policy_;
     bool alone_{true};
     bool source_output_finished_{false};
     bool halted_{false};
@@ -1131,7 +1140,7 @@ private:
   void handle_device_input_ended(const event_queue::entry& input, event_queue::queue& queue) {
     const auto device = input.get_device_id();
     absolute_time_duration delay(0);
-    auto end_output = [&](match& value, bool has_sources) {
+    auto end_output = [&](match& value, bool source_output_ended) {
       auto& output = value.output_;
       std::erase_if(output.suppressed_mandatory_modifiers,
                     [&](const auto& suppression) {
@@ -1139,7 +1148,7 @@ private:
                     });
 
       const auto owner = value.get_output_device_id();
-      if (!owner || (has_sources && *owner != device)) {
+      if (!owner || (!source_output_ended && *owner != device)) {
         return;
       }
 
@@ -1163,17 +1172,17 @@ private:
       auto& matches = it->second->matches;
       std::erase_if(matches,
                     [&](const auto& value) {
-                      value->erase_from_events_by_device_id(device);
-                      const bool has_sources = !value->get_from_events().empty();
-                      end_output(*value, has_sources);
+                      const bool source_ended = value->erase_from_events_by_device_id(device);
+                      const bool source_output_ended = source_ended && value->releases_output_when_source_ends();
+                      end_output(*value, source_output_ended);
                       if (auto replacement = value->replacement_.get()) {
                         // The remaining inputs of the owner govern the replacement's lifetime.
-                        end_output(*replacement, has_sources);
+                        end_output(*replacement, source_output_ended);
                         if (!replacement->get_output_device_id()) {
                           value->replacement_.reset();
                         }
                       }
-                      return !has_sources;
+                      return value->get_from_events().empty();
                     });
       if (matches.empty()) {
         it = active_rules_.erase(it);
