@@ -71,6 +71,8 @@ public:
               if (device_output == event_queue::event::released_device_output::preserve) {
                 // Forward the decision made at this point in the input stream.
                 // A later key_up can change this stage's state before the next stage runs.
+                // Keep lazy modifier changes pending while another device holds the output.
+                // The next HID sync, typically when that device releases its last key, applies them.
                 preserve_held_output = true;
                 break;
               }

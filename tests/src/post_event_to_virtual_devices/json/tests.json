@@ -935,6 +935,16 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/deferred_modifier_key_up_pending_match_result.json"
     },
     {
+        "description": "keep a deferred Caps Lock release while its on event is queued",
+        "rules": [
+            "json/rules/generated_caps_lock.json",
+            "json/rules/deferred_modifier_key_up_pending_match.json",
+            "json/rules/deferred_modifier_key_up_delayed_action.json"
+        ],
+        "input_event_queue": "json/test_cases/deferred_caps_lock_release_pending_match_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/deferred_caps_lock_release_pending_match_result.json"
+    },
+    {
         "description": "interrupt repeat with modifiers by another key",
         "rules": ["json/rules/repeat.json"],
         "input_event_queue": "json/test_cases/repeat_with_modifiers_interrupted_input.jsonc",

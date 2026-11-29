@@ -87,14 +87,15 @@ public:
         }
       }
 
-      // A modifier down can still be queued while an intermediate stage is
-      // waiting for a simultaneous match. Its release must follow that down.
+      // A modifier press can still be queued while an intermediate stage waits
+      // for a simultaneous match. This includes generated Caps Lock state events.
       for (auto skipped = owner; skipped + 1 < stages_.size(); ++skipped) {
         if (auto queue = stages_[skipped].output_queue.lock()) {
           for (const auto& pending : queue->get_entries()) {
             const auto& id = pending.get_output_press_id();
-            if (pending.get_event_type() == event_type::key_down &&
-                pending.get_validity() == validity::valid &&
+            const bool pressed = pending.get_event().get_caps_lock_modifier().value_or(
+                pending.get_event_type() == event_type::key_down);
+            if (pressed && pending.get_validity() == validity::valid &&
                 event_queue::is_deferred_modifier_press(id)) {
               routed_filter.protected_release_ids.insert(id);
             }
