@@ -1,0 +1,9 @@
+[
+    {
+        "type": "basic",
+        "from": { "key_code": "v" },
+        "to_delayed_action": {
+            "to_if_invoked": [{ "key_code": "z", "repeat": false }]
+        }
+    }
+]

@@ -32,6 +32,8 @@ public:
     // A manipulator marks consumed input invalid for the rest of the stage.
     krbn::validity validity{krbn::validity::valid};
     output_press_event output_press;
+    // The input ended without a physical key-up.
+    bool interrupted{false};
   };
 
   // Constructors
@@ -153,6 +155,10 @@ public:
     parameters_.lazy = value;
   }
 
+  [[nodiscard]] bool get_interrupted() const {
+    return parameters_.interrupted;
+  }
+
   [[nodiscard]] bool get_output_only_modifier() const {
     return std::holds_alternative<output_only_modifier_event>(parameters_.output_press) ||
            is_deferred_modifier_press(get_output_press_id());
@@ -201,6 +207,9 @@ public:
     if (auto v = get_event_integer_value()) {
       json["event_integer_value"] = get_event_integer_value();
     }
+    if (get_interrupted()) {
+      json["interrupted"] = true;
+    }
     if (get_output_only_modifier()) {
       json["output_only_modifier"] = true;
     }
@@ -213,6 +222,7 @@ public:
            get_validity() == other.get_validity() &&
            get_state() == other.get_state() &&
            get_lazy() == other.get_lazy() &&
+           get_interrupted() == other.get_interrupted() &&
            get_output_only_modifier() == other.get_output_only_modifier() &&
            get_event() == other.get_event() &&
            get_event_type() == other.get_event_type() &&

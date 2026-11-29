@@ -173,8 +173,10 @@ public:
     void post(const event_queue::event_time_stamp& time_stamp,
               absolute_time_duration& delay,
               event_queue::queue& queue,
-              release_timing trigger) const {
+              release_timing trigger,
+              bool interrupted = false) const {
       auto parameters = event;
+      parameters.interrupted = interrupted;
       if (trigger == release_timing::before_unrelated_output) {
         parameters.lazy = is_lazy(modifier_report::immediate);
       }
@@ -304,11 +306,11 @@ private:
                     });
     }
 
-    void post_key_ups(const event_queue::event_time_stamp& time_stamp,
+    void post_key_ups(const event_queue::entry& input,
                       absolute_time_duration& delay,
                       event_queue::queue& queue) {
       for (const auto& key_up : pending_key_ups_) {
-        key_up.post(time_stamp, delay, queue, release_timing::source_key_up);
+        key_up.post(input.get_event_time_stamp(), delay, queue, release_timing::source_key_up, input.get_interrupted());
       }
       pending_key_ups_.clear();
     }
@@ -346,6 +348,10 @@ public:
 
     [[nodiscard]] bool releases_output_when_source_ends() const {
       return release_policy_ == key_up_when::any || from_events_.empty();
+    }
+
+    [[nodiscard]] bool has_interrupted_source() const {
+      return source_interrupted_;
     }
 
     [[nodiscard]] bool is_alone() const {
@@ -389,6 +395,11 @@ public:
       std::erase(from_events_, from_event);
     }
 
+    void mark_source_interrupted() {
+      source_interrupted_ = true;
+      alone_ = false;
+    }
+
     bool erase_from_events_by_device_id(device_id device_id) {
       return std::erase_if(from_events_,
                            [&](const auto& from_event) {
@@ -418,6 +429,7 @@ public:
     std::optional<device_id> output_device_id_;
     key_up_when release_policy_;
     bool alone_{true};
+    bool source_interrupted_{false};
     bool source_output_finished_{false};
     bool halted_{false};
     // Keep the first trigger recognizable until the stage dequeues it. A
@@ -717,7 +729,7 @@ public:
                                    const event_queue::entry& input,
                                    absolute_time_duration& delay,
                                    event_queue::queue& queue) {
-    value.output_.post_key_ups(input.get_event_time_stamp(),
+    value.output_.post_key_ups(input,
                                delay,
                                queue);
     const auto context = modifier_output_context::from_entry(input,
@@ -1042,7 +1054,8 @@ public:
     return it != rules_.end() && !it->second.matches.empty();
   }
 
-  std::shared_ptr<match> release_source(const manipulators::base& rule, const manipulators::from_event& source) {
+  std::shared_ptr<match> release_source(const manipulators::base& rule, const event_queue::entry& input) {
+    const manipulators::from_event source(input);
     auto& state = rules_.at(&rule);
     auto& matches = state.matches;
     auto it = std::ranges::find_if(matches,
@@ -1055,6 +1068,9 @@ public:
 
     std::shared_ptr<match> value = *it;
     value->erase_from_event(source);
+    if (input.get_interrupted()) {
+      value->mark_source_interrupted();
+    }
     if (value->get_from_events().empty()) {
       matches.erase(it);
       if (matches.empty()) {
@@ -1072,17 +1088,11 @@ public:
     const auto type = input.get_event().get_type();
     switch (type) {
       case event::type::device_keys_and_pointing_buttons_are_released:
-      case event::type::cgeventtap_fallback_secure_input_started:
-        if (type == event::type::device_keys_and_pointing_buttons_are_released &&
-            (input.get_event().preserves_held_output() || has_output_held_by_another_device(device))) {
+        if (input.get_event().preserves_held_output() || has_output_held_by_another_device(device)) {
           return event::released_device_output::preserve;
         }
         queue.erase_all_active_modifier_flags_except_lock_and_sticky(device);
         queue.erase_all_active_pointing_buttons_except_lock(device);
-        // CGEventTap may never deliver key_up for inputs held when Secure Event Input starts.
-        if (type == event::type::cgeventtap_fallback_secure_input_started) {
-          handle_device_input_ended(input, queue);
-        }
         break;
 
       case event::type::device_ungrabbed:
@@ -1159,6 +1169,9 @@ private:
       std::erase_if(matches,
                     [&](const auto& value) {
                       const bool source_ended = value->erase_from_events_by_device_id(device);
+                      if (source_ended) {
+                        value->mark_source_interrupted();
+                      }
                       const bool source_output_ended = source_ended && value->releases_output_when_source_ends();
                       end_output(*value, source_output_ended);
                       if (auto replacement = value->replacement_.get()) {

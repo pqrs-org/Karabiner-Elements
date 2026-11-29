@@ -68,7 +68,7 @@ public:
 
           auto queue = action->queue.lock();
           auto match = action->match.lock();
-          if (!queue || !match || !match->get_output_device_id()) {
+          if (!queue || !match || !match->get_output_device_id() || match->has_interrupted_source()) {
             return;
           }
 

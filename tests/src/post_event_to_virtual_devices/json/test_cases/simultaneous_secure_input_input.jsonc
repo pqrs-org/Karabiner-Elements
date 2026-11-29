@@ -47,5 +47,36 @@
         "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
         "event_time_stamp": { "time_stamp": 500 },
         "event_type": "key_up"
+    },
+    // Press the CGEventTap key first and also hold an unrelated fallback key.
+    {
+        "device_id": 0,
+        "event": { "momentary_switch_event": { "key_code": "e" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 600 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 620 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 0,
+        "event": { "momentary_switch_event": { "key_code": "g" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 650 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 0,
+        "event": { "type": "cgeventtap_fallback_secure_input_started" },
+        "event_time_stamp": { "time_stamp": 700 },
+        "event_type": "single"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 800 },
+        "event_type": "key_up"
     }
 ]

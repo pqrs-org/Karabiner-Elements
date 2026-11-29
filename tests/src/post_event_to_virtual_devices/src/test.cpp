@@ -161,14 +161,24 @@ int main() {
     connector.emplace_back_connection(final, output, posted);
 
     absolute_time_point time_stamp(0);
+    input_press_tracker input_presses;
     const auto post = [&](const event& value, event_type type, device_id device) {
       time_stamp += pqrs::osx::chrono::make_absolute_time_duration(std::chrono::milliseconds(1));
-      input->emplace_back_entry({
+      entry::parameters parameters{
           .device_id = device,
           .event_time_stamp = event_time_stamp(time_stamp),
           .event = value,
           .event_type = type,
-      });
+      };
+      if (value.get_type() == event::type::cgeventtap_fallback_secure_input_started) {
+        input_presses.push_cgeventtap_fallback_secure_input_started(*input, parameters);
+      } else {
+        if (value.get_type() == event::type::device_ungrabbed) {
+          input_presses.erase_device(device);
+        }
+        parameters.output_press = input_presses.track(device, value, type).value_or(output_press_id{});
+        input->emplace_back_entry(parameters);
+      }
       connector.manipulate(time_stamp,
                            configuration);
     };

@@ -916,6 +916,16 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/deferred_modifier_key_up_result.json"
     },
     {
+        "description": "keep a deferred release while the source modifier down is queued",
+        "rules": [
+            "json/rules/deferred_modifier_key_up_source.json",
+            "json/rules/deferred_modifier_key_up_pending_match.json",
+            "json/rules/deferred_modifier_key_up_delayed_action.json"
+        ],
+        "input_event_queue": "json/test_cases/deferred_modifier_key_up_pending_match_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/deferred_modifier_key_up_pending_match_result.json"
+    },
+    {
         "description": "interrupt repeat with modifiers by another key",
         "rules": ["json/rules/repeat.json"],
         "input_event_queue": "json/test_cases/repeat_with_modifiers_interrupted_input.jsonc",
@@ -1037,7 +1047,10 @@
     },
     {
         "description": "end cross-device simultaneous output according to key_up_when when Secure Event Input starts",
-        "rules": ["json/rules/simultaneous_secure_input.json"],
+        "rules": [
+            "json/rules/simultaneous_secure_input.json",
+            "json/rules/simultaneous_secure_input_downstream.json"
+        ],
         "input_event_queue": "json/test_cases/simultaneous_secure_input_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_secure_input_result.json"
     },
@@ -1046,6 +1059,18 @@
         "rules": ["json/rules/simultaneous_secure_input.json"],
         "input_event_queue": "json/test_cases/simultaneous_device_ungrabbed_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_device_ungrabbed_result.json"
+    },
+    {
+        "description": "cancel a simultaneous held-down action when a source device stops delivering input",
+        "rules": ["json/rules/simultaneous_interrupted_held_down.json"],
+        "input_event_queue": "json/test_cases/simultaneous_interrupted_held_down_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_interrupted_held_down_result.json"
+    },
+    {
+        "description": "keep replacement output until all simultaneous inputs are released",
+        "rules": ["json/rules/simultaneous_replacement_all.json"],
+        "input_event_queue": "json/test_cases/simultaneous_replacement_all_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_replacement_all_result.json"
     },
     {
         "description": "simultaneous_1",

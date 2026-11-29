@@ -194,7 +194,9 @@ public:
 
   void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& front_input_event,
                                                              event_queue::queue&) override {
-    cancel_pending_actions_for_device(front_input_event.get_device_id());
+    if (to_delayed_action_) {
+      to_delayed_action_->cancel_original_input_for_device(front_input_event.get_device_id());
+    }
   }
 
   void handle_device_ungrabbed_event(device_id device_id,
@@ -325,7 +327,7 @@ private:
     if (!from_event_definition::test_event(input.get_event(), from_)) {
       return manipulate_result::passed;
     }
-    auto match = output_state.release_source(*this, manipulators::from_event(input));
+    auto match = output_state.release_source(*this, input);
     if (!match) {
       return manipulate_result::passed;
     }
@@ -337,7 +339,7 @@ private:
     if (to_if_held_down_) {
       to_if_held_down_->cancel(*match);
     }
-    if (to_if_other_key_pressed_) {
+    if (to_if_other_key_pressed_ && match->releases_output_when_source_ends()) {
       output_state.finish_replacement(*this, *match, input, delay, output);
     }
     output.advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::last_output);
@@ -378,11 +380,13 @@ private:
         break;
       }
       const auto& event = entry.get_event();
-      if ((event.get_type() == event_queue::event::type::device_ungrabbed ||
-           event.get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started) &&
-          std::ranges::any_of(from_events, [&](const auto& source) {
-            return source.get_device_id() == entry.get_device_id();
-          })) {
+      const bool interrupted_press = entry.get_interrupted() &&
+                                     std::ranges::contains(from_events, manipulators::from_event(entry));
+      const bool ungrabbed_device = event.get_type() == event_queue::event::type::device_ungrabbed &&
+                                    std::ranges::any_of(from_events, [&](const auto& source) {
+                                      return source.get_device_id() == entry.get_device_id();
+                                    });
+      if (interrupted_press || ungrabbed_device) {
         // Once a device stops delivering input, its presses cannot complete a pending match.
         input_ended = true;
         break;
@@ -481,7 +485,11 @@ private:
       }
     };
 
-    if (pipeline_output_state::finish_source_output(match, input, delay, output)) {
+    const auto finished = pipeline_output_state::finish_source_output(match, input, delay, output);
+    if (input.get_interrupted()) {
+      return;
+    }
+    if (finished) {
       if (!to_if_alone_.empty() && match.is_alone()) {
         const auto duration = pqrs::osx::chrono::make_milliseconds(
             input.get_event_time_stamp().get_time_stamp() - match.get_key_down_time_stamp());

@@ -1,0 +1,10 @@
+[
+    { "keyboard_input": { "keys": [{ "key_code": "z" }],                                             "modifiers": [] }, "time_stamp": 10,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                                                "modifiers": [] }, "time_stamp": 15,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "x" }],                                             "modifiers": [] }, "time_stamp": 490, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [ { "key_code": "x" }, { "key_code": "q" } ],                      "modifiers": [] }, "time_stamp": 500, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [ { "key_code": "x" }, { "key_code": "q" }, { "key_code": "b" } ], "modifiers": [] }, "time_stamp": 505, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [ { "key_code": "x" }, { "key_code": "q" } ],                      "modifiers": [] }, "time_stamp": 600, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "x" }],                                             "modifiers": [] }, "time_stamp": 600, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                                                "modifiers": [] }, "time_stamp": 620, "type": "keyboard_input" }
+]

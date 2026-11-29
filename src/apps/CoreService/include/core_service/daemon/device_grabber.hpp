@@ -422,7 +422,6 @@ public:
             }
 
             logger::get_logger()->info("secure event input is enabled: release pressed CGEventTap keys");
-            input_press_tracker_.erase_device(device_id(0));
             post_cgeventtap_fallback_secure_input_started_event();
           });
         },
@@ -867,16 +866,15 @@ private:
   }
 
   void post_cgeventtap_fallback_secure_input_started_event() {
-    auto event = event_queue::event::make_cgeventtap_fallback_secure_input_started_event();
-    event_queue::entry entry({
-        .device_id = device_id(0),
-        .event_time_stamp = event_queue::event_time_stamp(pqrs::osx::chrono::mach_absolute_time_point()),
-        .event = event,
-        .event_type = event_type::single,
-        .state = event_queue::state::virtual_event,
-    });
-
-    merged_input_event_queue_->push_back_entry(entry);
+    input_press_tracker_.push_cgeventtap_fallback_secure_input_started(
+        *merged_input_event_queue_,
+        {
+            .device_id = device_id(0),
+            .event_time_stamp = event_queue::event_time_stamp(pqrs::osx::chrono::mach_absolute_time_point()),
+            .event = event_queue::event::make_cgeventtap_fallback_secure_input_started_event(),
+            .event_type = event_type::single,
+            .state = event_queue::state::virtual_event,
+        });
 
     krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
   }

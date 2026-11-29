@@ -217,8 +217,7 @@ public:
                 return;
               }
             }
-            if (parameters.event.get_type() == event_queue::event::type::device_ungrabbed ||
-                parameters.event.get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
+            if (parameters.event.get_type() == event_queue::event::type::device_ungrabbed) {
               input_presses.erase_device(parameters.device_id);
             }
             if (auto press = input_presses.track(parameters.device_id,
@@ -231,8 +230,12 @@ public:
               }
             }
 
-            // Some fixtures deliberately inject an unmatched release.
-            event_queues->front()->emplace_back_entry(parameters);
+            if (parameters.event.get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
+              input_presses.push_cgeventtap_fallback_secure_input_started(*event_queues->front(), parameters);
+            } else {
+              // Some fixtures deliberately inject an unmatched release.
+              event_queues->front()->emplace_back_entry(parameters);
+            }
 
             advance_now(pqrs::osx::chrono::make_milliseconds(parameters.event_time_stamp.get_time_stamp() - absolute_time_point(0)));
 

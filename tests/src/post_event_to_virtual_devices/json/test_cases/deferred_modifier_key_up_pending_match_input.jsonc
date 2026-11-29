@@ -1,0 +1,41 @@
+[
+    // The delayed action fires while the middle stage is still waiting for Y.
+    {
+        "device_id": 1,
+        "event_time_stamp": { "time_stamp": 10 },
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "v" } },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event_time_stamp": { "time_stamp": 12 },
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "v" } },
+        "event_type": "key_up"
+    },
+    {
+        "device_id": 1,
+        "event_time_stamp": { "time_stamp": 490 },
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event_time_stamp": { "time_stamp": 500 },
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+        "event_type": "key_down"
+    },
+    { "action": "invoke_dispatcher", "time_stamp": 515 },
+    { "action": "manipulate", "time_stamp": 550 },
+    {
+        "device_id": 1,
+        "event_time_stamp": { "time_stamp": 600 },
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+        "event_type": "key_up"
+    },
+    {
+        "device_id": 1,
+        "event_time_stamp": { "time_stamp": 620 },
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+        "event_type": "key_up"
+    }
+]

@@ -1,9 +1,10 @@
 #pragma once
 
-#include "event.hpp"
-#include "output_press.hpp"
+#include "queue.hpp"
+#include <algorithm>
 #include <optional>
 #include <unordered_map>
+#include <vector>
 
 namespace krbn::event_queue {
 class input_press_tracker final {
@@ -38,6 +39,28 @@ public:
       }
     }
     return std::nullopt;
+  }
+
+  void push_cgeventtap_fallback_secure_input_started(queue& output,
+                                                     const entry::parameters& boundary) {
+    auto device_presses = presses_.extract(boundary.device_id);
+    if (device_presses) {
+      // Use a stable order when several releases have the same timestamp.
+      std::vector<std::pair<momentary_switch_event, output_press_id>> releases(
+          device_presses.mapped().begin(), device_presses.mapped().end());
+      std::ranges::sort(releases, {}, &std::pair<momentary_switch_event, output_press_id>::first);
+      for (const auto& [key, id] : releases) {
+        output.emplace_back_entry({
+            .device_id = boundary.device_id,
+            .event_time_stamp = boundary.event_time_stamp,
+            .event = event(key),
+            .event_type = event_type::key_up,
+            .output_press = id,
+            .interrupted = true,
+        });
+      }
+    }
+    output.emplace_back_entry(boundary);
   }
 
   void erase_device(device_id device) {

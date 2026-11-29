@@ -123,6 +123,12 @@ public:
     }
   }
 
+  void cancel_original_input_for_device(device_id device) {
+    if (pending_action_ && pending_action_->input.get_state() == event_queue::state::original) {
+      cancel_for_device(device);
+    }
+  }
+
   [[nodiscard]] bool needs_virtual_hid_pointing() const {
     return manipulator::any_event_definition_matches(
         [](const auto& definition) {
@@ -144,7 +150,7 @@ public:
 private:
   void post_events(const to_event_definitions& events) {
     auto action = std::exchange(pending_action_, std::nullopt);
-    if (!action || !action->match || !action->match->get_output_device_id()) {
+    if (!action || !action->match || !action->match->get_output_device_id() || action->match->has_interrupted_source()) {
       return;
     }
 

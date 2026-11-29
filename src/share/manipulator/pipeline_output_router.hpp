@@ -87,6 +87,21 @@ public:
         }
       }
 
+      // A modifier down can still be queued while an intermediate stage is
+      // waiting for a simultaneous match. Its release must follow that down.
+      for (auto skipped = owner; skipped + 1 < stages_.size(); ++skipped) {
+        if (auto queue = stages_[skipped].output_queue.lock()) {
+          for (const auto& pending : queue->get_entries()) {
+            const auto& id = pending.get_output_press_id();
+            if (pending.get_event_type() == event_type::key_down &&
+                pending.get_validity() == validity::valid &&
+                event_queue::is_deferred_modifier_press(id)) {
+              routed_filter.protected_release_ids.insert(id);
+            }
+          }
+        }
+      }
+
       const auto first_new_entry = target_queue.get_entries().size();
       post_key_ups(input, target_queue, routed_filter, owner + 1 == stages_.size());
 

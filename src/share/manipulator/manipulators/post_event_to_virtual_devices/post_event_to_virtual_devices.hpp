@@ -279,12 +279,11 @@ public:
 
   void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& front_input_event,
                                                              event_queue::queue& output_event_queue) override {
-    // Release CGEventTap keys in queue order, including keys whose reports are still pending.
-    key_event_dispatcher_.dispatch_key_up_events_by_device_id(front_input_event.get_device_id(),
-                                                              queue_,
-                                                              front_input_event.get_event_time_stamp().get_time_stamp());
-    handle_device_keys_and_pointing_buttons_are_released_event(front_input_event,
-                                                               output_event_queue);
+    // The interrupted key-ups have already passed through the rules. Sync
+    // lazy modifier releases while keeping outputs held by surviving inputs.
+    key_event_dispatcher_.dispatch_modifier_key_event(output_event_queue.get_output_modifier_flag_manager(),
+                                                      queue_,
+                                                      front_input_event.get_event_time_stamp().get_time_stamp());
   }
 
   void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry& front_input_event,

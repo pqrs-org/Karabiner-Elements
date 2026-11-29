@@ -247,13 +247,20 @@ void run_manipulator_manager_test() {
                                     parameters);
       auto input = std::make_shared<queue>();
       auto output = std::make_shared<queue>();
+      input_press_tracker input_presses;
       const auto enqueue = [&](const event& event, event_type type) {
-        input->emplace_back_entry({
+        entry::parameters parameters{
             .device_id = device_id(1),
             .event_time_stamp = event_time_stamp(time_stamp),
             .event = event,
             .event_type = type,
-        });
+        };
+        if (event.get_type() == event::type::cgeventtap_fallback_secure_input_started) {
+          input_presses.push_cgeventtap_fallback_secure_input_started(*input, parameters);
+        } else {
+          parameters.output_press = input_presses.track(parameters.device_id, event, type).value_or(output_press_id{});
+          input->emplace_back_entry(parameters);
+        }
       };
       enqueue(a, event_type::key_down);
       if (secure_input_started) {
