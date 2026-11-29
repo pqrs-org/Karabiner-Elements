@@ -75,7 +75,7 @@ public:
 
           absolute_time_duration delay(0);
           const auto condition_context = manipulator::conditions::make_device_and_state_condition_context(action->input);
-          pipeline_output_state::close_current_output(match->get_output(), action->input, delay, *queue);
+          pipeline_output_state::close_current_output(*match, action->input, delay, *queue);
 
           const auto cancellation = event_sender::post_key_down_output(
               to_,

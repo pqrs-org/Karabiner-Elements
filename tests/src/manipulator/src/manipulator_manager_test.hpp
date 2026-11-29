@@ -1,6 +1,7 @@
 #include "../../share/json_helper.hpp"
 #include "../../share/manipulator_helper.hpp"
 #include "event_queue/input_press_tracker.hpp"
+#include "manipulator/manipulators/nop.hpp"
 #include <algorithm>
 #include <boost/ut.hpp>
 #include <numeric>
@@ -215,6 +216,69 @@ void run_manipulator_manager_test() {
       expect(output->get_entries().front().get_event() == a);
       expect(output->get_entries().front().get_event_type() == event_type::key_up);
     }
+  };
+
+  "early key ups follow rule order and match order"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+    using manipulator::pipeline_output_state;
+    namespace sender = manipulator::manipulators::basic::event_sender;
+
+    manipulator::manipulators::nop first_rule;
+    manipulator::manipulators::nop second_rule;
+    pipeline_output_state state;
+    state.add_rule(first_rule);
+    state.add_rule(second_rule);
+
+    queue output;
+    const auto device = device_id(1);
+    const entry input({
+        .device_id = device,
+        .event = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                              pqrs::hid::usage::keyboard_or_keypad::keyboard_a)),
+    });
+    const auto condition_context = manipulator::conditions::make_device_and_state_condition_context(input);
+    const auto add_output = [&](const auto& rule, const char* modifier) {
+      auto match = std::make_shared<pipeline_output_state::match>(
+          std::vector{manipulator::manipulators::from_event(input)},
+          std::unordered_set<modifier_flag>{},
+          absolute_time_point(0),
+          device,
+          pipeline_output_state::modifier_snapshot{},
+          std::unordered_set<modifier_flag>{});
+      state.add_match(rule, match);
+      const manipulator::to_event_definitions definitions{
+          std::make_shared<manipulator::to_event_definition>(
+              nlohmann::json{{"key_code", "b"}, {"modifiers", nlohmann::json::array({modifier})}}),
+      };
+      absolute_time_duration delay(0);
+      expect(sender::post_key_down_output(definitions, condition_context, *match, nullptr, input, device, delay, output) ==
+             sender::to_if_alone_cancellation::required);
+    };
+
+    add_output(second_rule, "left_option");
+    add_output(first_rule, "left_shift");
+    add_output(first_rule, "left_control");
+    output.clear_events();
+
+    state.post_early_key_ups(input, output, {}, true);
+    const std::vector expected{
+        event(momentary_switch_event(modifier_flag::left_shift)),
+        event(momentary_switch_event(modifier_flag::left_control)),
+        event(momentary_switch_event(modifier_flag::left_option)),
+    };
+    expect(std::ranges::equal(output.get_entries(), expected, {}, &entry::get_event));
+    const std::vector expected_time_stamps{
+        absolute_time_point(0),
+        absolute_time_point(1),
+        absolute_time_point(2),
+    };
+    expect(std::ranges::equal(output.get_entries(), expected_time_stamps, {}, [](const auto& entry) {
+      return entry.get_event_time_stamp().get_time_stamp();
+    }));
+    expect(std::ranges::all_of(output.get_entries(), [](const auto& entry) {
+      return entry.get_event_type() == event_type::key_up;
+    }));
   };
 
   "release independently generated modifiers with the same key and source"_test = [] {
@@ -771,9 +835,9 @@ void run_manipulator_manager_test() {
         .queue = output,
         .output_press_id = associated_press,
     };
-    pipeline_output_state::post_mandatory_modifier_change(match.get_output(),
-                                                           event_type::key_up,
-                                                           suppress_context);
+    pipeline_output_state::post_mandatory_modifier_change(match,
+                                                          event_type::key_up,
+                                                          suppress_context);
     expect(!output.get_output_modifier_flag_manager().is_pressed(shift_flag));
 
     const pipeline_output_state::modifier_output_context restore_context{
@@ -782,9 +846,9 @@ void run_manipulator_manager_test() {
         .delay = delay,
         .queue = output,
     };
-    pipeline_output_state::post_mandatory_modifier_change(match.get_output(),
-                                                           event_type::key_down,
-                                                           restore_context);
+    pipeline_output_state::post_mandatory_modifier_change(match,
+                                                          event_type::key_down,
+                                                          restore_context);
     expect(output.get_output_modifier_flag_manager().is_pressed(shift_flag));
     const output_press_origin origin{
         .device_id = owner,

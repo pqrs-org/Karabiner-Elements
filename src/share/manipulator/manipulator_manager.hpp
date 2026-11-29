@@ -60,31 +60,28 @@ public:
           auto& front_input_event = input_event_queue->get_front_event();
           bool preserve_held_output = false;
 
-          switch (front_input_event.get_event().get_type()) {
+          const auto input_type = front_input_event.get_event().get_type();
+          switch (input_type) {
             case event_queue::event::type::device_keys_and_pointing_buttons_are_released:
-            case event_queue::event::type::cgeventtap_fallback_secure_input_started: {
+            case event_queue::event::type::cgeventtap_fallback_secure_input_started:
+            case event_queue::event::type::device_ungrabbed: {
               std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-              const auto device = front_input_event.get_device_id();
-              const auto is_secure_input_start =
-                  front_input_event.get_event().get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started;
-              if (!is_secure_input_start &&
-                  (front_input_event.get_event().preserves_held_output() ||
-                   manipulator_store_->output_state.has_output_held_by_another_device(device))) {
+              const auto device_output = manipulator_store_->output_state.update_device_output(front_input_event,
+                                                                                               *output_event_queue);
+              if (device_output == event_queue::event::released_device_output::preserve) {
                 // Forward the decision made at this point in the input stream.
                 // A later key_up can change this stage's state before the next stage runs.
                 preserve_held_output = true;
                 break;
               }
 
-              output_event_queue->erase_all_active_modifier_flags_except_lock_and_sticky(device);
-              output_event_queue->erase_all_active_pointing_buttons_except_lock(device);
-              if (is_secure_input_start) {
-                // CGEventTap may never deliver key_up for inputs held when Secure Event Input starts.
-                manipulator_store_->output_state.handle_device_input_ended(front_input_event,
-                                                                           *output_event_queue);
-              }
+              // Handlers can use the updated modifier and button state to post HID reports.
               for (auto&& m : manipulator_store_->manipulators) {
-                if (is_secure_input_start) {
+                if (input_type == event_queue::event::type::device_ungrabbed) {
+                  m->handle_device_ungrabbed_event(front_input_event.get_device_id(),
+                                                   *output_event_queue,
+                                                   front_input_event.get_event_time_stamp().get_time_stamp());
+                } else if (input_type == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
                   m->handle_cgeventtap_fallback_secure_input_started_event(front_input_event,
                                                                            *output_event_queue);
                 } else {
@@ -94,25 +91,6 @@ public:
               }
               break;
             }
-
-            case event_queue::event::type::device_ungrabbed:
-              // Reset modifier_flags and pointing_buttons before `handle_device_ungrabbed_event`
-              // in order to send key_up events in `post_event_to_virtual_devices::handle_device_ungrabbed_event`.
-              output_event_queue->erase_all_active_modifier_flags(front_input_event.get_device_id());
-              output_event_queue->erase_all_active_pointing_buttons(front_input_event.get_device_id());
-
-              {
-                std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-
-                manipulator_store_->output_state.handle_device_input_ended(front_input_event,
-                                                                           *output_event_queue);
-                for (auto&& m : manipulator_store_->manipulators) {
-                  m->handle_device_ungrabbed_event(front_input_event.get_device_id(),
-                                                   *output_event_queue,
-                                                   front_input_event.get_event_time_stamp().get_time_stamp());
-                }
-              }
-              break;
 
             case event_queue::event::type::pointing_device_event_from_event_tap:
             case event_queue::event::type::scroll_event_from_event_tap: {

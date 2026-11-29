@@ -494,13 +494,13 @@ public:
 
               if (!skip) {
                 if (pipeline_output_state::finish_source_output(
-                        current_manipulated_original_event->get_output(),
+                        *current_manipulated_original_event,
                         front_input_event,
                         time_stamp_delay,
                         *output_event_queue)) {
                   if (!to_if_alone_.empty()) {
                     auto duration = pqrs::osx::chrono::make_milliseconds(front_input_event.get_event_time_stamp().get_time_stamp() - current_manipulated_original_event->get_key_down_time_stamp());
-                    if (current_manipulated_original_event->get_output().alone &&
+                    if (current_manipulated_original_event->is_alone() &&
                         duration < std::chrono::milliseconds(parameters_->get_basic_to_if_alone_timeout_milliseconds())) {
                       event_sender::post_extra_output(
                           to_if_alone_,

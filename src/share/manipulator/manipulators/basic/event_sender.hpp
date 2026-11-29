@@ -154,9 +154,9 @@ decltype(auto) post_output(
       delay,
       queue);
   auto change_mandatory_modifiers = [&](event_type type) {
-    pipeline_output_state::post_mandatory_modifier_change(match.get_output(),
-                                                           type,
-                                                           context);
+    pipeline_output_state::post_mandatory_modifier_change(match,
+                                                          type,
+                                                          context);
   };
   auto post_events = [&] {
     change_mandatory_modifiers(event_type::key_up);
@@ -231,7 +231,7 @@ inline void post_extra_output(
             delay,
             output);
         pipeline_output_state::with_extra_output_modifiers(
-            match.get_output(),
+            match,
             context,
             modifiers,
             [&] {
