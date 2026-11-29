@@ -686,6 +686,46 @@ void run_manipulator_manager_test() {
     expect(!output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
   };
 
+  "halted output does not release another output's modifiers"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+    using manipulator::pipeline_output_state;
+    namespace sender = manipulator::manipulators::basic::event_sender;
+
+    const auto device = device_id(1);
+    const entry input({
+        .device_id = device,
+        .event = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                              pqrs::hid::usage::keyboard_or_keypad::keyboard_a)),
+    });
+    const manipulator::to_event_definitions definitions{
+        std::make_shared<manipulator::to_event_definition>(nlohmann::json{{"key_code", "b"}}),
+    };
+    const auto condition_context = manipulator::conditions::make_device_and_state_condition_context(input);
+    pipeline_output_state::match match({}, {}, absolute_time_point(0), device, {}, {});
+    queue output;
+    absolute_time_duration delay(0);
+    std::size_t early_release_requests = 0;
+    const auto session = std::make_shared<pipeline_output_state::session>(
+        pipeline_output_state::session::callbacks{
+            .post_deferred_modifier_key_up_events = [&](const auto&, auto&, const auto&, bool) {
+              ++early_release_requests;
+            },
+        });
+
+    sender::post_extra_output(definitions, condition_context, match, session, input, delay, output);
+    expect(early_release_requests == 1_u);
+    expect(output.get_entries().size() == 2_u);
+
+    match.set_halted();
+    sender::post_extra_output(definitions, condition_context, match, session, input, delay, output);
+    const auto cancellation = sender::post_key_down_output(
+        definitions, condition_context, match, session, input, device, delay, output);
+    expect(cancellation == sender::to_if_alone_cancellation::not_required);
+    expect(early_release_requests == 1_u);
+    expect(output.get_entries().size() == 2_u);
+  };
+
   "generated modifiers and pointing buttons get press IDs without a parent"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;

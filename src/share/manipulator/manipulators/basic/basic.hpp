@@ -177,7 +177,8 @@ public:
               : pipeline_output_state::modifier_snapshot{};
 
       if (to_if_other_key_pressed_) {
-        auto cancellation = to_if_other_key_pressed_->handle_other_key_pressed(front_input_event,
+        auto cancellation = to_if_other_key_pressed_->handle_other_key_pressed(output_state.get_replacement_owner(*this),
+                                                                               front_input_event,
                                                                                *output_event_queue,
                                                                                output_session);
         if (cancellation == event_sender::to_if_alone_cancellation::required &&
@@ -560,12 +561,13 @@ public:
           if (to_if_other_key_pressed_) {
             switch (front_input_event.get_event_type()) {
               case event_type::key_down:
-                to_if_other_key_pressed_->setup(current_manipulated_original_event);
+                output_state.set_replacement_owner(*this, current_manipulated_original_event);
                 break;
               case event_type::key_up:
-                to_if_other_key_pressed_->handle_from_key_up(
-                    front_input_event,
+                output_state.finish_replacement(
+                    *this,
                     *current_manipulated_original_event,
+                    front_input_event,
                     time_stamp_delay,
                     *output_event_queue);
                 break;

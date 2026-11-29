@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../shared_event_sender.hpp"
+#include "../base.hpp"
 #include "krbn_notification_center.hpp"
 #include <algorithm>
 #include <array>
@@ -426,20 +426,17 @@ private:
                                                                     queue,
                                                                     press);
 
+        const pipeline_output_state::modifier_output_context context{
+            .device_id = window.condition_context.device_id,
+            .time_stamp = time_stamp,
+            .delay = delay,
+            .queue = queue,
+            .output_press_id = press,
+        };
         // Wheel directions are evaluated independently, horizontal before
         // vertical.
         for (const auto& to : fulfilled_to_events) {
-          // post_tap leaves delay unchanged when the definition produces no
-          // event.
-          auto previous_delay = delay;
-          shared_event_sender::post_tap(*to,
-                                        window.condition_context.device_id,
-                                        time_stamp,
-                                        delay,
-                                        queue,
-                                        false,
-                                        press);
-          emitted |= delay != previous_delay;
+          emitted |= pipeline_output_state::post_tap(*to, context);
         }
       }
 

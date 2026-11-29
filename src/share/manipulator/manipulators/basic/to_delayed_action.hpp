@@ -92,10 +92,10 @@ public:
       return;
     }
 
-    front_input_event_ = front_input_event;
-    current_manipulated_original_event_ = current_manipulated_original_event;
-    output_event_queue_ = output_event_queue;
-    output_session_ = output_session;
+    pending_action_.emplace(front_input_event,
+                            std::move(current_manipulated_original_event),
+                            output_event_queue,
+                            std::move(output_session));
 
     auto duration = pqrs::osx::chrono::make_absolute_time_duration(delay_milliseconds);
 
@@ -117,11 +117,9 @@ public:
   }
 
   void cancel_for_device(device_id device) {
-    if (front_input_event_ && front_input_event_->get_device_id() == device) {
+    if (pending_action_ && pending_action_->input.get_device_id() == device) {
       delayed_action_task_.cancel();
-      front_input_event_.reset();
-      current_manipulated_original_event_.reset();
-      output_session_.reset();
+      pending_action_.reset();
     }
   }
 
@@ -145,37 +143,31 @@ public:
 
 private:
   void post_events(const to_event_definitions& events) {
-    if (front_input_event_) {
-      if (current_manipulated_original_event_ && current_manipulated_original_event_->get_output_device_id()) {
-        if (auto oeq = output_event_queue_.lock()) {
-          absolute_time_duration time_stamp_delay(0);
-          const auto condition_context = manipulator::conditions::make_device_and_state_condition_context(*front_input_event_);
-
-          event_sender::post_extra_output(
-              events,
-              condition_context,
-              *current_manipulated_original_event_,
-              output_session_,
-              *front_input_event_,
-              time_stamp_delay,
-              *oeq,
-              pipeline_output_state::extra_output_modifiers::key_down_snapshot);
-
-          krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
-        }
-      }
+    auto action = std::exchange(pending_action_, std::nullopt);
+    if (!action || !action->match || !action->match->get_output_device_id()) {
+      return;
     }
 
-    current_manipulated_original_event_ = nullptr;
-    output_session_ = nullptr;
+    if (auto queue = action->queue.lock()) {
+      absolute_time_duration delay(0);
+      const auto condition_context = manipulator::conditions::make_device_and_state_condition_context(action->input);
+      event_sender::post_extra_output(
+          events,
+          condition_context,
+          *action->match,
+          action->session,
+          action->input,
+          delay,
+          *queue,
+          pipeline_output_state::extra_output_modifiers::key_down_snapshot);
+
+      krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
+    }
   }
 
   to_event_definitions to_if_invoked_;
   to_event_definitions to_if_canceled_;
-  std::optional<event_queue::entry> front_input_event_;
-  std::shared_ptr<pipeline_output_state::match> current_manipulated_original_event_;
-  std::weak_ptr<event_queue::queue> output_event_queue_;
-  std::shared_ptr<const pipeline_output_state::session> output_session_;
+  std::optional<event_sender::pending_action_context<std::shared_ptr<pipeline_output_state::match>>> pending_action_;
 
   // Construct after potentially throwing members; destruction requires detach.
   pqrs::dispatcher::extra::debounced_task delayed_action_task_{*this};

@@ -67,25 +67,8 @@ public:
     return entries_;
   }
 
-  void setup(const std::shared_ptr<pipeline_output_state::match>& owner) {
-    owner_ = owner;
-  }
-
-  void handle_from_key_up(const event_queue::entry& input,
-                          pipeline_output_state::match& owner,
-                          absolute_time_duration& delay,
-                          event_queue::queue& queue) {
-    pipeline_output_state::finish_replacement(owner,
-                                              input,
-                                              delay,
-                                              queue);
-
-    if (owner_.lock().get() == &owner) {
-      owner_.reset();
-    }
-  }
-
   [[nodiscard]] event_sender::to_if_alone_cancellation handle_other_key_pressed(
+      const std::shared_ptr<pipeline_output_state::match>& owner,
       const event_queue::entry& input,
       event_queue::queue& queue,
       const std::shared_ptr<const pipeline_output_state::session>& output_session) {
@@ -94,7 +77,6 @@ public:
       return to_if_alone_cancellation::not_required;
     }
 
-    auto owner = owner_.lock();
     if (!owner || owner->get_from_events().empty() || owner->get_replacement()) {
       return to_if_alone_cancellation::not_required;
     }
@@ -169,6 +151,5 @@ private:
   }
 
   std::vector<pqrs::not_null_shared_ptr_t<entry>> entries_;
-  std::weak_ptr<pipeline_output_state::match> owner_;
 };
 } // namespace krbn::manipulator::manipulators::basic
