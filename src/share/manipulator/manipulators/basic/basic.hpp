@@ -168,17 +168,19 @@ public:
       // ----------------------------------------
 
       const auto condition_context = manipulator::conditions::make_device_and_state_condition_context(front_input_event);
-      const auto modifier_flags_for_matching = output_event_queue->make_modifier_flags_for_matching(front_input_event);
-      const auto output_only_modifier_flags_for_manipulation = output_event_queue->make_output_only_modifier_flags_for_manipulation(front_input_event);
+      const bool key_down = front_input_event.get_event_type() == event_type::key_down;
+      auto modifier_flags = key_down ? output_event_queue->make_input_modifier_flags(front_input_event)
+                                     : event_queue::modifier_state_manager::input_modifier_flags{};
 
       auto modifier_snapshot =
-          front_input_event.get_event_type() == event_type::key_down && (!to_if_alone_.empty() || to_delayed_action_)
-              ? pipeline_output_state::capture_modifier_snapshot(*output_event_queue, modifier_flags_for_matching, &front_input_event)
+          key_down && (!to_if_alone_.empty() || to_delayed_action_)
+              ? pipeline_output_state::capture_modifier_snapshot(*output_event_queue, modifier_flags.for_matching, &front_input_event)
               : pipeline_output_state::modifier_snapshot{};
 
-      if (to_if_other_key_pressed_) {
+      if (key_down && to_if_other_key_pressed_) {
         auto cancellation = to_if_other_key_pressed_->handle_other_key_pressed(output_state.get_replacement_owner(*this),
                                                                                front_input_event,
+                                                                               modifier_flags,
                                                                                *output_event_queue,
                                                                                output_session);
         if (cancellation == event_sender::to_if_alone_cancellation::required &&
@@ -211,7 +213,7 @@ public:
               // Check mandatory_modifiers and conditions
 
               if (is_target) {
-                if (auto modifiers = from_.get_from_modifiers_definition().test_modifiers(modifier_flags_for_matching)) {
+                if (auto modifiers = from_.get_from_modifiers_definition().test_modifiers(modifier_flags.for_matching)) {
                   from_mandatory_modifiers = modifiers;
                 } else {
                   is_target = false;
@@ -435,7 +437,7 @@ public:
                           front_input_event.get_event_time_stamp().get_time_stamp(),
                           front_input_event.get_device_id(),
                           std::move(modifier_snapshot),
-                          output_only_modifier_flags_for_manipulation);
+                          std::move(modifier_flags.output_only_for_manipulation));
                   output_state.add_match(*this, current_manipulated_original_event);
                 }
               }

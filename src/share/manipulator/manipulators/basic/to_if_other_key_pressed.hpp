@@ -70,13 +70,10 @@ public:
   [[nodiscard]] event_sender::to_if_alone_cancellation handle_other_key_pressed(
       const std::shared_ptr<pipeline_output_state::match>& owner,
       const event_queue::entry& input,
+      const event_queue::modifier_state_manager::input_modifier_flags& modifier_flags,
       event_queue::queue& queue,
       const std::shared_ptr<const pipeline_output_state::session>& output_session) {
     using event_sender::to_if_alone_cancellation;
-    if (input.get_event_type() != event_type::key_down) {
-      return to_if_alone_cancellation::not_required;
-    }
-
     if (!owner || owner->get_from_events().empty() || owner->get_replacement()) {
       return to_if_alone_cancellation::not_required;
     }
@@ -86,7 +83,6 @@ public:
       return to_if_alone_cancellation::not_required;
     }
 
-    const auto modifier_flags = queue.make_modifier_flags_for_matching(input);
     for (const auto& entry : entries_) {
       auto other_key = std::ranges::find_if(entry->get_other_keys(),
                                             [&](const auto& definition) {
@@ -96,7 +92,7 @@ public:
         continue;
       }
 
-      auto mandatory_modifiers = (*other_key)->get_from_modifiers_definition().test_modifiers(modifier_flags);
+      auto mandatory_modifiers = (*other_key)->get_from_modifiers_definition().test_modifiers(modifier_flags.for_matching);
       if (!mandatory_modifiers) {
         continue;
       }
@@ -109,6 +105,7 @@ public:
           *owner,
           input,
           *mandatory_modifiers,
+          modifier_flags.output_only_for_manipulation,
           *output_device_id,
           queue,
           [&](pipeline_output_state::match& replacement, absolute_time_duration& delay) {

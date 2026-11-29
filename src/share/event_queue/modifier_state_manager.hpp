@@ -6,6 +6,7 @@
 #include <pqrs/hash.hpp>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace krbn::event_queue {
@@ -49,40 +50,29 @@ public:
   }
 
   [[nodiscard]] std::unordered_set<modifier_flag> make_modifier_flags_for_matching(const entry& entry) const {
-    auto result = regular_matching_state_.make_modifier_flags();
-
-    auto output_only_modifier_flags = make_output_only_modifier_flags_for_matching(entry);
-    result.insert(std::begin(output_only_modifier_flags),
-                  std::end(output_only_modifier_flags));
-
-    return result;
+    return combine_matching_modifier_flags(make_associated_modifier_flags(entry));
   }
 
-  [[nodiscard]] std::unordered_set<modifier_flag> make_output_only_modifier_flags_for_matching(const entry& entry) const {
-    // An output can use the modifiers of its own press and the presses it
-    // was remapped from. Each queue reflects the modifiers that reach that stage.
-    std::unordered_set<modifier_flag> result;
-    for_each_associated_output_state(output_press_origin::from_entry(entry), [&](const auto&, const auto& state) {
-      result.merge(state.modifiers.make_modifier_flags());
-    });
-    return result;
-  }
+  struct input_modifier_flags final {
+    std::unordered_set<modifier_flag> for_matching;
+    std::unordered_set<modifier_flag> output_only_for_manipulation;
+  };
 
-  [[nodiscard]] std::unordered_set<modifier_flag> make_output_only_modifier_flags_for_manipulation(const entry& entry) const {
-    auto result = make_output_only_modifier_flags_for_matching(entry);
+  [[nodiscard]] input_modifier_flags make_input_modifier_flags(const entry& entry) const {
+    auto output_only = make_associated_modifier_flags(entry);
+    auto matching = combine_matching_modifier_flags(output_only);
 
-    // The current entry has not been applied to this state yet. Include its
-    // modifier as provenance for transformations, but not in the modifier set
-    // used to match the entry itself.
+    // The current entry has yet to update this stage. Its modifier identifies
+    // the generated press for manipulation, while matching sees the prior state.
     if (entry.get_output_only_modifier()) {
       if (auto e = entry.get_event().get_if<momentary_switch_event>()) {
-        if (auto modifier_flag = e->make_modifier_flag()) {
-          result.insert(*modifier_flag);
+        if (auto flag = e->make_modifier_flag()) {
+          output_only.insert(*flag);
         }
       }
     }
 
-    return result;
+    return {std::move(matching), std::move(output_only)};
   }
 
   struct output_only_modifier_press final {
@@ -235,6 +225,23 @@ public:
   }
 
 private:
+  [[nodiscard]] std::unordered_set<modifier_flag> make_associated_modifier_flags(const entry& entry) const {
+    // An output can use the modifiers of its own press and the presses it
+    // was remapped from. Each queue reflects the modifiers that reach that stage.
+    std::unordered_set<modifier_flag> result;
+    for_each_associated_output_state(output_press_origin::from_entry(entry), [&](const auto&, const auto& state) {
+      result.merge(state.modifiers.make_modifier_flags());
+    });
+    return result;
+  }
+
+  [[nodiscard]] std::unordered_set<modifier_flag> combine_matching_modifier_flags(
+      const std::unordered_set<modifier_flag>& output_only) const {
+    auto result = regular_matching_state_.make_modifier_flags();
+    result.insert(output_only.begin(), output_only.end());
+    return result;
+  }
+
   struct output_press_origin_hash final {
     std::size_t operator()(const output_press_origin& value) const {
       std::size_t h = 0;

@@ -126,59 +126,13 @@ public:
             case event_queue::event::type::stop_keyboard_repeat:
             case event_queue::event::type::caps_lock_state_changed:
             case event_queue::event::type::system_preferences_properties_changed: {
-              if (!pipeline_output_state::applies_rules(front_input_event, *output_event_queue)) {
-                break;
-              }
-
-              bool skip = false;
-
-              if (front_input_event.get_validity() == validity::valid) {
-                std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-
-                if (manipulator_store_->output_state.already_manipulated(front_input_event)) {
-                  front_input_event.set_validity(validity::invalid);
-                  skip = true;
-                }
-              }
-
-              if (!skip) {
-                std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-
-                bool should_cancel_to_if_alone =
-                    pipeline_output_state::cancels_to_if_alone(front_input_event.get_event());
-
-                auto output_session = pipeline_output_session;
-                if (!output_session) {
-                  output_session = std::make_shared<pipeline_output_state::session>(
-                      make_output_session_callbacks());
-                }
-
-                for (auto&& m : manipulator_store_->manipulators) {
-                  auto r = m->manipulate(front_input_event,
-                                         *input_event_queue,
-                                         output_event_queue,
-                                         now,
-                                         manipulator_store_->output_state,
-                                         output_session);
-
-                  switch (r) {
-                    case manipulate_result::passed:
-                    case manipulate_result::manipulated:
-                      // Do nothing
-                      break;
-
-                    case manipulate_result::manipulated_without_cancelling_to_if_alone:
-                      should_cancel_to_if_alone = false;
-                      break;
-
-                    case manipulate_result::needs_wait_until_time_stamp:
-                      goto finish;
-                  }
-                }
-
-                if (should_cancel_to_if_alone) {
-                  manipulator_store_->output_state.cancel_to_if_alone(front_input_event);
-                }
+              if (run_manipulators(front_input_event,
+                                   *input_event_queue,
+                                   output_event_queue,
+                                   now,
+                                   pipeline_output_session) == rule_execution_result::waiting) {
+                remove_invalid_manipulators();
+                return false;
               }
               break;
             }
@@ -213,7 +167,6 @@ public:
           return true;
         }
 
-      finish:
         remove_invalid_manipulators();
       }
     }
@@ -287,6 +240,54 @@ public:
   }
 
 private:
+  enum class rule_execution_result {
+    complete,
+    waiting,
+  };
+
+  [[nodiscard]] rule_execution_result run_manipulators(
+      event_queue::entry& input,
+      const event_queue::queue& input_queue,
+      const std::shared_ptr<event_queue::queue>& output_queue,
+      absolute_time_point now,
+      std::shared_ptr<const pipeline_output_state::session> session) {
+    std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
+    auto& output_state = manipulator_store_->output_state;
+    if (!pipeline_output_state::applies_rules(input, *output_queue)) {
+      return rule_execution_result::complete;
+    }
+
+    if (input.get_validity() == validity::valid && output_state.already_manipulated(input)) {
+      input.set_validity(validity::invalid);
+      return rule_execution_result::complete;
+    }
+
+    if (!session) {
+      session = std::make_shared<pipeline_output_state::session>(make_output_session_callbacks());
+    }
+
+    bool should_cancel_to_if_alone = pipeline_output_state::cancels_to_if_alone(input.get_event());
+    for (const auto& manipulator : manipulator_store_->manipulators) {
+      switch (manipulator->manipulate(input, input_queue, output_queue, now, output_state, session)) {
+        case manipulate_result::passed:
+        case manipulate_result::manipulated:
+          break;
+
+        case manipulate_result::manipulated_without_cancelling_to_if_alone:
+          should_cancel_to_if_alone = false;
+          break;
+
+        case manipulate_result::needs_wait_until_time_stamp:
+          return rule_execution_result::waiting;
+      }
+    }
+
+    if (should_cancel_to_if_alone) {
+      output_state.cancel_to_if_alone(input);
+    }
+    return rule_execution_result::complete;
+  }
+
   void remove_invalid_manipulators() {
     std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 

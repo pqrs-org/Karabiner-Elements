@@ -29,33 +29,23 @@ struct pending_action_context final {
   std::shared_ptr<const pipeline_output_state::session> session;
 };
 
-inline to_event_definitions filter_and_replace_events(const to_event_definitions& to_events,
-                                                      const conditions::condition_context& condition_context,
-                                                      manipulator_environment& manipulator_environment,
-                                                      pipeline_output_state::match& current_manipulated_original_event) {
+[[nodiscard]] inline to_event_definitions resolve_output_definitions(
+    const to_event_definitions& definitions,
+    const conditions::condition_context& condition_context,
+    manipulator_environment& environment,
+    const pipeline_output_state::match& match) {
   to_event_definitions result;
-
-  for (const auto& to : to_events) {
-    //
-    // Filter
-    //
-
-    if (!to->get_condition_manager().is_fulfilled(condition_context,
-                                                  manipulator_environment)) {
+  for (const auto& to : definitions) {
+    if (!to->get_condition_manager().is_fulfilled(condition_context, environment)) {
       continue;
     }
 
-    //
-    // Replace
-    //
-
-    // If no replacement is needed, copy it as-is.
     if (to->get_event_definition().get_type() != event_definition::type::from_event) {
       result.push_back(to);
       continue;
     }
 
-    for (const auto& from_event : current_manipulated_original_event.get_from_events()) {
+    for (const auto& from_event : match.get_from_events()) {
       if (auto e = from_event.get_event().get_if<momentary_switch_event>()) {
         result.push_back(to_event_definition::make_from_momentary_switch_event(*e, *to));
       }
@@ -65,51 +55,13 @@ inline to_event_definitions filter_and_replace_events(const to_event_definitions
   return result;
 }
 
-template <typename F>
-decltype(auto) post_output(
-    const to_event_definitions& to_events,
-    const conditions::condition_context& condition_context,
-    pipeline_output_state::match& current_manipulated_original_event,
-    const std::shared_ptr<const pipeline_output_state::session>& output_session,
-    const event_queue::entry& front_input_event,
-    event_queue::queue& output_event_queue,
-    F&& post_events,
-    const deferred_modifier_key_up_event_filter& filter = {}) {
-  if (output_session &&
-      pipeline_output_state::starts_new_output(
-          current_manipulated_original_event,
-          [&] {
-            return filter_and_replace_events(to_events,
-                                             condition_context,
-                                             output_event_queue.get_manipulator_environment(),
-                                             current_manipulated_original_event);
-          })) {
-    return output_session->post(front_input_event,
-                                output_event_queue,
-                                std::forward<F>(post_events),
-                                filter);
-  }
-
-  return std::forward<F>(post_events)(output_event_queue);
-}
-
 [[nodiscard]] inline key_down_output post_events_at_key_down(
-    const to_event_definitions& to_events,
-    pipeline_output_state::match& current_manipulated_original_event,
-    const conditions::condition_context& condition_context,
+    const to_event_definitions& resolved_definitions,
+    pipeline_output_state::match& match,
     const pipeline_output_state::modifier_output_context& context) {
-  if (current_manipulated_original_event.get_halted()) {
-    return {};
-  }
-
   key_down_output result;
 
-  auto filtered_to_events = filter_and_replace_events(to_events,
-                                                      condition_context,
-                                                      context.queue.get_manipulator_environment(),
-                                                      current_manipulated_original_event);
-
-  for (auto it = std::begin(filtered_to_events); it != std::end(filtered_to_events); std::advance(it, 1)) {
+  for (auto it = std::begin(resolved_definitions); it != std::end(resolved_definitions); std::advance(it, 1)) {
     auto to = *it;
     if (auto event = to->get_event_definition().to_event()) {
       // to_modifier down, to_key down, to_key up, to_modifier up
@@ -123,16 +75,16 @@ decltype(auto) post_output(
       const pipeline_output_state::key_down_event handling{
           .event = *event,
           .definition = *to,
-          .last_output = it == std::end(filtered_to_events) - 1,
-          .transforms_generated_modifier = current_manipulated_original_event.transforms_generated_modifier(),
+          .last_output = it == std::end(resolved_definitions) - 1,
+          .transforms_generated_modifier = match.transforms_generated_modifier(),
       };
       if (auto completed = handling.tap_completion()) {
         result.ends_with_tap = *completed;
       }
 
-      pipeline_output_state::post_key_down_event(handling, to_modifier_events, context, current_manipulated_original_event);
+      pipeline_output_state::post_key_down_event(handling, to_modifier_events, context, match);
       if (to->get_halt()) {
-        current_manipulated_original_event.set_halted();
+        match.set_halted();
       }
     }
   }
@@ -158,11 +110,14 @@ decltype(auto) post_output(
                                                           type,
                                                           context);
   };
-  auto post_events = [&] {
+  const auto resolve = [&] {
+    return resolve_output_definitions(definitions, condition_context, queue.get_manipulator_environment(), match);
+  };
+  const auto post_events = [&] {
     change_mandatory_modifiers(event_type::key_up);
     auto output_context = context;
     output_context.device_id = output_device_id;
-    auto result = post_events_at_key_down(definitions, match, condition_context, output_context);
+    auto result = match.get_halted() ? key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
     if (pipeline_output_state::restores_mandatory_modifiers_after_key_down(definitions)) {
       change_mandatory_modifiers(event_type::key_down);
     }
@@ -170,43 +125,9 @@ decltype(auto) post_output(
   };
 
   if (session) {
-    return session->post_key_down(
-                      match,
-                      input,
-                      queue,
-                      delay,
-                      [&] {
-                        return filter_and_replace_events(definitions, condition_context, queue.get_manipulator_environment(), match);
-                      },
-                      post_events)
-        .cancellation;
+    return session->post_key_down(match, input, queue, delay, resolve, post_events).cancellation;
   }
   return post_events().cancellation;
-}
-
-inline void post_extra_to_events(
-    const to_event_definitions& to_events,
-    pipeline_output_state::match& current_manipulated_original_event,
-    const conditions::condition_context& condition_context,
-    const pipeline_output_state::modifier_output_context& context) {
-  if (current_manipulated_original_event.get_halted()) {
-    return;
-  }
-
-  auto filtered_to_events = filter_and_replace_events(to_events,
-                                                      condition_context,
-                                                      context.queue.get_manipulator_environment(),
-                                                      current_manipulated_original_event);
-
-  for (const auto& to : filtered_to_events) {
-    const bool emitted = pipeline_output_state::post_tap(
-        *to,
-        context,
-        current_manipulated_original_event.transforms_generated_modifier());
-    if (emitted && to->get_halt()) {
-      current_manipulated_original_event.set_halted();
-    }
-  }
 }
 
 inline void post_extra_output(
@@ -218,26 +139,30 @@ inline void post_extra_output(
     absolute_time_duration& delay,
     event_queue::queue& queue,
     pipeline_output_state::extra_output_modifiers modifiers = pipeline_output_state::extra_output_modifiers::live) {
-  post_output(
-      definitions,
-      condition_context,
-      match,
-      session,
-      input,
-      queue,
-      [&](event_queue::queue& output) {
-        const auto context = pipeline_output_state::modifier_output_context::from_entry(
-            input,
-            delay,
-            output);
-        pipeline_output_state::with_extra_output_modifiers(
-            match,
-            context,
-            modifiers,
-            [&] {
-              post_extra_to_events(definitions, match, condition_context, context);
-            });
-      });
+  const auto resolve = [&] {
+    return resolve_output_definitions(definitions, condition_context, queue.get_manipulator_environment(), match);
+  };
+  const auto post_events = [&](event_queue::queue& output) {
+    const auto context = pipeline_output_state::modifier_output_context::from_entry(input, delay, output);
+    pipeline_output_state::with_extra_output_modifiers(match, context, modifiers, [&] {
+      if (match.get_halted()) {
+        return;
+      }
+
+      for (const auto& to : resolve()) {
+        const bool emitted = pipeline_output_state::post_tap(*to, context, match.transforms_generated_modifier());
+        if (emitted && to->get_halt()) {
+          match.set_halted();
+        }
+      }
+    });
+  };
+
+  if (session && pipeline_output_state::starts_new_output(match, resolve)) {
+    session->post(input, queue, post_events);
+  } else {
+    post_events(queue);
+  }
 }
 
 } // namespace krbn::manipulator::manipulators::basic::event_sender

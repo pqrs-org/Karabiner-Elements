@@ -175,8 +175,8 @@ public:
     return modifier_state_manager_.make_modifier_flags_for_matching(entry);
   }
 
-  [[nodiscard]] std::unordered_set<modifier_flag> make_output_only_modifier_flags_for_manipulation(const entry& entry) const {
-    return modifier_state_manager_.make_output_only_modifier_flags_for_manipulation(entry);
+  [[nodiscard]] modifier_state_manager::input_modifier_flags make_input_modifier_flags(const entry& entry) const {
+    return modifier_state_manager_.make_input_modifier_flags(entry);
   }
 
   [[nodiscard]] auto capture_output_only_modifier_presses(const std::unordered_set<modifier_flag>& modifiers,

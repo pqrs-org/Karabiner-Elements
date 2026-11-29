@@ -623,6 +623,34 @@ void run_event_queue_test() {
     expect(downstream.get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
   };
 
+  "input modifiers distinguish previously held flags from the current generated modifier"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    queue stage;
+    const auto device = device_id(1);
+    const auto parent = std::make_shared<const output_press>();
+    const auto child = std::make_shared<const output_press>(parent);
+    stage.emplace_back_entry({
+        .device_id = device,
+        .event = left_control_event,
+    });
+    stage.emplace_back_entry({
+        .device_id = device,
+        .event = left_shift_event,
+        .output_press = output_only_modifier_event{.output_press_id = parent},
+    });
+    const entry input({
+        .device_id = device,
+        .event = event(momentary_switch_event(modifier_flag::left_option)),
+        .output_press = output_only_modifier_event{.output_press_id = child},
+    });
+
+    const auto flags = stage.make_input_modifier_flags(input);
+    expect(flags.for_matching == std::unordered_set{modifier_flag::left_control, modifier_flag::left_shift});
+    expect(flags.output_only_for_manipulation == std::unordered_set{modifier_flag::left_shift, modifier_flag::left_option});
+  };
+
   "output-only modifier and all-released policy survive JSON round trips"_test = [] {
     using namespace krbn::event_queue;
 
