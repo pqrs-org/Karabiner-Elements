@@ -8,7 +8,33 @@
 
 namespace krbn::manipulator {
 
-struct deferred_modifier_key_up_event_filter;
+// Select which pending modifier key_up events can be sent early. A remapping
+// may keep its generated modifiers pressed for key repeat. Releasing them
+// before an unrelated key or click keeps those modifiers off the new output.
+// The exception scopes recognize press ancestry and the current stage's
+// pending replacement trigger.
+enum class deferred_modifier_key_up_event_scope {
+  // Before starting a new output operation, release every modifier eligible
+  // for early release, including modifiers from the same source.
+  all,
+
+  // When forwarding an event as-is, release modifiers from other sources only
+  // for a key_down that interrupts repeat or a pointing button press.
+  except_front_input_event,
+
+  // A downstream rule can retain same-origin modifiers while releasing the
+  // same-origin modifiers it consumes. The filter identifies those releases.
+  except_same_origin,
+
+  // After a tap, release only the selected modifiers carried by that output.
+  selected_releases,
+};
+
+struct deferred_modifier_key_up_event_filter final {
+  deferred_modifier_key_up_event_scope scope{deferred_modifier_key_up_event_scope::all};
+  event_queue::output_press_ids release_ids;
+  event_queue::output_press_ids protected_release_ids;
+};
 
 // Sends deferred releases to the current stage and updates the upstream
 // queues those events bypass. Callbacks and queues refer weakly to live stages
@@ -22,6 +48,7 @@ public:
                        bool is_current_stage)>
         post_deferred_modifier_key_up_events;
     std::function<void(const event_queue::entry&)> cancel_to_if_alone;
+    std::function<void(event_queue::output_press_ids&)> collect_active_deferred_modifier_sources;
   };
 
   struct stage final {
@@ -51,8 +78,17 @@ public:
         continue;
       }
 
+      auto routed_filter = filter;
+      // A stage that consumed a modifier down must process its key_up. Leave
+      // that release pending rather than bypassing the remap that owns it.
+      for (auto skipped = owner + 1; skipped < stages_.size(); ++skipped) {
+        if (const auto& collect = stages_[skipped].handlers.collect_active_deferred_modifier_sources) {
+          collect(routed_filter.protected_release_ids);
+        }
+      }
+
       const auto first_new_entry = target_queue.get_entries().size();
-      post_key_ups(input, target_queue, filter, owner + 1 == stages_.size());
+      post_key_ups(input, target_queue, routed_filter, owner + 1 == stages_.size());
 
       // Post releases directly in the current stage, then apply their
       // modifier changes to every queue they would otherwise have passed.

@@ -225,6 +225,12 @@ public:
 
             store->output_state.cancel_to_if_alone(event);
           } },
+        .collect_active_deferred_modifier_sources = [weak_store](event_queue::output_press_ids& ids) {
+          if (auto store = weak_store.lock()) {
+            std::lock_guard<std::recursive_mutex> lock(store->mutex);
+
+            store->output_state.collect_active_deferred_modifier_sources(ids);
+          } },
     };
   }
 

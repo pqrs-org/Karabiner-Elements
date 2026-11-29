@@ -21,33 +21,6 @@ namespace manipulators {
 class base;
 }
 
-// Select which pending modifier key_up events can be sent early. A remapping
-// may keep its generated modifiers pressed for key repeat. Releasing them
-// before an unrelated key or click keeps those modifiers off the new output.
-// The exception scopes recognize press ancestry and the current stage's
-// pending replacement trigger.
-enum class deferred_modifier_key_up_event_scope {
-  // Before starting a new output operation, release every modifier eligible
-  // for early release, including modifiers from the same source.
-  all,
-
-  // When forwarding an event as-is, release modifiers from other sources only
-  // for a key_down that interrupts repeat or a pointing button press.
-  except_front_input_event,
-
-  // A downstream rule can retain same-origin modifiers while releasing the
-  // same-origin modifiers it consumes. The filter identifies those releases.
-  except_same_origin,
-
-  // After a tap, release only the selected modifiers carried by that output.
-  selected_releases,
-};
-
-struct deferred_modifier_key_up_event_filter final {
-  deferred_modifier_key_up_event_scope scope{deferred_modifier_key_up_event_scope::all};
-  event_queue::output_press_ids release_ids;
-};
-
 // Owns the active input matches at one pipeline stage and tracks their
 // generated modifiers, pending releases, and to_if_alone cancellation.
 // Each stage applies events to its own queue in processing order.
@@ -1051,6 +1024,19 @@ public:
                                });
   }
 
+  void collect_active_deferred_modifier_sources(event_queue::output_press_ids& ids) const {
+    for (const auto& [order, state] : active_rules_) {
+      for (const auto& match : state->matches) {
+        for (const auto& source : match->get_from_events()) {
+          const auto& id = source.get_output_press_id();
+          if (event_queue::is_deferred_modifier_press(id)) {
+            ids.insert(id);
+          }
+        }
+      }
+    }
+  }
+
   [[nodiscard]] bool has_active_matches(const manipulators::base& rule) const {
     auto it = rules_.find(&rule);
     return it != rules_.end() && !it->second.matches.empty();
@@ -1289,11 +1275,15 @@ private:
                                                  const pending_key_up& key_up,
                                                  const deferred_modifier_key_up_event_filter& filter,
                                                  bool is_replacement_trigger) {
+    const auto& id = event_queue::get_output_press_id(key_up.event.output_press);
+    if (filter.protected_release_ids.contains(id)) {
+      return false;
+    }
     const auto same_output = [&] {
       return is_replacement_trigger || belongs_to_same_output(input, key_up);
     };
     const auto selected = [&] {
-      return filter.release_ids.contains(event_queue::get_output_press_id(key_up.event.output_press));
+      return filter.release_ids.contains(id);
     };
     switch (filter.scope) {
       case deferred_modifier_key_up_event_scope::all:
