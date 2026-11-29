@@ -971,10 +971,10 @@ public:
     return value;
   }
 
-  // Track the press that triggered a replacement. After its key_up, a new
-  // press with the same device ID and original event can release the
-  // replacement's modifiers before rule matching. This applies to keys that
-  // interrupt repeat and pointing buttons, and releases only modifiers
+  // Track the press that triggered a replacement. After its key_up or device
+  // ungrab, a new press with the same device ID and original event can release
+  // the replacement's modifiers before rule matching. This applies to keys
+  // that interrupt repeat and pointing buttons, and releases only modifiers
   // eligible for early release.
   //
   // ## Rules handled here
@@ -1114,6 +1114,12 @@ public:
                         disconnect_output(*replacement, has_sources);
                         if (!replacement->get_output_device_id()) {
                           (void)value->take_replacement();
+                        } else if (std::ranges::any_of(replacement->get_from_events(),
+                                                       [&](const auto& trigger) {
+                                                         return trigger.get_device_id() == device;
+                                                       })) {
+                          // Ungrabbing ends the trigger press just as its key_up would.
+                          replacement->mark_trigger_released();
                         }
                       }
                       return !has_sources;

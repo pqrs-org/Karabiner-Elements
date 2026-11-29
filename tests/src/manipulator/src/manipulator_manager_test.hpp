@@ -559,16 +559,27 @@ void run_manipulator_manager_test() {
     // A second physical press of the original trigger is unrelated to the
     // replacement, even when it shares the emitted device and original event.
     const auto all_released = event::make_device_keys_and_pointing_buttons_are_released_event();
-    for (auto trigger_device : {trigger, owner}) {
+    const auto disconnect = event::make_device_ungrabbed_event();
+    const auto reconnect = event::make_device_grabbed_event(
+        std::make_shared<device_properties>(device_properties::initialization_parameters{
+            .device_id = trigger,
+            .is_keyboard = true,
+        }));
+    for (const auto& [trigger_device, regrab] : {std::pair{trigger, false}, std::pair{owner, false}, std::pair{trigger, true}}) {
       output->clear_events();
       post(a, event_type::key_down, owner);
       post(b, event_type::key_down, trigger_device);
       expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
 
       output->clear_events();
-      post(b, event_type::key_up, trigger_device);
-      if (trigger_device != owner) {
-        post(all_released, event_type::single, trigger_device);
+      if (regrab) {
+        post(disconnect, event_type::single, trigger_device);
+        post(reconnect, event_type::single, trigger_device);
+      } else {
+        post(b, event_type::key_up, trigger_device);
+        if (trigger_device != owner) {
+          post(all_released, event_type::single, trigger_device);
+        }
       }
       expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
       expect(std::ranges::none_of(output->get_entries(),
@@ -596,7 +607,6 @@ void run_manipulator_manager_test() {
       }
     }
 
-    const auto disconnect = event::make_device_ungrabbed_event();
     for (auto disconnected_device : {trigger, owner}) {
       output->clear_events();
       post(a, event_type::key_down, owner);
