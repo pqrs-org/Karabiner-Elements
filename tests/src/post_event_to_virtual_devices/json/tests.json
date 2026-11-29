@@ -432,6 +432,12 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_after_key_up_5_result.json"
     },
     {
+        "description": "the older press does not cancel a held-down action started by another device",
+        "rules": ["json/rules/to_if_held_down.json"],
+        "input_event_queue": "json/test_cases/to_if_held_down_other_device_key_up_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_held_down_other_device_key_up_result.json"
+    },
+    {
         "description": "to_if_held_down_1 (canceled by self)",
         "rules": ["json/rules/to_if_held_down.json"],
         "input_event_queue": "json/test_cases/to_if_held_down_1_input.jsonc",
@@ -1034,6 +1040,12 @@
         "rules": ["json/rules/simultaneous_secure_input.json"],
         "input_event_queue": "json/test_cases/simultaneous_secure_input_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_secure_input_result.json"
+    },
+    {
+        "description": "a disconnected device cannot complete a pending simultaneous match",
+        "rules": ["json/rules/simultaneous_secure_input.json"],
+        "input_event_queue": "json/test_cases/simultaneous_device_ungrabbed_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_device_ungrabbed_result.json"
     },
     {
         "description": "simultaneous_1",

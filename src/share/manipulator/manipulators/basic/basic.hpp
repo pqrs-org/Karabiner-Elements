@@ -335,7 +335,7 @@ private:
     absolute_time_duration delay(0);
     post_key_up_output(input, condition_context, *match, session, delay, output);
     if (to_if_held_down_) {
-      to_if_held_down_->cancel();
+      to_if_held_down_->cancel(*match);
     }
     if (to_if_other_key_pressed_) {
       output_state.finish_replacement(*this, *match, input, delay, output);
@@ -377,16 +377,17 @@ private:
       if (end_time_stamp < entry.get_event_time_stamp().get_time_stamp()) {
         break;
       }
-      if (entry.get_event().get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started &&
+      const auto& event = entry.get_event();
+      if ((event.get_type() == event_queue::event::type::device_ungrabbed ||
+           event.get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started) &&
           std::ranges::any_of(from_events, [&](const auto& source) {
             return source.get_device_id() == entry.get_device_id();
           })) {
-        // Presses from this device cannot participate across Secure Event Input.
+        // Once a device stops delivering input, its presses cannot complete a pending match.
         input_ended = true;
         break;
       }
 
-      const auto& event = entry.get_event();
       switch (entry.get_event_type()) {
         case event_type::key_down:
           if (from_event_definition::test_event(event, from_)) {

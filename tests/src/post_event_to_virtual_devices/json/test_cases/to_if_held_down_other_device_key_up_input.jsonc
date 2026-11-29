@@ -1,0 +1,28 @@
+[
+    // Release the first F1 while the held-down timer for the second F1 is pending.
+    {
+        "device_id": 1,
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "f1" } },
+        "event_time_stamp": { "time_stamp": 10 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 2,
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "f1" } },
+        "event_time_stamp": { "time_stamp": 40 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "f1" } },
+        "event_time_stamp": { "time_stamp": 80 },
+        "event_type": "key_up"
+    },
+    { "action": "invoke_dispatcher", "time_stamp": 1000 },
+    {
+        "device_id": 2,
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "f1" } },
+        "event_time_stamp": { "time_stamp": 1010 },
+        "event_type": "key_up"
+    }
+]

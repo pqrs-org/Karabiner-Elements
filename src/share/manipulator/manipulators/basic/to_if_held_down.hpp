@@ -100,6 +100,12 @@ public:
     }
   }
 
+  void cancel(const pipeline_output_state::match& match) {
+    if (pending_action_ && pending_action_->match.lock().get() == &match) {
+      cancel();
+    }
+  }
+
   void cancel() {
     held_down_task_.cancel();
     pending_action_.reset();
