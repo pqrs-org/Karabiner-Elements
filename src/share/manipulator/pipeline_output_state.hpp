@@ -1046,11 +1046,6 @@ public:
   }
 
   [[nodiscard]] bool has_output_held_by_another_device(device_id device) const {
-    // Device 0 is used for the unconditional release on secure input.
-    if (device == device_id(0)) {
-      return false;
-    }
-
     const auto has_pending_output = [&](const match& value) {
       const auto& output = value.get_output();
       // A modifier tap can finish before the suppression that surrounded it.
@@ -1075,10 +1070,10 @@ public:
     return false;
   }
 
-  void handle_device_ungrabbed(const event_queue::entry& input, event_queue::queue& queue) {
+  void handle_device_input_ended(const event_queue::entry& input, event_queue::queue& queue) {
     const auto device = input.get_device_id();
     absolute_time_duration delay(0);
-    auto disconnect_output = [&](match& value, bool has_sources) {
+    auto end_output = [&](match& value, bool has_sources) {
       auto& output = value.get_output();
       std::erase_if(output.suppressed_mandatory_modifiers,
                     [&](const auto& suppression) {
@@ -1091,7 +1086,7 @@ public:
       }
 
       if (*owner == device) {
-        // The disconnect event releases this device's output downstream.
+        // The lifecycle event releases this device's output downstream.
         // Pending releases for output owned by another device still need to run.
         output.pending_key_ups.clear();
       }
@@ -1107,18 +1102,18 @@ public:
                     [&](const auto& value) {
                       value->erase_from_events_by_device_id(device);
                       const bool has_sources = !value->get_from_events().empty();
-                      disconnect_output(*value, has_sources);
+                      end_output(*value, has_sources);
                       if (auto replacement = value->get_replacement()) {
-                        // A replacement's trigger can disconnect independently of its
+                        // A replacement's trigger can end independently of its
                         // owner, whose remaining inputs still govern the output lifetime.
-                        disconnect_output(*replacement, has_sources);
+                        end_output(*replacement, has_sources);
                         if (!replacement->get_output_device_id()) {
                           (void)value->take_replacement();
                         } else if (std::ranges::any_of(replacement->get_from_events(),
                                                        [&](const auto& trigger) {
                                                          return trigger.get_device_id() == device;
                                                        })) {
-                          // Ungrabbing ends the trigger press just as its key_up would.
+                          // Losing the input ends the trigger press just as its key_up would.
                           replacement->mark_trigger_released();
                         }
                       }

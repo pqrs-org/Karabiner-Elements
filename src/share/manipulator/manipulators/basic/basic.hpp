@@ -244,6 +244,7 @@ public:
                 std::chrono::milliseconds simultaneous_threshold_milliseconds(parameters_->get_basic_simultaneous_threshold_milliseconds());
                 auto end_time_stamp = front_input_event.get_event_time_stamp().get_time_stamp() +
                                       pqrs::osx::chrono::make_absolute_time_duration(simultaneous_threshold_milliseconds);
+                bool input_ended = false;
 
                 for (const auto& entry : input_event_queue.get_entries()) {
                   if (!is_target) {
@@ -255,6 +256,16 @@ public:
                   }
 
                   if (end_time_stamp < entry.get_event_time_stamp().get_time_stamp()) {
+                    break;
+                  }
+
+                  if (entry.get_event().get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started &&
+                      std::ranges::any_of(from_events,
+                                          [&](const auto& source) {
+                                            return source.get_device_id() == entry.get_device_id();
+                                          })) {
+                    // A CGEventTap press cannot take part in a simultaneous match across Secure Event Input.
+                    input_ended = true;
                     break;
                   }
 
@@ -364,7 +375,7 @@ public:
                                       pqrs::osx::chrono::make_absolute_time_duration(simultaneous_threshold_milliseconds));
                     front_input_event.get_event_time_stamp().set_input_delay_duration(d);
 
-                    if (now < front_input_event.get_event_time_stamp().make_time_stamp_with_input_delay()) {
+                    if (!input_ended && now < front_input_event.get_event_time_stamp().make_time_stamp_with_input_delay()) {
 
                       // We need to stop keyboard repeat when needs_wait_until_time_stamp.
                       //
@@ -403,7 +414,7 @@ public:
                       return manipulate_result::needs_wait_until_time_stamp;
 
                     } else {
-                      if (!found) {
+                      if (input_ended || !found) {
                         is_target = false;
                       }
                     }
@@ -609,15 +620,15 @@ public:
                                                                   event_queue::queue& output_event_queue) override {
   }
 
+  void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& front_input_event,
+                                                             event_queue::queue&) override {
+    cancel_pending_actions_for_device(front_input_event.get_device_id());
+  }
+
   void handle_device_ungrabbed_event(device_id device_id,
                                      const event_queue::queue& output_event_queue,
                                      absolute_time_point time_stamp) override {
-    if (to_if_held_down_) {
-      to_if_held_down_->cancel_for_device(device_id);
-    }
-    if (to_delayed_action_) {
-      to_delayed_action_->cancel_for_device(device_id);
-    }
+    cancel_pending_actions_for_device(device_id);
   }
 
   void handle_pointing_device_event_from_event_tap(const event_queue::entry& front_input_event,
@@ -653,6 +664,15 @@ public:
   }
 
 private:
+  void cancel_pending_actions_for_device(device_id device_id) {
+    if (to_if_held_down_) {
+      to_if_held_down_->cancel_for_device(device_id);
+    }
+    if (to_delayed_action_) {
+      to_delayed_action_->cancel_for_device(device_id);
+    }
+  }
+
   template <typename Predicate>
   [[nodiscard]] bool any_output_definition_matches(const Predicate& predicate) const {
     if (manipulator::any_event_definition_matches(predicate,

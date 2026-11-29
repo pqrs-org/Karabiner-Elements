@@ -22,6 +22,116 @@ int main() {
     helper = nullptr;
   };
 
+  "secure input releases CGEventTap output across pipeline stages"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    auto configuration = std::make_shared<core_configuration::core_configuration>();
+    auto first = std::make_shared<manipulator::manipulator_manager>();
+    auto second = std::make_shared<manipulator::manipulator_manager>();
+    auto final = std::make_shared<manipulator::manipulator_manager>();
+    first->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "a" },
+      "to": [{ "key_code": "b", "modifiers": ["left_shift"] }]
+    })"),
+                                 parameters);
+    first->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "simultaneous": [{ "key_code": "x" }, { "key_code": "y" }] },
+      "to": [{ "key_code": "z" }]
+    })"),
+                                 parameters);
+    second->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "b", "modifiers": { "optional": ["any"] } },
+      "to": [{ "key_code": "c" }]
+    })"),
+                                  parameters);
+    auto hid = std::make_shared<manipulator::manipulators::post_event_to_virtual_devices::post_event_to_virtual_devices>(
+        std::weak_ptr<console_user_server_peer>(),
+        std::weak_ptr<notification_message_manager>(),
+        std::weak_ptr<caps_lock_led_override_manager>());
+    final->push_back_manipulator(hid);
+
+    auto input = std::make_shared<queue>();
+    auto intermediate = std::make_shared<queue>();
+    auto output = std::make_shared<queue>();
+    auto posted = std::make_shared<queue>();
+    manipulator::manipulator_managers_connector connector;
+    connector.emplace_back_connection(first, input, intermediate);
+    connector.emplace_back_connection(second, intermediate, output);
+    connector.emplace_back_connection(final, output, posted);
+
+    absolute_time_point time_stamp(0);
+    const auto post = [&](const event& value, event_type type, device_id device) {
+      time_stamp += pqrs::osx::chrono::make_absolute_time_duration(std::chrono::milliseconds(1));
+      input->emplace_back_entry({
+          .device_id = device,
+          .event_time_stamp = event_time_stamp(time_stamp),
+          .event = value,
+          .event_type = type,
+          .original_event = value,
+      });
+      connector.manipulate(time_stamp,
+                           configuration);
+    };
+    const auto key = [](auto usage) {
+      return momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad, usage);
+    };
+    const auto a = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_a);
+    const auto c = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_c);
+    const auto d = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_d);
+    const auto x = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_x);
+    const auto shift = momentary_switch_event(modifier_flag::left_shift);
+    const auto secure_input = event::make_cgeventtap_fallback_secure_input_started_event();
+    expect(event::make_from_json(secure_input.to_json()) == secure_input);
+
+    // The transition also ends the wait for the second key of a simultaneous rule.
+    post(event(x), event_type::key_down, device_id(0));
+    expect(!input->empty());
+    post(secure_input, event_type::single, device_id(0));
+    expect(input->empty());
+
+    // Secure Event Input can swallow a's key_up. The HID queue still contains
+    // the first press, and a separate HID device keeps holding d across the reset.
+    post(event(d), event_type::key_down, device_id(1));
+    post(event(a), event_type::key_down, device_id(0));
+    post(secure_input, event_type::single, device_id(0));
+    for (const auto& queue : {intermediate, output, posted}) {
+      expect(!queue->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+    }
+    post(event(a), event_type::key_down, device_id(0));
+    post(event(a), event_type::key_up, device_id(0));
+    post(event(d), event_type::key_up, device_id(1));
+    // The normal Shift release is lazy and is synchronized by the HID device's all-released event.
+    post(event::make_device_keys_and_pointing_buttons_are_released_event(), event_type::single, device_id(1));
+
+    using key_transition = std::pair<momentary_switch_event, event_type>;
+    std::vector<key_transition> transitions;
+    for (const auto& event : hid->get_queue().get_events()) {
+      if (auto transition = event.get_posted_momentary_switch_event()) {
+        transitions.push_back(*transition);
+      }
+    }
+    const std::vector<key_transition> expected{
+        {x, event_type::key_down},
+        {x, event_type::key_up},
+        {d, event_type::key_down},
+        {shift, event_type::key_down},
+        {c, event_type::key_down},
+        {c, event_type::key_up},
+        {shift, event_type::key_up},
+        {shift, event_type::key_down},
+        {c, event_type::key_down},
+        {c, event_type::key_up},
+        {d, event_type::key_up},
+        {shift, event_type::key_up},
+    };
+    expect(transitions == expected) << nlohmann::json(hid->get_queue().get_events()).dump();
+  };
+
   "set_caps_lock_led"_test = [] {
     auto caps_lock_led_override_manager = std::make_shared<krbn::caps_lock_led_override_manager>();
     auto manipulator = std::make_shared<krbn::manipulator::manipulators::post_event_to_virtual_devices::post_event_to_virtual_devices>(

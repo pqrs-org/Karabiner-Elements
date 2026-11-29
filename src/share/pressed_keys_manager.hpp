@@ -33,21 +33,6 @@ public:
     return entries_.contains(value);
   }
 
-  std::vector<momentary_switch_event> make_entries_and_clear() {
-    std::lock_guard<std::mutex> lock(mutex_);
-
-    std::vector<momentary_switch_event> result;
-    result.reserve(entries_.size());
-
-    for (const auto& e : entries_) {
-      result.push_back(e);
-    }
-
-    entries_.clear();
-
-    return result;
-  }
-
   std::vector<momentary_switch_event> make_entries() const {
     std::lock_guard<std::mutex> lock(mutex_);
 

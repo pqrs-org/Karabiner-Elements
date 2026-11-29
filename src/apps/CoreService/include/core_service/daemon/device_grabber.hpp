@@ -414,25 +414,15 @@ public:
             // As a result, for keys that were pressed before entering secure event input, we cannot receive key_up,
             // and key repeat can continue unexpectedly.
             //
-            // Therefore, when using CGEventTap, we must release all keys pressed on the virtual device
-            // when secure event input becomes enabled.
+            // Let the pipeline end the affected CGEventTap presses and release their virtual HID output.
 
-            if (!cgeventtap_fallback_enabled_) {
+            if (!enabled || !cgeventtap_fallback_enabled_) {
               return;
             }
 
-            if (enabled) {
-              logger::get_logger()->info("secure event input is enabled: release all pressed keys");
-              post_device_keys_and_pointing_buttons_are_released_event();
-              physical_pressed_momentary_switch_events_.clear();
-
-              if (post_event_to_virtual_devices_manipulator_) {
-                post_event_to_virtual_devices_manipulator_->get_key_event_dispatcher().clear_pressed_modifier_flags();
-
-                post_event_to_virtual_devices_manipulator_->async_release_virtual_hid_keyboard_pressed_keys(
-                    virtual_hid_device_service_client_);
-              }
-            }
+            logger::get_logger()->info("secure event input is enabled: release pressed CGEventTap keys");
+            physical_pressed_momentary_switch_events_.erase(device_id(0));
+            post_cgeventtap_fallback_secure_input_started_event();
           });
         },
         [this] {
@@ -880,8 +870,8 @@ private:
     krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
   }
 
-  void post_device_keys_and_pointing_buttons_are_released_event() {
-    auto event = event_queue::event::make_device_keys_and_pointing_buttons_are_released_event();
+  void post_cgeventtap_fallback_secure_input_started_event() {
+    auto event = event_queue::event::make_cgeventtap_fallback_secure_input_started_event();
     event_queue::entry entry({
         .device_id = device_id(0),
         .event_time_stamp = event_queue::event_time_stamp(pqrs::osx::chrono::mach_absolute_time_point()),

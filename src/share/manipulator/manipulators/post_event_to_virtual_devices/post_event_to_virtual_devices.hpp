@@ -236,6 +236,7 @@ public:
         case event_queue::event::type::sticky_modifier:
         case event_queue::event::type::caps_lock_modifier:
         case event_queue::event::type::device_keys_and_pointing_buttons_are_released:
+        case event_queue::event::type::cgeventtap_fallback_secure_input_started:
         case event_queue::event::type::device_grabbed:
         case event_queue::event::type::device_ungrabbed:
         case event_queue::event::type::caps_lock_state_changed:
@@ -267,6 +268,16 @@ public:
 
   [[nodiscard]] bool uses_caps_lock_led_override() const override {
     return false;
+  }
+
+  void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& front_input_event,
+                                                             event_queue::queue& output_event_queue) override {
+    // Release CGEventTap keys in queue order, including keys whose reports are still pending.
+    key_event_dispatcher_.dispatch_key_up_events_by_device_id(front_input_event.get_device_id(),
+                                                              queue_,
+                                                              front_input_event.get_event_time_stamp().get_time_stamp());
+    handle_device_keys_and_pointing_buttons_are_released_event(front_input_event,
+                                                               output_event_queue);
   }
 
   void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry& front_input_event,
@@ -394,53 +405,6 @@ public:
 
   void clear_virtual_hid_keyboard_pressed_keys() {
     virtual_hid_keyboard_pressed_keys_manager_->clear();
-  }
-
-  // When the CGEventTap fallback is enabled, Secure Event Input prevents
-  // CGEventTap from receiving keyboard events. If Secure Event Input begins
-  // while a key is held, its key_up may therefore be lost and the corresponding
-  // virtual HID key can remain pressed. Since we cannot know which key_up events
-  // will be lost, release every key currently tracked as pressed.
-  void async_release_virtual_hid_keyboard_pressed_keys(std::weak_ptr<pqrs::karabiner::driverkit::virtual_hid_device_service::client> weak_virtual_hid_device_service_client) {
-    auto pressed_keys = virtual_hid_keyboard_pressed_keys_manager_->make_entries_and_clear();
-    if (pressed_keys.empty()) {
-      return;
-    }
-
-    enqueue_to_dispatcher(
-        [this, pressed_keys, weak_virtual_hid_device_service_client] {
-          auto time_stamp = pqrs::osx::chrono::mach_absolute_time_point();
-
-          for (const auto& e : pressed_keys) {
-            if (!e.valid()) {
-              continue;
-            }
-
-            // Secure Event Input does not prevent CGEventTap from receiving
-            // pointing events, so pointing button-up events are not lost and
-            // must not be synthesized here as virtual HID keyboard key events.
-            if (e.pointing_button()) {
-              continue;
-            }
-
-            // Logitech HID++ buttons are input-only logical events with no
-            // virtual HID representation, so they should never be registered
-            // in virtual_hid_keyboard_pressed_keys_manager_. Exclude them
-            // defensively in case one reaches the manager unexpectedly.
-            if (e.logitech_hidpp_button()) {
-              continue;
-            }
-
-            queue_.emplace_back_key_event(e.get_usage_pair(),
-                                          event_type::key_up,
-                                          time_stamp);
-          }
-
-          key_event_dispatcher_.clear();
-
-          queue_.async_post_events(weak_virtual_hid_device_service_client,
-                                   weak_console_user_server_peer_);
-        });
   }
 
   [[nodiscard]] const queue& get_queue() const {

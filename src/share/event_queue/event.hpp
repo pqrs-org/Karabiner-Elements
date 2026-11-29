@@ -34,6 +34,7 @@ public:
     stop_keyboard_repeat,
     // virtual events (passive)
     device_keys_and_pointing_buttons_are_released,
+    cgeventtap_fallback_secure_input_started,
     device_grabbed,
     device_ungrabbed,
     caps_lock_state_changed,
@@ -229,6 +230,7 @@ public:
 
       case type::stop_keyboard_repeat:
       case type::device_keys_and_pointing_buttons_are_released:
+      case type::cgeventtap_fallback_secure_input_started:
       case type::device_grabbed:
       case type::device_ungrabbed:
       case type::pointing_device_event_from_event_tap:
@@ -326,6 +328,10 @@ public:
 
   static event make_device_keys_and_pointing_buttons_are_released_event() {
     return make_virtual_event(type::device_keys_and_pointing_buttons_are_released);
+  }
+
+  static event make_cgeventtap_fallback_secure_input_started_event() {
+    return make_virtual_event(type::cgeventtap_fallback_secure_input_started);
   }
 
   static event make_device_grabbed_event(pqrs::not_null_shared_ptr_t<device_properties> device_properties) {
@@ -534,6 +540,7 @@ private:
       TO_C_STRING(software_function);
       TO_C_STRING(stop_keyboard_repeat);
       TO_C_STRING(device_keys_and_pointing_buttons_are_released);
+      TO_C_STRING(cgeventtap_fallback_secure_input_started);
       TO_C_STRING(device_grabbed);
       TO_C_STRING(device_ungrabbed);
       TO_C_STRING(caps_lock_state_changed);
@@ -571,6 +578,7 @@ private:
     TO_TYPE(software_function);
     TO_TYPE(stop_keyboard_repeat);
     TO_TYPE(device_keys_and_pointing_buttons_are_released);
+    TO_TYPE(cgeventtap_fallback_secure_input_started);
     TO_TYPE(device_grabbed);
     TO_TYPE(device_ungrabbed);
     TO_TYPE(caps_lock_state_changed);
