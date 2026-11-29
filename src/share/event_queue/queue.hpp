@@ -215,8 +215,8 @@ public:
       const output_press_id& id,
       const modifier_suppression_id& suppression_id) const {
     return modifier_state_manager_.is_deferred_modifier_release_suspended(origin,
-                                                                           id,
-                                                                           suppression_id);
+                                                                          id,
+                                                                          suppression_id);
   }
 
   [[nodiscard]] bool modifier_suppression_changes_press(const entry& entry) const {
@@ -266,6 +266,21 @@ public:
 
   void increase_time_stamp_delay(absolute_time_duration value) {
     time_stamp_delay_ += value;
+  }
+
+  enum class output_time_stamp_position {
+    last_output,
+    next_output,
+  };
+
+  // Output writers increment their local offset after each event.
+  void advance_time_stamp_delay(absolute_time_duration next_output_offset,
+                                output_time_stamp_position position) {
+    if (next_output_offset > absolute_time_duration(0)) {
+      increase_time_stamp_delay(position == output_time_stamp_position::last_output
+                                    ? next_output_offset - absolute_time_duration(1)
+                                    : next_output_offset);
+    }
   }
 
   void sort_events() {

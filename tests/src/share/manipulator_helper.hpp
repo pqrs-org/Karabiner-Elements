@@ -215,8 +215,8 @@ public:
               input_presses.erase_device(parameters.device_id);
             }
             if (auto press = input_presses.track(parameters.device_id,
-                                                  parameters.event,
-                                                  parameters.event_type)) {
+                                                 parameters.event,
+                                                 parameters.event_type)) {
               if (auto* modifier = std::get_if<event_queue::output_only_modifier_event>(&parameters.output_press)) {
                 modifier->output_press_id = *press;
               } else {

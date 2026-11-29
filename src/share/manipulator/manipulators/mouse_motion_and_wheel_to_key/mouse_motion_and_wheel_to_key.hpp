@@ -421,10 +421,10 @@ private:
       {
         const auto press = std::make_shared<const event_queue::output_press>();
         pipeline_output_state::scoped_modifier_snapshot modifiers(window.output_modifiers,
-                                                                    time_stamp,
-                                                                    delay,
-                                                                    queue,
-                                                                    press);
+                                                                  time_stamp,
+                                                                  delay,
+                                                                  queue,
+                                                                  press);
 
         const pipeline_output_state::modifier_output_context context{
             .device_id = window.condition_context.device_id,
@@ -440,7 +440,7 @@ private:
         }
       }
 
-      queue.increase_time_stamp_delay(delay);
+      queue.advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::next_output);
       krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
       return emitted;
     };

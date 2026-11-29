@@ -70,7 +70,7 @@ public:
                                pqrs::osx::system_preferences::properties,                // For system_preferences_properties_changed
                                virtual_hid_devices_state,                                // For virtual_hid_devices_state_changed
                                released_device_output,                                   // For device_keys_and_pointing_buttons_are_released
-                               std::optional<momentary_switch_event>,                   // For type::pointing_device_event_from_event_tap
+                               std::optional<momentary_switch_event>,                    // For type::pointing_device_event_from_event_tap
                                std::monostate>;                                          // For virtual events
 
   event() = default;

@@ -3,9 +3,11 @@
 #include "event_queue/input_press_tracker.hpp"
 #include "manipulator/manipulators/nop.hpp"
 #include <algorithm>
+#include <array>
 #include <boost/ut.hpp>
 #include <numeric>
 #include <pqrs/gsl.hpp>
+#include <tuple>
 
 void run_manipulator_manager_test() {
   using namespace boost::ut;
@@ -218,6 +220,105 @@ void run_manipulator_manager_test() {
     }
   };
 
+  "simultaneous matching respects Secure Input and the key-up deadline"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    const auto a = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
+    const auto b = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_b));
+    const auto c = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_c));
+    const auto configuration = std::make_shared<core_configuration::core_configuration>();
+    const auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    const auto time_stamp = absolute_time_point(100);
+
+    for (bool secure_input_started : {false, true}) {
+      manipulator::manipulator_manager manager;
+      manager.push_back_manipulator(nlohmann::json::parse(R"({
+        "type": "basic",
+        "from": {
+          "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }],
+          "simultaneous_options": { "key_up_order": "strict" }
+        },
+        "to": [{ "key_code": "c" }]
+      })"),
+                                    parameters);
+      auto input = std::make_shared<queue>();
+      auto output = std::make_shared<queue>();
+      const auto enqueue = [&](const event& event, event_type type) {
+        input->emplace_back_entry({
+            .device_id = device_id(1),
+            .event_time_stamp = event_time_stamp(time_stamp),
+            .event = event,
+            .event_type = type,
+        });
+      };
+      enqueue(a, event_type::key_down);
+      if (secure_input_started) {
+        enqueue(event::make_cgeventtap_fallback_secure_input_started_event(), event_type::single);
+      }
+      enqueue(b, event_type::key_down);
+
+      if (secure_input_started) {
+        expect(manager.manipulate(input, output, time_stamp, configuration));
+        expect(std::ranges::equal(output->get_entries(), std::array{a}, {}, &entry::get_event));
+      } else {
+        expect(!manager.manipulate(input, output, time_stamp, configuration));
+        expect(input->get_entries().size() == 2_u);
+        expect(std::ranges::equal(output->get_entries(), std::array{event::make_stop_keyboard_repeat_event()}, {}, &entry::get_event));
+        const auto deadline = input->get_front_event().get_event_time_stamp().make_time_stamp_with_input_delay();
+        expect(deadline > time_stamp);
+        output->clear_events();
+        expect(manager.manipulate(input, output, deadline, configuration));
+        expect(std::ranges::equal(output->get_entries(), std::array{c}, {}, &entry::get_event));
+      }
+    }
+  };
+
+  "basic output can share its last time stamp with the next input"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    auto manager = std::make_shared<manipulator::manipulator_manager>();
+    auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    manager->push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
+      "to": [{ "key_code": "b", "repeat": false }]
+    })"),
+                                   parameters);
+    auto input = std::make_shared<queue>();
+    auto output = std::make_shared<queue>();
+    auto configuration = std::make_shared<core_configuration::core_configuration>();
+    const auto key = [](auto usage) {
+      return event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad, usage));
+    };
+    const auto a = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_a);
+    const auto b = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_b);
+    const auto c = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_c);
+    const auto time_stamp = absolute_time_point(100);
+    for (const auto& event : {a, c}) {
+      input->emplace_back_entry({
+          .device_id = device_id(1),
+          .event_time_stamp = event_time_stamp(time_stamp),
+          .event = event,
+      });
+    }
+    expect(manager->manipulate(input, output, time_stamp, configuration));
+    expect(manager->manipulate(input, output, time_stamp, configuration));
+
+    const std::vector expected{
+        std::tuple{b, event_type::key_down, time_stamp},
+        std::tuple{b, event_type::key_up, time_stamp + absolute_time_duration(1)},
+        std::tuple{c, event_type::key_down, time_stamp + absolute_time_duration(1)},
+    };
+    expect(std::ranges::equal(output->get_entries(), expected, {}, [](const auto& entry) {
+      return std::tuple{entry.get_event(), entry.get_event_type(), entry.get_event_time_stamp().get_time_stamp()};
+    }));
+  };
+
   "early key ups follow rule order and match order"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;
@@ -279,6 +380,8 @@ void run_manipulator_manager_test() {
     expect(std::ranges::all_of(output.get_entries(), [](const auto& entry) {
       return entry.get_event_type() == event_type::key_up;
     }));
+    output.push_back_entry(input);
+    expect(output.get_entries().back().get_event_time_stamp().get_time_stamp() == absolute_time_point(3));
   };
 
   "release independently generated modifiers with the same key and source"_test = [] {
@@ -797,7 +900,7 @@ void run_manipulator_manager_test() {
 
     const event shift(momentary_switch_event{modifier_flag::left_shift});
     const event button(momentary_switch_event(pqrs::hid::usage_page::button,
-                                               pqrs::hid::usage::button::button_1));
+                                              pqrs::hid::usage::button::button_1));
     for (const auto& key : {shift, button}) {
       const auto first = pipeline_output_state::make_key_output_press(key, {}, {});
       const auto second = pipeline_output_state::make_key_output_press(key, {}, {});
@@ -882,10 +985,10 @@ void run_manipulator_manager_test() {
     absolute_time_duration delay(0);
     {
       pipeline_output_state::scoped_modifier_snapshot scoped(snapshot,
-                                                                time_stamp,
-                                                                delay,
-                                                                output,
-                                                                press);
+                                                             time_stamp,
+                                                             delay,
+                                                             output,
+                                                             press);
       expect(output.get_output_modifier_flag_manager().is_pressed(modifier));
       expect(!output.empty() && output.get_entries().back().get_output_press_id() == press);
     }

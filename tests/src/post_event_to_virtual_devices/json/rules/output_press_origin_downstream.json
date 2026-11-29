@@ -1,7 +1,10 @@
 [
     {
         "type": "basic",
-        "from": { "pointing_button": "button1", "modifiers": { "mandatory": ["shift"] } },
+        "from": {
+            "pointing_button": "button1",
+            "modifiers": { "mandatory": ["shift"] }
+        },
         "to": [{ "key_code": "e" }]
     },
     {
@@ -11,7 +14,10 @@
     },
     {
         "type": "basic",
-        "from": { "key_code": "left_option", "modifiers": { "mandatory": ["shift"] } },
+        "from": {
+            "key_code": "left_option",
+            "modifiers": { "mandatory": ["shift"] }
+        },
         "to": [{ "key_code": "g" }]
     },
     {

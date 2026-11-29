@@ -796,8 +796,8 @@ public:
                                delay,
                                queue);
     const auto context = modifier_output_context::from_entry(input,
-                                                              delay,
-                                                              queue);
+                                                             delay,
+                                                             queue);
     post_mandatory_modifier_change(value,
                                    event_type::key_down,
                                    context);
@@ -1231,9 +1231,7 @@ private:
         ++it;
       }
     }
-    if (delay > absolute_time_duration(0)) {
-      queue.increase_time_stamp_delay(delay);
-    }
+    queue.advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::next_output);
   }
 
 public:
@@ -1329,15 +1327,13 @@ public:
                                    replacement->is_pending_replacement_trigger(input));
         }
       }
-      if (delay > absolute_time_duration(0)) {
-        queue.increase_time_stamp_delay(delay);
-      }
+      queue.advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::next_output);
     }
   }
 
 private:
   [[nodiscard]] static bool belongs_to_same_output(const event_queue::entry& input,
-                                                  const pending_key_up& key_up) {
+                                                   const pending_key_up& key_up) {
     const auto pending_origin = event_queue::associated_output_press(event_queue::get_output_press_id(key_up.event.output_press));
     const auto input_origin = input.get_associated_output_press_id();
     return pending_origin && has_output_press_origin(input_origin, pending_origin);

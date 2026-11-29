@@ -1,5 +1,5 @@
-#include "test.hpp"
 #include "event_queue/input_press_tracker.hpp"
+#include "test.hpp"
 #include <boost/ut.hpp>
 
 namespace {
@@ -690,7 +690,6 @@ void run_event_queue_test() {
           pqrs::hid::usage_pair(pqrs::hid::usage_page::button,
                                 pqrs::hid::usage::button::button_2)));
     }
-
   };
 
   "needs_swap"_test = [] {
