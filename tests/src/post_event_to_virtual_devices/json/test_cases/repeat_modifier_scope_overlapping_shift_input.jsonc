@@ -1,0 +1,40 @@
+[
+    // Hold physical Left Shift while 1 generates another Left Shift.
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 10 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "1" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 80 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "1" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 140 },
+        "event_type": "key_up"
+    },
+    // Physical Left Shift still applies to the next key.
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 180 },
+        "event_type": "key_down"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 220 },
+        "event_type": "key_up"
+    },
+    {
+        "device_id": 1,
+        "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
+        "event_time_stamp": { "time_stamp": 260 },
+        "event_type": "key_up"
+    }
+]

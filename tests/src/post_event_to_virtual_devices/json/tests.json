@@ -693,6 +693,15 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_optional_shift_tap_then_variable_result.json"
     },
     {
+        "description": "release optional generated Shift after a downstream tap followed by a shell command",
+        "rules": [
+            "json/rules/repeat_modifier_scope_source.json",
+            "json/rules/repeat_modifier_scope_optional_shift_tap_then_shell_command.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_optional_shift_tap_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_optional_shift_tap_then_shell_command_result.json"
+    },
+    {
         "description": "release optional generated Shift after a downstream tap followed by vk_none",
         "rules": [
             "json/rules/repeat_modifier_scope_source.json",
@@ -709,6 +718,24 @@
         ],
         "input_event_queue": "json/test_cases/repeat_modifier_scope_mandatory_shift_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_mandatory_shift_result.json"
+    },
+    {
+        "description": "suppress mandatory Shift when both physical and generated presses hold it",
+        "rules": [
+            "json/rules/repeat_modifier_scope_source.json",
+            "json/rules/repeat_modifier_scope_mandatory_shift.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_overlapping_shift_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_overlapping_shift_result.json"
+    },
+    {
+        "description": "suppress one mandatory Shift count when two devices hold Left Shift",
+        "rules": [
+            "json/rules/repeat_modifier_scope_source.json",
+            "json/rules/repeat_modifier_scope_mandatory_shift.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_two_devices_shift_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_two_devices_shift_result.json"
     },
     {
         "description": "carry optional generated Shift without restoring mandatory generated Control",

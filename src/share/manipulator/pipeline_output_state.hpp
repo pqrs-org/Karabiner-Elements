@@ -308,6 +308,7 @@ private:
 
     struct mandatory_modifier_key_up final {
       event_queue::output_press_origin origin;
+      bool regular;
       event_queue::output_press_ids release_ids;
       std::vector<event_queue::output_press_id> untracked_presses;
       event_queue::modifier_suppression_id suppression_id;
@@ -561,12 +562,14 @@ public:
     }
 
     [[nodiscard]] std::optional<bool> tap_completion() const {
-      auto key = event.get_if<momentary_switch_event>();
-      // A variable update or vk_none leaves the preceding tap complete.
-      if (event.get_type() == event_queue::event::type::set_variable || (key && !key->valid())) {
-        return std::nullopt;
+      if (auto key = event.get_if<momentary_switch_event>(); key && key->valid()) {
+        return !keeps_key_pressed() && !is_modifier();
       }
-      return !keeps_key_pressed() && key && !is_modifier();
+      if (event.get_if<mouse_key>() || event.get_type() == event_queue::event::type::sticky_modifier) {
+        return false;
+      }
+      // Actions such as shell commands and variable updates leave the preceding tap complete.
+      return std::nullopt;
     }
 
     [[nodiscard]] accompanying_modifier_policy accompanying_modifiers() const {
@@ -634,22 +637,19 @@ private:
 
   static void post_live_mandatory_modifier_change(
       modifier_flag modifier,
-      bool generated,
       event_type type,
       const modifier_output_context& context,
       const output::mandatory_modifier_key_up& change) {
     // Use the origin of the suppression, even when a different input releases it.
     auto source_context = context;
     source_context.device_id = change.origin.device_id;
-    const auto post = [&](const event_queue::output_press_id& press) {
-      post_modifier(momentary_switch_event(modifier), type, source_context, make_output_press_event(press, generated));
-    };
-
-    if (change.release_ids.empty() && change.untracked_presses.empty()) {
-      post(change.origin.output_press_id);
+    if (change.regular) {
+      // Suppress and restore one regular press. If multiple devices hold the
+      // same modifier, the remaining presses keep it active during suppression.
+      post_modifier(momentary_switch_event(modifier), type, source_context, change.origin.output_press_id);
     }
     for (const auto& press : change.untracked_presses) {
-      post(press);
+      post_modifier(momentary_switch_event(modifier), type, source_context, make_output_press_event(press, true));
     }
     for (const auto& release_id : change.release_ids) {
       if (type == event_type::key_up ||
@@ -676,11 +676,11 @@ public:
     }
 
     for (auto modifier : modifiers) {
-      const bool generated = output.generated_modifiers.contains(modifier);
       output::mandatory_modifier_key_up change{
           .origin = {.device_id = context.device_id, .output_press_id = context.output_press_id},
+          .regular = context.queue.get_regular_matching_modifier_flag_manager().is_pressed(modifier),
       };
-      if (generated) {
+      if (output.generated_modifiers.contains(modifier)) {
         for (const auto& press : context.queue.capture_output_only_modifier_presses({modifier}, change.origin)) {
           if (press.release_id) {
             if (auto release = press.release_id->lock()) {
@@ -690,16 +690,15 @@ public:
             change.untracked_presses.push_back(press.origin.output_press_id);
           }
         }
-        if (change.release_ids.empty() && change.untracked_presses.empty()) {
-          // Another press may still hold this modifier after this press has released it.
-          continue;
-        }
         if (!change.release_ids.empty()) {
           change.suppression_id = std::make_shared<const event_queue::modifier_suppression>();
         }
       }
+      if (!change.regular && change.release_ids.empty() && change.untracked_presses.empty()) {
+        continue;
+      }
       output.suppressed_mandatory_modifiers.emplace(modifier, change);
-      post_live_mandatory_modifier_change(modifier, generated, event_type::key_up, context, change);
+      post_live_mandatory_modifier_change(modifier, event_type::key_up, context, change);
     }
   }
 
@@ -714,8 +713,7 @@ public:
 
     for (auto modifier : modifiers) {
       auto change = output.suppressed_mandatory_modifiers.extract(modifier);
-      post_live_mandatory_modifier_change(
-          modifier, output.generated_modifiers.contains(modifier), event_type::key_down, context, change.mapped());
+      post_live_mandatory_modifier_change(modifier, event_type::key_down, context, change.mapped());
     }
   }
 
