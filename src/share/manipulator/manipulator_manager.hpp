@@ -141,6 +141,9 @@ public:
                 if (manipulator_store_->output_state.already_manipulated(front_input_event)) {
                   front_input_event.set_validity(validity::invalid);
                   skip = true;
+                } else {
+                  manipulator_store_->output_state.handle_replacement_trigger(front_input_event,
+                                                                              *output_event_queue);
                 }
               }
 

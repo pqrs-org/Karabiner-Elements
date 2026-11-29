@@ -324,6 +324,21 @@ public:
                                  });
     }
 
+    template <typename Predicate>
+    void post_early_key_ups(const event_queue::event_time_stamp& time_stamp,
+                            absolute_time_duration& delay,
+                            event_queue::queue& queue,
+                            Predicate select) {
+      std::erase_if(pending_key_ups,
+                    [&](const auto& key_up) {
+                      if (key_up.timing != release_timing::before_unrelated_output || !select(key_up)) {
+                        return false;
+                      }
+                      key_up.post(time_stamp, delay, queue, release_timing::before_unrelated_output);
+                      return true;
+                    });
+    }
+
     void post_key_ups(const event_queue::event_time_stamp& time_stamp,
                       absolute_time_duration& delay,
                       event_queue::queue& queue) {
@@ -404,6 +419,14 @@ public:
       return replacement_.get();
     }
 
+    [[nodiscard]] bool get_trigger_released() const {
+      return trigger_released_;
+    }
+
+    void mark_trigger_released() {
+      trigger_released_ = true;
+    }
+
     void set_replacement(std::unique_ptr<match> replacement) {
       replacement_ = std::move(replacement);
     }
@@ -420,6 +443,7 @@ public:
     absolute_time_point key_down_time_stamp_;
     std::optional<device_id> output_device_id_;
     bool halted_{false};
+    bool trigger_released_{false};
   };
 
   // Apply a saved snapshot after any early releases, then balance its changes
@@ -947,6 +971,80 @@ public:
     return value;
   }
 
+  // Track the press that triggered a replacement. After its key_up, a new
+  // press with the same device ID and original event can release the
+  // replacement's modifiers before rule matching. This applies to keys that
+  // interrupt repeat and pointing buttons, and releases only modifiers
+  // eligible for early release.
+  //
+  // ## Rules handled here
+  //
+  // - basic with an active replacement started by to_if_other_key_pressed
+  //
+  // ## Examples
+  //
+  // {
+  //   "type": "basic",
+  //   "from": { "key_code": "a" },
+  //   "to": [{ "key_code": "a" }],
+  //   "to_if_other_key_pressed": [{
+  //     "other_keys": [{ "key_code": "b" }],
+  //     "to": [{ "key_code": "c", "modifiers": ["left_shift"] }]
+  //   }]
+  // }
+  //
+  // While a is held, the first b press starts the replacement. Releasing b
+  // lets c keep repeating. Pressing b again releases Shift before b is
+  // processed. Releasing a ends the replacement.
+  //
+  // {
+  //   "type": "basic",
+  //   "from": { "key_code": "x" },
+  //   "to": [{ "key_code": "y", "modifiers": ["left_shift"] }]
+  // }
+  //
+  // The manager also calls this before evaluating the rule above. This
+  // function skips its match because it has no replacement. The ordinary x
+  // key_up path releases y and Shift.
+  void handle_replacement_trigger(const event_queue::entry& input, event_queue::queue& queue) {
+    const auto type = input.get_event_type();
+    const auto key = input.get_event().get_if<momentary_switch_event>();
+    if (!key || type == event_type::single || input.get_modifier_suppression_id() ||
+        (type == event_type::key_down && !key->interrupts_key_repeat() && !key->pointing_button())) {
+      return;
+    }
+
+    const manipulators::from_event source(input);
+    for (const auto& [order, matches] : matches_) {
+      absolute_time_duration delay(0);
+      for (const auto& value : matches) {
+        auto replacement = value->get_replacement();
+        if (!replacement) {
+          continue;
+        }
+
+        if (type == event_type::key_up) {
+          if (replacement->from_event_exists(source)) {
+            replacement->mark_trigger_released();
+          }
+        } else if (replacement->get_trigger_released() &&
+                   std::ranges::any_of(replacement->get_from_events(),
+                                       [&](const auto& trigger) {
+                                         return trigger.get_device_id() == source.get_device_id() &&
+                                                trigger.get_original_event() == source.get_original_event();
+                                       })) {
+          replacement->get_output().post_early_key_ups(input.get_event_time_stamp(),
+                                                       delay,
+                                                       queue,
+                                                       [](const auto&) { return true; });
+        }
+      }
+      if (delay > absolute_time_duration(0)) {
+        queue.increase_time_stamp_delay(delay);
+      }
+    }
+  }
+
   [[nodiscard]] bool has_output_held_by_another_device(device_id device) const {
     // Device 0 is used for the unconditional release on secure input.
     if (device == device_id(0)) {
@@ -1082,27 +1180,23 @@ public:
                  source.get_original_event() == input.get_original_event();
         };
         const bool same_source = excludes_same_origin && std::ranges::any_of(output.sources, same_origin);
-        std::erase_if(output.pending_key_ups,
-                      [&](const auto& key_up) {
-                        if (key_up.timing != release_timing::before_unrelated_output) {
-                          return false;
-                        }
-                        // A replacement can be triggered by another device but emit on the
-                        // device that owns the held key. Match that emitted origin too.
-                        const bool same_output = same_source ||
-                                                 (is_replacement && excludes_same_origin &&
-                                                  key_up.event.device_id == input.get_device_id() &&
-                                                  key_up.event.original_event == input.get_original_event());
-                        if (same_output && scope == deferred_modifier_key_up_event_scope::except_front_input_event) {
-                          return false;
-                        }
-                        if ((same_output || scope == deferred_modifier_key_up_event_scope::selected_releases) &&
-                            !filter.release_ids.contains(key_up.event.deferred_modifier_release_id)) {
-                          return false;
-                        }
-                        key_up.post(input.get_event_time_stamp(), delay, queue, release_timing::before_unrelated_output);
-                        return true;
-                      });
+        output.post_early_key_ups(
+            input.get_event_time_stamp(),
+            delay,
+            queue,
+            [&](const auto& key_up) {
+              // A replacement can be triggered by another device but emit on the
+              // device that owns the held key. Match that emitted origin too.
+              const bool same_output = same_source ||
+                                       (is_replacement && excludes_same_origin &&
+                                        key_up.event.device_id == input.get_device_id() &&
+                                        key_up.event.original_event == input.get_original_event());
+              if (same_output && scope == deferred_modifier_key_up_event_scope::except_front_input_event) {
+                return false;
+              }
+              return (!same_output && scope != deferred_modifier_key_up_event_scope::selected_releases) ||
+                     filter.release_ids.contains(key_up.event.deferred_modifier_release_id);
+            });
       };
       for (const auto& value : matches) {
         post_output_releases(value->get_output(), false);

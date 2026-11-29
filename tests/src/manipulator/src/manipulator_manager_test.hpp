@@ -543,6 +543,7 @@ void run_manipulator_manager_test() {
     };
     post(e, event_type::key_down, trigger);
     expect(!output->get_entries().empty() && released(output->get_entries().front(), shift));
+    post(e, event_type::key_up, trigger);
     post(a, event_type::key_up, owner);
 
     for (const auto& event : {shift, d}) {
@@ -553,6 +554,46 @@ void run_manipulator_manager_test() {
     }
     for (const auto& queue : {intermediate, output}) {
       expect(queue->get_output_modifier_flag_manager().active_modifier_flags_size() == 0_u);
+    }
+
+    // A second physical press of the original trigger is unrelated to the
+    // replacement, even when it shares the emitted device and original event.
+    const auto all_released = event::make_device_keys_and_pointing_buttons_are_released_event();
+    for (auto trigger_device : {trigger, owner}) {
+      output->clear_events();
+      post(a, event_type::key_down, owner);
+      post(b, event_type::key_down, trigger_device);
+      expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+
+      output->clear_events();
+      post(b, event_type::key_up, trigger_device);
+      if (trigger_device != owner) {
+        post(all_released, event_type::single, trigger_device);
+      }
+      expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+      expect(std::ranges::none_of(output->get_entries(),
+                                  [&](const auto& entry) {
+                                    return released(entry, shift) || released(entry, d);
+                                  }));
+
+      output->clear_events();
+      post(b, event_type::key_down, trigger_device);
+      const auto& entries = output->get_entries();
+      expect(entries.size() == 2_u);
+      if (entries.size() == 2) {
+        expect(released(entries.front(), shift) && !entries.front().get_lazy());
+        expect(entries.back().get_event() == b && entries.back().get_event_type() == event_type::key_down);
+      }
+      expect(!output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+
+      post(b, event_type::key_up, trigger_device);
+      post(a, event_type::key_up, owner);
+      for (const auto& event : {shift, d}) {
+        expect(std::ranges::count_if(entries,
+                                     [&](const auto& entry) {
+                                       return released(entry, event);
+                                     }) == 1);
+      }
     }
 
     const auto disconnect = event::make_device_ungrabbed_event();
