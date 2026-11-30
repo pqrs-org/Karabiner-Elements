@@ -409,8 +409,15 @@ private:
   }
 
   [[nodiscard]] hid_modifier_sync modifier_sync_for_event(const event_queue::entry& entry) const {
-    if (auto key = entry.get_event().get_if<momentary_switch_event>(); key && key->modifier_flag()) {
-      return entry.get_lazy() ? hid_modifier_sync::none : hid_modifier_sync::after_event;
+    if (auto key = entry.get_event().get_if<momentary_switch_event>()) {
+      // Plain vk_none only participates in matching. Explicit accompanying
+      // modifiers can still use it to request a combined HID report.
+      if (!key->valid() && !entry.get_sync_hid_modifiers()) {
+        return hid_modifier_sync::none;
+      }
+      if (key->modifier_flag()) {
+        return entry.get_lazy() ? hid_modifier_sync::none : hid_modifier_sync::after_event;
+      }
     }
 
     if (entry.get_event_type() == event_type::key_down ||

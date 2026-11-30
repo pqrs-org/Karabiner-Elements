@@ -305,16 +305,12 @@ private:
                     });
     }
 
-    void post_key_ups(const event_queue::entry& input,
+    void post_key_ups(const event_queue::event_time_stamp& time_stamp,
                       absolute_time_duration& delay,
-                      event_queue::queue& queue) {
-      // Disconnecting one source of a cross-device match can release an
-      // output owned by another device. Downstream rules see the generated
-      // key_up before the disconnect marker, so carry the interruption on it.
-      const bool interrupted = input.get_interrupted() ||
-                               input.get_event().get_type() == event_queue::event::type::device_ungrabbed;
+                      event_queue::queue& queue,
+                      bool interrupted) {
       for (const auto& key_up : pending_key_ups_) {
-        key_up.post(input.get_event_time_stamp(), delay, queue, release_timing::source_key_up, interrupted);
+        key_up.post(time_stamp, delay, queue, release_timing::source_key_up, interrupted);
       }
       pending_key_ups_.clear();
     }
@@ -760,9 +756,15 @@ public:
                                    const event_queue::entry& input,
                                    absolute_time_duration& delay,
                                    event_queue::queue& queue) {
-    value.output_.post_key_ups(input,
+    // With key_up_when: all, the final input can be a physical key_up even
+    // though another source was interrupted earlier.
+    const bool interrupted = value.has_interrupted_source() ||
+                             input.get_interrupted() ||
+                             input.get_event().get_type() == event_queue::event::type::device_ungrabbed;
+    value.output_.post_key_ups(input.get_event_time_stamp(),
                                delay,
-                               queue);
+                               queue,
+                               interrupted);
     const auto context = modifier_output_context::from_entry(input,
                                                              delay,
                                                              queue);
@@ -821,6 +823,9 @@ public:
                           absolute_time_duration& delay,
                           event_queue::queue& queue) {
     if (auto replacement = std::move(owner.replacement_)) {
+      if (owner.has_interrupted_source()) {
+        replacement->mark_source_interrupted();
+      }
       close_current_output(*replacement,
                            input,
                            delay,
@@ -1485,9 +1490,13 @@ private:
     context.output_press_id = press.associated_press_id;
     auto modifier_releases = press_accompanying_modifiers(modifiers, context, modifier_policy);
     auto key_event = make_key_output_event_parameters(event, press.tracking, is_lazy(configured_modifier_report(definition)), context);
+    if (const auto* key = event.get_if<momentary_switch_event>(); key && !key->valid()) {
+      key_event.sync_hid_modifiers = std::ranges::any_of(modifiers, &momentary_switch_event::modifier_flag);
+    }
     post_timed_output(key_event, context.time_stamp, context.delay, context.queue);
 
     key_event.event_type = event_type::key_up;
+    key_event.sync_hid_modifiers = false;
     if (key_release) {
       deferred_output->pending_key_ups_.push_back({.event = std::move(key_event), .timing = *key_release});
     } else {

@@ -5,5 +5,12 @@
         "to": [{ "key_code": "w" }],
         "to_if_alone": [{ "key_code": "y" }],
         "to_after_key_up": [{ "key_code": "z" }]
+    },
+    {
+        "type": "basic",
+        "from": { "key_code": "f" },
+        "to": [{ "key_code": "w" }],
+        "to_if_alone": [{ "key_code": "y" }],
+        "to_after_key_up": [{ "key_code": "z" }]
     }
 ]

@@ -486,7 +486,7 @@ private:
     };
 
     const auto finished = pipeline_output_state::finish_source_output(match, input, delay, output);
-    if (input.get_interrupted()) {
+    if (match.has_interrupted_source()) {
       return;
     }
     if (finished) {

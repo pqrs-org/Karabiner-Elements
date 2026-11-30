@@ -33,6 +33,8 @@ public:
     krbn::validity validity{krbn::validity::valid};
     // The input ended without a physical key-up.
     bool interrupted{false};
+    // A vk_none output explicitly requests a report for its accompanying modifiers.
+    bool sync_hid_modifiers{false};
     // Pairs key-downs with key-ups and carries modifier suppression state.
     // Keep this field last and add new fields above it.
     press_tracking_data press_tracking;
@@ -81,6 +83,10 @@ public:
 
       if (auto v = pqrs::json::find<bool>(json, "lazy")) {
         result.lazy = *v;
+      }
+
+      if (auto v = pqrs::json::find<bool>(json, "sync_hid_modifiers")) {
+        result.sync_hid_modifiers = *v;
       }
 
       if (pqrs::json::find<bool>(json, "output_only_modifier").value_or(false)) {
@@ -161,6 +167,10 @@ public:
     return parameters_.interrupted;
   }
 
+  [[nodiscard]] bool get_sync_hid_modifiers() const {
+    return parameters_.sync_hid_modifiers;
+  }
+
   [[nodiscard]] bool get_output_only_modifier() const {
     return std::holds_alternative<output_only_modifier_event>(parameters_.press_tracking) ||
            is_deferred_modifier_press(get_output_press_id());
@@ -212,6 +222,9 @@ public:
     if (get_interrupted()) {
       json["interrupted"] = true;
     }
+    if (get_sync_hid_modifiers()) {
+      json["sync_hid_modifiers"] = true;
+    }
     if (get_output_only_modifier()) {
       json["output_only_modifier"] = true;
     }
@@ -225,6 +238,7 @@ public:
            get_state() == other.get_state() &&
            get_lazy() == other.get_lazy() &&
            get_interrupted() == other.get_interrupted() &&
+           get_sync_hid_modifiers() == other.get_sync_hid_modifiers() &&
            get_output_only_modifier() == other.get_output_only_modifier() &&
            get_event() == other.get_event() &&
            get_event_type() == other.get_event_type() &&

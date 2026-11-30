@@ -538,6 +538,12 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_2_result.json"
     },
     {
+        "description": "disconnecting the source device discards a pending delayed action after key_up",
+        "rules": ["json/rules/to_delayed_action_device_ungrabbed.json"],
+        "input_event_queue": "json/test_cases/to_delayed_action_device_ungrabbed_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_device_ungrabbed_result.json"
+    },
+    {
         "description": "to_delayed_action (cancel)",
         "rules": ["json/rules/to_delayed_action.jsonc"],
         "input_event_queue": "json/test_cases/to_delayed_action_3_input.jsonc",
@@ -758,6 +764,15 @@
         ],
         "input_event_queue": "json/test_cases/repeat_modifier_scope_optional_shift_tap_then_vk_none_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_optional_shift_tap_then_vk_none_result.json"
+    },
+    {
+        "description": "vk_none does not synchronize temporary suppression of held Shift",
+        "rules": [
+            "json/rules/repeat_modifier_scope_source.json",
+            "json/rules/repeat_modifier_scope_mandatory_shift_vk_none.json"
+        ],
+        "input_event_queue": "json/test_cases/repeat_modifier_scope_mandatory_shift_vk_none_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_scope_mandatory_shift_vk_none_result.json"
     },
     {
         "description": "release a mandatory generated Shift before the remapped key and keep it released when Control is pressed",

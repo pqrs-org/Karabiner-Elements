@@ -6,5 +6,7 @@
     { "keyboard_input": { "keys": [{ "key_code": "z" }], "modifiers": [] }, "time_stamp": 165, "type": "keyboard_input" },
     { "keyboard_input": { "keys": [],                    "modifiers": [] }, "time_stamp": 170, "type": "keyboard_input" },
     { "keyboard_input": { "keys": [{ "key_code": "w" }], "modifiers": [] }, "time_stamp": 300, "type": "keyboard_input" },
-    { "keyboard_input": { "keys": [],                    "modifiers": [] }, "time_stamp": 350, "type": "keyboard_input" }
+    { "keyboard_input": { "keys": [],                    "modifiers": [] }, "time_stamp": 350, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "w" }], "modifiers": [] }, "time_stamp": 500, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": [] }, "time_stamp": 600, "type": "keyboard_input" }
 ]
