@@ -15,7 +15,13 @@
                     "simultaneous": [{ "key_code": "d" }, { "key_code": "e" }],
                     "simultaneous_options": { "key_up_when": "all" }
                 },
-                "to": [{ "key_code": "f" }]
+                "to": [{ "key_code": "f" }],
+                "to_if_other_key_pressed": [
+                    {
+                        "other_keys": [{ "key_code": "i" }],
+                        "to": [{ "key_code": "j" }]
+                    }
+                ]
             }
         ],
         [
@@ -69,6 +75,19 @@
             "event": { "type": "cgeventtap_fallback_secure_input_started" },
             "event_time_stamp": { "time_stamp": 400 },
             "event_type": "single"
+        },
+        // The surviving source holds the current output until key_up.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "i" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 450 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "i" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 460 },
+            "event_type": "key_up"
         },
         {
             "device_id": 1,

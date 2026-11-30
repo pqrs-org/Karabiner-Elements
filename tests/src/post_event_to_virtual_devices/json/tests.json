@@ -440,6 +440,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_device_ungrabbed_result.json"
     },
     {
+        "description": "Secure Event Input cancels pending remapped CGEventTap actions and preserves HID actions",
+        "input_event_queue": "json/test_cases/to_delayed_action_secure_input_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_secure_input_result.json"
+    },
+    {
         "description": "to_delayed_action (cancel)",
         "input_event_queue": "json/test_cases/to_delayed_action_3_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_3_result.json"
@@ -810,9 +815,14 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/mouse_key_4_result.json"
     },
     {
-        "description": "end cross-device simultaneous output according to key_up_when when Secure Event Input starts",
+        "description": "end cross-device simultaneous output according to key_up_when and suppress replacements after Secure Event Input starts",
         "input_event_queue": "json/test_cases/simultaneous_secure_input_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_secure_input_result.json"
+    },
+    {
+        "description": "Secure Event Input releases CGEventTap output during an unrelated simultaneous wait",
+        "input_event_queue": "json/test_cases/simultaneous_secure_input_unrelated_wait_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_secure_input_unrelated_wait_result.json"
     },
     {
         "description": "a disconnected device cannot complete a pending simultaneous match",

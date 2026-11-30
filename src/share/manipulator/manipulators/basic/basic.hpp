@@ -195,7 +195,7 @@ public:
   void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& front_input_event,
                                                              event_queue::queue&) override {
     if (to_delayed_action_) {
-      to_delayed_action_->cancel_original_input_for_device(front_input_event.get_device_id());
+      to_delayed_action_->cancel_for_device(front_input_event.get_device_id());
     }
   }
 
@@ -370,13 +370,25 @@ private:
     std::vector<manipulators::from_event> from_events;
     std::vector<event_queue::event> ordered_key_down_events;
     std::vector<event_queue::event> ordered_key_up_events;
-    bool input_ended = false;
+    bool wait_interrupted = false;
+    const auto is_secure_input_boundary = [](const event_queue::entry& entry) {
+      return entry.get_validity() == validity::valid &&
+             entry.get_event().get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started;
+    };
 
-    for (const auto& entry : input_queue.get_entries()) {
+    const auto& entries = input_queue.get_entries();
+    auto next = entries.begin();
+    for (; next != entries.end(); ++next) {
+      const auto& entry = *next;
       if (entry.get_validity() == validity::invalid) {
         continue;
       }
       if (end_time_stamp < entry.get_event_time_stamp().get_time_stamp()) {
+        break;
+      }
+      if (is_secure_input_boundary(entry)) {
+        // Even an unrelated match can block the queued CGEventTap releases.
+        wait_interrupted = true;
         break;
       }
       const auto& event = entry.get_event();
@@ -388,7 +400,7 @@ private:
                                     });
       if (interrupted_press || ungrabbed_device) {
         // Once a device stops delivering input, its presses cannot complete a pending match.
-        input_ended = true;
+        wait_interrupted = true;
         break;
       }
 
@@ -433,10 +445,15 @@ private:
                                    ordered_key_up_events.size() + 1 < definitions.size();
     if (!found || needs_wait_key_up) {
       time_stamp.set_input_delay_duration(std::max(time_stamp.get_input_delay_duration(), threshold));
-      if (!input_ended && now < time_stamp.make_time_stamp_with_input_delay()) {
+      if (!wait_interrupted && now < time_stamp.make_time_stamp_with_input_delay()) {
+        // An upstream delay can keep the input waiting past this rule's
+        // threshold. Let the boundary and its releases through in that case too.
+        if (std::ranges::any_of(next, entries.end(), is_secure_input_boundary)) {
+          return {};
+        }
         return {.status = input_match_status::waiting};
       }
-      if (input_ended || !found) {
+      if (wait_interrupted || !found) {
         return {};
       }
     }

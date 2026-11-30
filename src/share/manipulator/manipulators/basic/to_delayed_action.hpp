@@ -118,17 +118,11 @@ public:
 
   void cancel_for_device(device_id device) {
     // A pending action still belongs to its source device after a normal
-    // key_up. Disconnecting that device discards it without running either
-    // delayed-action branch.
+    // key_up. Ending input from that device discards it without running
+    // either delayed-action branch.
     if (pending_action_ && pending_action_->input.get_device_id() == device) {
       delayed_action_task_.cancel();
       pending_action_.reset();
-    }
-  }
-
-  void cancel_original_input_for_device(device_id device) {
-    if (pending_action_ && pending_action_->input.get_state() == event_queue::state::original) {
-      cancel_for_device(device);
     }
   }
 

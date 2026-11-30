@@ -568,7 +568,8 @@ public:
         return false;
       }
       auto key = event.get_if<momentary_switch_event>();
-      return is_modifier() || (key && key->interrupts_key_repeat() && definition.get_repeat());
+      return is_modifier() ||
+             (key && key->interrupts_key_repeat() && definition.get_repeat());
     }
 
     [[nodiscard]] bool modifiers_are_output_only() const {
@@ -810,7 +811,11 @@ public:
 
   [[nodiscard]] std::optional<replacement_owner> find_replacement_owner(const manipulators::base& rule) const {
     auto value = rules_.at(&rule).replacement_owner.lock();
-    if (!value || value->from_events_.empty() || value->replacement_ || !value->output_device_id_) {
+    if (!value ||
+        value->has_interrupted_source() ||
+        value->from_events_.empty() ||
+        value->replacement_ ||
+        !value->output_device_id_) {
       return std::nullopt;
     }
     const auto device = *value->output_device_id_;
@@ -996,7 +1001,9 @@ private:
       const event_queue::queue& queue) {
     // A completed tap has already emitted its key_up and no longer needs
     // the generated modifiers it carried.
-    if (!ends_with_tap || inherited.carried.empty() || value.transforms_generated_modifier()) {
+    if (!ends_with_tap ||
+        inherited.carried.empty() ||
+        value.transforms_generated_modifier()) {
       return {};
     }
     return queue.find_deferred_modifier_releases(input, inherited.carried);
@@ -1031,7 +1038,8 @@ public:
   [[nodiscard]] static bool applies_rules(const event_queue::entry& input,
                                           const event_queue::queue& queue) {
     // Forward every suppression for bookkeeping. Apply rules when the press changes.
-    return !input.get_modifier_suppression() || queue.modifier_suppression_changes_press(input);
+    return !input.get_modifier_suppression() ||
+           queue.modifier_suppression_changes_press(input);
   }
 
   [[nodiscard]] static bool cancels_to_if_alone(const event_queue::event& event) {
@@ -1131,7 +1139,8 @@ public:
     const auto type = input.get_event().get_type();
     switch (type) {
       case event::type::device_keys_and_pointing_buttons_are_released:
-        if (input.get_event().preserves_held_output() || has_output_held_by_another_device(device)) {
+        if (input.get_event().preserves_held_output() ||
+            has_output_held_by_another_device(device)) {
           return event::released_device_output::preserve;
         }
         queue.erase_all_active_modifier_flags_except_lock_and_sticky(device);
@@ -1164,7 +1173,8 @@ private:
     for (const auto& [order, state] : active_rules_) {
       for (const auto& value : state->matches) {
         const auto replacement = value->replacement_.get();
-        if ((has_pending_output(*value) || (replacement && has_pending_output(*replacement))) &&
+        if ((has_pending_output(*value) ||
+             (replacement && has_pending_output(*replacement))) &&
             std::ranges::any_of(value->get_from_events(),
                                 [&](const auto& source) {
                                   return source.get_device_id() != device;
@@ -1242,8 +1252,12 @@ public:
     const bool tap_scroll = event.get_type() == event_queue::event::type::scroll_event_from_event_tap;
     const auto motion = event.get_pointing_motion();
     if (!tap_scroll &&
-        !(input.get_event_type() == event_type::key_down && (tap_button || event.get_if<momentary_switch_event>())) &&
-        !(motion && (motion->get_vertical_wheel() != 0 || motion->get_horizontal_wheel() != 0))) {
+        !(input.get_event_type() == event_type::key_down &&
+          (tap_button ||
+           event.get_if<momentary_switch_event>())) &&
+        !(motion &&
+          (motion->get_vertical_wheel() != 0 ||
+           motion->get_horizontal_wheel() != 0))) {
       return;
     }
 
@@ -1292,7 +1306,8 @@ public:
       auto key = input.get_event().get_if<momentary_switch_event>();
       // A pointing button is an explicit operation even though it does not stop repeat.
       if (input.get_event_type() != event_type::key_down ||
-          !key || (!key->interrupts_key_repeat() && !key->pointing_button())) {
+          !key ||
+          (!key->interrupts_key_repeat() && !key->pointing_button())) {
         return;
       }
     }
