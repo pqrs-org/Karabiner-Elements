@@ -1128,8 +1128,14 @@ void run_manipulator_manager_test() {
     const auto control_event = event(momentary_switch_event(control));
     const auto shift_event = event(momentary_switch_event(shift));
     const auto device = device_id(1);
+    const auto control_device = device_id(2);
+    const auto control_press = std::make_shared<const output_press>();
     queue output;
-    output.emplace_back_entry({.device_id = device, .event = control_event});
+    output.emplace_back_entry({
+        .device_id = control_device,
+        .event = control_event,
+        .press_tracking = control_press,
+    });
     output.emplace_back_entry({
         .device_id = device,
         .event = shift_event,
@@ -1158,6 +1164,11 @@ void run_manipulator_manager_test() {
     if (events.size() == 2) {
       expect(events.front().get_event() == control_event && events.front().get_event_type() == event_type::key_up);
       expect(events.back().get_event() == control_event && events.back().get_event_type() == event_type::key_down);
+      for (const auto& entry : events) {
+        expect(entry.get_device_id() == control_device);
+        expect(entry.get_output_press_id() == control_press);
+        expect(entry.is_regular_modifier_suppression());
+      }
     }
     expect(output.get_output_modifier_flag_manager().is_pressed(control));
     expect(output.get_output_modifier_flag_manager().is_pressed(shift));

@@ -232,23 +232,58 @@ public:
     return releases;
   }
 
+private:
+  struct regular_modifier_suppression final {
+    krbn::device_id device_id;
+    event_queue::modifier_suppression_event event;
+  };
+
+  [[nodiscard]] static std::optional<regular_modifier_suppression> make_regular_modifier_suppression(
+      modifier_flag modifier,
+      const modifier_output_context& context) {
+    if (!context.queue.get_regular_matching_modifier_flag_manager().is_pressed(modifier)) {
+      return std::nullopt;
+    }
+
+    const auto press = context.queue.find_regular_modifier_press(modifier, context.device_id);
+    return regular_modifier_suppression{
+        .device_id = press ? press->origin.device_id : context.device_id,
+        .event = {
+            .output_press_id = press ? press->origin.output_press_id : nullptr,
+            .suppression_id = std::make_shared<const event_queue::modifier_suppression>(press ? press->source_devices : nullptr),
+        },
+    };
+  }
+
+  static void post_regular_modifier_change(modifier_flag modifier,
+                                           event_type type,
+                                           const modifier_output_context& context,
+                                           const regular_modifier_suppression& suppression) {
+    auto source_context = context;
+    source_context.device_id = suppression.device_id;
+    post_modifier(momentary_switch_event(modifier), type, source_context, suppression.event);
+  }
+
+public:
   template <typename Post>
   static void with_suppressed_regular_modifiers(const std::unordered_set<modifier_flag>& modifiers,
                                                 const modifier_output_context& context,
                                                 Post post) {
-    std::vector<modifier_flag> suppressed;
-    const auto& regular = context.queue.get_regular_matching_modifier_flag_manager();
+    std::vector<std::pair<modifier_flag, regular_modifier_suppression>> suppressed;
     const auto& effective = context.queue.get_output_modifier_flag_manager();
 
     for (auto modifier : modifiers) {
-      if (regular.is_pressed(modifier) && effective.is_pressed(modifier)) {
-        post_modifier(momentary_switch_event(modifier), event_type::key_up, context);
-        suppressed.push_back(modifier);
+      if (!effective.is_pressed(modifier)) {
+        continue;
+      }
+      if (auto suppression = make_regular_modifier_suppression(modifier, context)) {
+        post_regular_modifier_change(modifier, event_type::key_up, context, *suppression);
+        suppressed.emplace_back(modifier, std::move(*suppression));
       }
     }
     post();
-    for (auto modifier : suppressed) {
-      post_modifier(momentary_switch_event(modifier), event_type::key_down, context);
+    for (const auto& [modifier, suppression] : suppressed) {
+      post_regular_modifier_change(modifier, event_type::key_down, context, suppression);
     }
   }
 
@@ -286,11 +321,6 @@ private:
     modifier_snapshot key_down_modifiers;
 
     struct mandatory_modifier_key_up final {
-      struct regular_modifier_suppression final {
-        krbn::device_id device_id;
-        event_queue::modifier_suppression_event event;
-      };
-
       event_queue::output_press_origin origin;
       std::optional<regular_modifier_suppression> regular;
       std::unordered_map<event_queue::output_press_id, event_queue::modifier_suppression_id> releases;
@@ -716,9 +746,7 @@ private:
     if (change.regular) {
       // Suppress and restore one regular press. If multiple devices hold the
       // same modifier, the remaining presses keep it active during suppression.
-      auto regular_context = source_context;
-      regular_context.device_id = change.regular->device_id;
-      post_modifier(momentary_switch_event(modifier), type, regular_context, change.regular->event);
+      post_regular_modifier_change(modifier, type, context, *change.regular);
     }
     for (const auto& press : change.untracked_presses) {
       post_modifier(momentary_switch_event(modifier), type, source_context, press);
@@ -747,21 +775,11 @@ public:
       }
     }
 
-    const auto& regular = context.queue.get_regular_matching_modifier_flag_manager();
     for (auto modifier : modifiers) {
       output::mandatory_modifier_key_up change{
           .origin = {.device_id = context.device_id, .output_press_id = context.output_press_id},
+          .regular = make_regular_modifier_suppression(modifier, context),
       };
-      if (regular.is_pressed(modifier)) {
-        const auto press = context.queue.find_regular_modifier_press(modifier, context.device_id);
-        change.regular = output::mandatory_modifier_key_up::regular_modifier_suppression{
-            .device_id = press ? press->origin.device_id : context.device_id,
-            .event = {
-                .output_press_id = press ? press->origin.output_press_id : nullptr,
-                .suppression_id = std::make_shared<const event_queue::modifier_suppression>(press ? press->source_devices : nullptr),
-            },
-        };
-      }
       if (output.generated_modifiers.contains(modifier)) {
         for (const auto& press : context.queue.capture_output_only_modifier_presses({modifier}, change.origin)) {
           if (press.release_id) {
