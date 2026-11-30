@@ -264,7 +264,7 @@ private:
   }
 
   [[nodiscard]] static bool is_modifier_press(const entry& entry) {
-    return entry.get_event().get_caps_lock_modifier().value_or(entry.get_event_type() == event_type::key_down);
+    return entry.get_event().get_caps_lock_matching_modifier().value_or(entry.get_event_type() == event_type::key_down);
   }
 
   bool update_output_only_state(const entry& entry) {
@@ -291,7 +291,7 @@ private:
         }
         update_modifiers = was_pressed != suppressions.empty();
       } else if (pressed && (!suppression || suppression->changes_press)) {
-        if (entry.get_event().get_caps_lock_modifier()) {
+        if (entry.get_event().get_caps_lock_matching_modifier()) {
           state.releases.emplace(release_id, tracked_release{modifier_flag::caps_lock});
         } else if (auto e = entry.get_event().get_if<momentary_switch_event>()) {
           if (auto modifier = e->make_modifier_flag()) {
@@ -363,17 +363,12 @@ private:
       if (event_type == event_type::key_down &&
           entry.get_validity() == validity::valid &&
           !e->modifier_flag()) {
-        state.consume_one_shot_modifiers();
+        state.erase_all_sticky_modifier_flags();
       }
 
-    } else if (auto pressed = event.get_caps_lock_modifier()) {
+    } else if (auto pressed = event.get_caps_lock_matching_modifier()) {
       using type = modifier_flag_manager::active_modifier_flag::type;
-      // Matching-only changes are balanced by their release. HID overrides
-      // bridge a toggle and its asynchronous LED feedback.
-      const auto change = event.get_type() == event::type::caps_lock_matching_modifier
-                              ? (*pressed ? type::increase : type::decrease)
-                              : (*pressed ? type::increase_caps_lock_override : type::decrease_caps_lock_override);
-      state.push_back_active_modifier_flag({change, modifier_flag::caps_lock, device_id});
+      state.push_back_active_modifier_flag({*pressed ? type::increase : type::decrease, modifier_flag::caps_lock, device_id});
     } else if (event.get_type() == event::type::sticky_modifier) {
       if (event_type == event_type::key_down ||
           event_type == event_type::single) {

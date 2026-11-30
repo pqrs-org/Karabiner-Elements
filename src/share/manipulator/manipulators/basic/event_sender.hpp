@@ -95,17 +95,11 @@ struct pending_action_context final {
     return resolve_output_definitions(definitions, condition_context, queue.get_manipulator_environment(), match);
   };
   const auto post_events = [&] {
-    const auto resolved = resolve();
-    return pipeline_output_state::with_key_down_output_modifiers(
-        match,
-        definitions,
-        context,
-        pipeline_output_state::keeps_physical_caps_lock(resolved),
-        [&] {
-          auto output_context = context;
-          output_context.device_id = output_device_id;
-          return match.get_halted() ? pipeline_output_state::key_down_output{} : post_events_at_key_down(resolved, match, output_context);
-        });
+    return pipeline_output_state::with_key_down_output_modifiers(match, definitions, context, [&] {
+      auto output_context = context;
+      output_context.device_id = output_device_id;
+      return match.get_halted() ? pipeline_output_state::key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
+    });
   };
 
   if (session) {
@@ -128,13 +122,12 @@ inline void post_extra_output(
   };
   const auto post_events = [&](event_queue::queue& output) {
     const auto context = pipeline_output_state::modifier_output_context::from_entry(input, delay, output);
-    const auto resolved = resolve();
-    pipeline_output_state::with_extra_output_modifiers(match, context, modifiers, pipeline_output_state::keeps_physical_caps_lock(resolved), [&] {
+    pipeline_output_state::with_extra_output_modifiers(match, context, modifiers, [&] {
       if (match.get_halted()) {
         return;
       }
 
-      for (const auto& to : resolved) {
+      for (const auto& to : resolve()) {
         const bool emitted = pipeline_output_state::post_tap(*to, context, match.transforms_generated_modifier());
         if (emitted && to->get_halt()) {
           match.set_halted();

@@ -703,7 +703,7 @@ void run_manipulator_manager_test() {
     output->clear_events();
 
     const auto releases_caps_lock = [](const auto& entry) {
-      return entry.get_event().get_caps_lock_modifier() == false;
+      return entry.get_event().get_caps_lock_matching_modifier() == false;
     };
     post(d, event_type::key_down, absolute_time_point(100));
     expect(!output->get_entries().empty() && releases_caps_lock(output->get_entries().front()));

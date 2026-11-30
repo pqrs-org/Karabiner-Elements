@@ -53,15 +53,6 @@
         "lazy": false, "validity": true
     },
 
-    // caps_lock_state_changed is sent by caps_lock+f9 => f10.
-    {
-        "device_id": 0,
-        "event": { "type": "caps_lock_state_changed", "caps_lock_state_changed": 0 },
-        "event_type": "single",
-        "event_time_stamp": { "time_stamp": 14 },
-        "lazy": false, "validity": true
-    },
-
     // f9 key_up
     {
         "device_id": 1,
@@ -79,30 +70,12 @@
         "lazy": false, "validity": true
     },
 
-    // caps_lock_state_changed is sent by caps_lock+f9 => f10.
-    {
-        "device_id": 0,
-        "event": { "type": "caps_lock_state_changed", "caps_lock_state_changed": 1 },
-        "event_type": "single",
-        "event_time_stamp": { "time_stamp": 20 },
-        "lazy": false, "validity": true
-    },
-
     // f9 key_down
     {
         "device_id": 1,
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "f9" } },
         "event_type": "key_down",
         "event_time_stamp": { "time_stamp": 22 },
-        "lazy": false, "validity": true
-    },
-
-    // caps_lock_state_changed is sent by caps_lock+f9 => f10.
-    {
-        "device_id": 0,
-        "event": { "type": "caps_lock_state_changed", "caps_lock_state_changed": 0 },
-        "event_type": "single",
-        "event_time_stamp": { "time_stamp": 24 },
         "lazy": false, "validity": true
     },
 

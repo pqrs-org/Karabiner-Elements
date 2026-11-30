@@ -105,7 +105,6 @@ public:
               }
             } break;
 
-            case event_queue::event::type::caps_lock_modifier:
             case event_queue::event::type::caps_lock_matching_modifier:
             case event_queue::event::type::none:
             case event_queue::event::type::device_grabbed:

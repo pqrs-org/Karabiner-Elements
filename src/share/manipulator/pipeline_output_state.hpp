@@ -6,6 +6,7 @@
 #include "manipulators/basic/simultaneous_options.hpp"
 #include "manipulators/from_event.hpp"
 #include <algorithm>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <optional>
@@ -133,10 +134,9 @@ public:
                             event_type type,
                             const modifier_output_context& context,
                             event_queue::press_tracking_data press_tracking = {},
-                            modifier_report report = modifier_report::next_sync,
-                            bool matching_only_caps_lock = false) {
+                            modifier_report report = modifier_report::next_sync) {
     if (modifier.valid()) {
-      const auto [event, event_type] = make_modifier_event(modifier, type, matching_only_caps_lock);
+      const auto [event, event_type] = make_modifier_event(modifier, type);
       post_timed_output(
           {
               .device_id = context.device_id,
@@ -153,10 +153,11 @@ public:
   }
 
   [[nodiscard]] static std::pair<event_queue::event, event_type> make_modifier_event(const momentary_switch_event& modifier,
-                                                                                     event_type type,
-                                                                                     bool matching_only_caps_lock) {
+                                                                                     event_type type) {
     if (modifier.caps_lock()) {
-      return {event_queue::event::make_caps_lock_modifier_event(type == event_type::key_down, matching_only_caps_lock), event_type::single};
+      // Modifier declarations affect matching. An explicit key code takes
+      // the ordinary output path and sends a Caps Lock key event.
+      return {event_queue::event::make_caps_lock_matching_modifier_event(type == event_type::key_down), event_type::single};
     }
     return {event_queue::event(modifier), type};
   }
@@ -210,10 +211,8 @@ public:
                              ? make_deferred_modifier_press_id(associated_press)
                              : associated_press;
       const auto press_tracking = make_press_tracking_data(press, policy.output_only);
-      // Caps Lock in to.modifiers participates in matching without toggling
-      // the virtual keyboard. An explicit to.key_code still posts a key.
-      post_modifier(modifier, event_type::key_down, context, press_tracking, policy.press_report, true);
-      const auto [event, type] = make_modifier_event(modifier, event_type::key_up, true);
+      post_modifier(modifier, event_type::key_down, context, press_tracking, policy.press_report);
+      const auto [event, type] = make_modifier_event(modifier, event_type::key_up);
       releases.push_back({
           .event = {
               .device_id = context.device_id,
@@ -233,30 +232,25 @@ public:
   static void with_suppressed_regular_modifiers(const std::unordered_set<modifier_flag>& modifiers,
                                                 const modifier_output_context& context,
                                                 Post post) {
-    std::vector<std::pair<modifier_flag, bool>> suppressed;
+    std::vector<modifier_flag> suppressed;
     const auto& regular = context.queue.get_regular_matching_modifier_flag_manager();
     const auto& effective = context.queue.get_output_modifier_flag_manager();
-    auto send = [&](modifier_flag modifier, event_type type, bool matching_only_caps_lock) {
-      post_modifier(momentary_switch_event(modifier), type, context, {}, modifier_report::next_sync, matching_only_caps_lock);
-    };
 
     for (auto modifier : modifiers) {
       if (regular.is_pressed(modifier) && effective.is_pressed(modifier)) {
-        const bool matching_only_caps_lock = modifier == modifier_flag::caps_lock && !regular.is_caps_lock_pressed_for_hid();
-        send(modifier, event_type::key_up, matching_only_caps_lock);
-        suppressed.emplace_back(modifier, matching_only_caps_lock);
+        post_modifier(momentary_switch_event(modifier), event_type::key_up, context);
+        suppressed.push_back(modifier);
       }
     }
     post();
-    for (auto [modifier, matching_only_caps_lock] : suppressed) {
-      send(modifier, event_type::key_down, matching_only_caps_lock);
+    for (auto modifier : suppressed) {
+      post_modifier(momentary_switch_event(modifier), event_type::key_down, context);
     }
   }
 
   struct modifier_snapshot final {
     std::unordered_set<modifier_flag> flags;
     std::vector<event_queue::modifier_state_manager::output_only_modifier_press> generated_presses;
-    bool matching_only_caps_lock{false};
   };
 
   [[nodiscard]] static modifier_snapshot capture_modifier_snapshot(
@@ -267,8 +261,7 @@ public:
     const auto& regular = queue.get_regular_matching_modifier_flag_manager();
     std::erase_if(generated_flags, [&](auto modifier) { return regular.is_pressed(modifier); });
     auto generated_presses = queue.capture_output_only_modifier_presses(generated_flags, source);
-    const bool matching_only_caps_lock = flags.contains(modifier_flag::caps_lock) && !regular.is_caps_lock_pressed_for_hid();
-    return {std::move(flags), std::move(generated_presses), matching_only_caps_lock};
+    return {std::move(flags), std::move(generated_presses)};
   }
 
 private:
@@ -291,7 +284,6 @@ private:
     struct mandatory_modifier_key_up final {
       event_queue::output_press_origin origin;
       bool regular;
-      bool matching_only_caps_lock;
       event_queue::output_press_ids release_ids;
       std::vector<event_queue::output_press_id> untracked_presses;
       event_queue::modifier_suppression_id suppression_id;
@@ -455,7 +447,6 @@ public:
                              const event_queue::output_press_id& press_id,
                              std::optional<device_id> replay_released_generated_modifiers_on = std::nullopt)
         : flags_(snapshot.flags),
-          matching_only_caps_lock_(snapshot.matching_only_caps_lock),
           replay_released_generated_modifiers_on_(replay_released_generated_modifiers_on),
           context_{
               .device_id = device_id(0),
@@ -475,11 +466,31 @@ public:
         }
       }
 
+      auto& current_modifiers = context_.queue.get_output_modifier_flag_manager();
+      const auto caps_lock = modifier_flag::caps_lock;
+      const auto caps_lock_count = current_modifiers.caps_lock_matching_count();
+      auto scoped_flags = flags_;
+      // Replay Caps Lock with balanced matching changes, independently of LED
+      // or sticky state. Leave Caps Lock out of the generic snapshot changes.
+      if (caps_lock_count > 0) {
+        scoped_flags.insert(caps_lock);
+      } else {
+        scoped_flags.erase(caps_lock);
+      }
+
       std::vector<modifier_flag_manager::active_modifier_flag> apply;
       {
-        modifier_flag_manager::scoped_modifier_flags scoped(context_.queue.get_output_modifier_flag_manager(), flags_);
+        modifier_flag_manager::scoped_modifier_flags scoped(current_modifiers, std::move(scoped_flags));
         apply = scoped.get_scoped_active_modifier_flags();
         restore_ = scoped.get_inverse_active_modifier_flags();
+      }
+
+      const auto delta = flags_.contains(caps_lock) ? std::max(0, 1 - caps_lock_count)
+                                                    : -std::max(0, caps_lock_count);
+      using type = modifier_flag_manager::active_modifier_flag::type;
+      for (int i = 0; i < std::abs(delta); ++i) {
+        apply.emplace_back(delta > 0 ? type::increase : type::decrease, caps_lock, device_id(0));
+        restore_.emplace_back(apply.back().get_inverse_type(), caps_lock, device_id(0));
       }
       post_changes(apply);
     }
@@ -495,20 +506,11 @@ public:
       return flags_;
     }
 
-    [[nodiscard]] bool matching_only_caps_lock() const {
-      return matching_only_caps_lock_;
-    }
-
   private:
     void post_changes(const std::vector<modifier_flag_manager::active_modifier_flag>& changes) {
       auto context = context_;
       for (const auto& flag : changes) {
         const bool generated = generated_flags_.contains(flag.get_modifier_flag());
-        // Restoring a saved Caps Lock uses its original scope. Clearing the
-        // live state inverts each matching or HID change in its own scope.
-        const bool matching_only_caps_lock = flags_.contains(modifier_flag::caps_lock)
-                                                 ? matching_only_caps_lock_
-                                                 : flag.caps_lock_matching_override();
         context.device_id = generated
                                 ? replay_released_generated_modifiers_on_.value_or(flag.get_device_id())
                                 : flag.get_device_id();
@@ -517,14 +519,11 @@ public:
                       context,
                       generated
                           ? make_press_tracking_data(context.output_press_id, true)
-                          : event_queue::press_tracking_data{},
-                      modifier_report::next_sync,
-                      matching_only_caps_lock);
+                          : event_queue::press_tracking_data{});
       }
     }
 
     std::unordered_set<modifier_flag> flags_;
-    bool matching_only_caps_lock_;
     std::unordered_set<modifier_flag> generated_flags_;
     std::optional<device_id> replay_released_generated_modifiers_on_;
     modifier_output_context context_;
@@ -643,18 +642,14 @@ private:
   static void post_snapshot_mandatory_modifiers(const output& output,
                                                 event_type type,
                                                 const modifier_output_context& context,
-                                                const scoped_modifier_snapshot& snapshot,
-                                                bool keep_physical_caps_lock) {
+                                                const scoped_modifier_snapshot& snapshot) {
     // Balance the replayed modifier state without updating live suppressions.
     for (auto modifier : output.mandatory_modifiers) {
-      if (snapshot.get_flags().contains(modifier) &&
-          !(modifier == modifier_flag::caps_lock && keep_physical_caps_lock && !snapshot.matching_only_caps_lock())) {
+      if (snapshot.get_flags().contains(modifier)) {
         post_modifier(momentary_switch_event(modifier),
                       type,
                       context,
-                      make_press_tracking_data(context.output_press_id, output.generated_modifiers.contains(modifier)),
-                      modifier_report::next_sync,
-                      snapshot.matching_only_caps_lock());
+                      make_press_tracking_data(context.output_press_id, output.generated_modifiers.contains(modifier)));
       }
     }
   }
@@ -670,12 +665,10 @@ private:
     if (change.regular) {
       // Suppress and restore one regular press. If multiple devices hold the
       // same modifier, the remaining presses keep it active during suppression.
-      post_modifier(momentary_switch_event(modifier), type, source_context, change.origin.output_press_id,
-                    modifier_report::next_sync, change.matching_only_caps_lock);
+      post_modifier(momentary_switch_event(modifier), type, source_context, change.origin.output_press_id);
     }
     for (const auto& press : change.untracked_presses) {
-      post_modifier(momentary_switch_event(modifier), type, source_context, make_press_tracking_data(press, true),
-                    modifier_report::next_sync, true);
+      post_modifier(momentary_switch_event(modifier), type, source_context, make_press_tracking_data(press, true));
     }
     for (const auto& release_id : change.release_ids) {
       if (type == event_type::key_up ||
@@ -684,23 +677,13 @@ private:
                       event_queue::modifier_suppression_event{
                           .output_press_id = release_id,
                           .suppression_id = change.suppression_id,
-                      },
-                      modifier_report::next_sync,
-                      true);
+                      });
       }
     }
   }
 
 public:
-  [[nodiscard]] static bool keeps_physical_caps_lock(const to_event_definitions& definitions) {
-    return !definitions.empty() && std::ranges::all_of(definitions, [](const auto& definition) {
-      return definition->get_modifiers().contains(modifier_definition::modifier::caps_lock);
-    });
-  }
-
-  static void suppress_mandatory_modifiers(match& value,
-                                           const modifier_output_context& context,
-                                           bool keep_physical_caps_lock = false) {
+  static void suppress_mandatory_modifiers(match& value, const modifier_output_context& context) {
     auto& output = value.output_;
     std::unordered_set<modifier_flag> modifiers;
     for (auto modifier : output.mandatory_modifiers) {
@@ -713,12 +696,9 @@ public:
 
     const auto& regular = context.queue.get_regular_matching_modifier_flag_manager();
     for (auto modifier : modifiers) {
-      const bool physical_caps_lock = modifier == modifier_flag::caps_lock && regular.is_caps_lock_pressed_for_hid();
       output::mandatory_modifier_key_up change{
           .origin = {.device_id = context.device_id, .output_press_id = context.output_press_id},
-          // Preserve an already-locked keyboard when the output asks for Caps Lock.
-          .regular = regular.is_pressed(modifier) && !(physical_caps_lock && keep_physical_caps_lock),
-          .matching_only_caps_lock = modifier == modifier_flag::caps_lock && !physical_caps_lock,
+          .regular = regular.is_pressed(modifier),
       };
       if (output.generated_modifiers.contains(modifier)) {
         for (const auto& press : context.queue.capture_output_only_modifier_presses({modifier}, change.origin)) {
@@ -761,9 +741,8 @@ public:
   static key_down_output with_key_down_output_modifiers(match& value,
                                                         const to_event_definitions& definitions,
                                                         const modifier_output_context& context,
-                                                        bool keep_physical_caps_lock,
                                                         Post&& post_events) {
-    suppress_mandatory_modifiers(value, context, keep_physical_caps_lock);
+    suppress_mandatory_modifiers(value, context);
     key_down_output result = std::forward<Post>(post_events)();
     if (restores_mandatory_modifiers_after_key_down(definitions)) {
       restore_mandatory_modifiers(value, context);
@@ -873,10 +852,9 @@ public:
   static void with_extra_output_modifiers(match& value,
                                           const modifier_output_context& context,
                                           extra_output_modifiers modifiers,
-                                          bool keep_physical_caps_lock,
                                           Post post_events) {
     const auto post_with_live_modifiers = [&] {
-      suppress_mandatory_modifiers(value, context, keep_physical_caps_lock);
+      suppress_mandatory_modifiers(value, context);
       post_events();
       restore_mandatory_modifiers(value, context);
     };
@@ -898,9 +876,9 @@ public:
                                       context.output_press_id,
                                       replay_released_generated_modifiers_on);
     if (modifiers == extra_output_modifiers::key_down_snapshot) {
-      post_snapshot_mandatory_modifiers(value.output_, event_type::key_up, context, snapshot, keep_physical_caps_lock);
+      post_snapshot_mandatory_modifiers(value.output_, event_type::key_up, context, snapshot);
       post_events();
-      post_snapshot_mandatory_modifiers(value.output_, event_type::key_down, context, snapshot, keep_physical_caps_lock);
+      post_snapshot_mandatory_modifiers(value.output_, event_type::key_down, context, snapshot);
     } else {
       post_with_live_modifiers();
     }

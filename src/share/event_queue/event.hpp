@@ -29,7 +29,6 @@ public:
     set_caps_lock_led,
     mouse_key,
     sticky_modifier,
-    caps_lock_modifier,
     caps_lock_matching_modifier,
     software_function,
     stop_keyboard_repeat,
@@ -248,9 +247,8 @@ public:
         }
         break;
 
-      case type::caps_lock_modifier:
       case type::caps_lock_matching_modifier:
-        if (auto v = get_caps_lock_modifier()) {
+        if (auto v = get_caps_lock_matching_modifier()) {
           json[to_c_string(type_)] = *v;
         }
         break;
@@ -346,9 +344,9 @@ public:
     return make_sticky_modifier_event(std::make_pair(modifier_flag, type));
   }
 
-  static event make_caps_lock_modifier_event(bool pressed, bool matching_only) {
+  static event make_caps_lock_matching_modifier_event(bool pressed) {
     event e;
-    e.type_ = matching_only ? type::caps_lock_matching_modifier : type::caps_lock_modifier;
+    e.type_ = type::caps_lock_matching_modifier;
     e.value_ = pressed;
     return e;
   }
@@ -539,9 +537,8 @@ public:
     return std::nullopt;
   }
 
-  [[nodiscard]] std::optional<bool> get_caps_lock_modifier() const {
-    if (type_ == type::caps_lock_modifier ||
-        type_ == type::caps_lock_matching_modifier) {
+  [[nodiscard]] std::optional<bool> get_caps_lock_matching_modifier() const {
+    if (type_ == type::caps_lock_matching_modifier) {
       if (auto pressed = get_if<bool>()) {
         return *pressed;
       }
@@ -599,7 +596,6 @@ private:
       TO_C_STRING(set_caps_lock_led);
       TO_C_STRING(mouse_key);
       TO_C_STRING(sticky_modifier);
-      TO_C_STRING(caps_lock_modifier);
       TO_C_STRING(caps_lock_matching_modifier);
       TO_C_STRING(software_function);
       TO_C_STRING(stop_keyboard_repeat);
@@ -639,8 +635,10 @@ private:
     TO_TYPE(set_caps_lock_led);
     TO_TYPE(mouse_key);
     TO_TYPE(sticky_modifier);
-    TO_TYPE(caps_lock_modifier);
     TO_TYPE(caps_lock_matching_modifier);
+    if (t == "caps_lock_modifier") {
+      return type::caps_lock_matching_modifier;
+    }
     TO_TYPE(software_function);
     TO_TYPE(stop_keyboard_repeat);
     TO_TYPE(device_keys_and_pointing_buttons_are_released);

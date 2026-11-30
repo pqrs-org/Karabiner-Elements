@@ -53,37 +53,15 @@ public:
         return manipulate_result::passed;
       }
 
-      // We have to synchronize the caps_lock state in the following variables when caps lock state is changed.
-      // - output_event_queue::modifier_flag_manager_
-      // - key_event_dispatcher_.pressed_modifier_flags_
-      if (front_input_event.get_event().get_type() == event_queue::event::type::caps_lock_state_changed) {
-        // We should synchronize the key_event_dispatcher_ state
-        // in order to send caps_lock key event properly when caps_lock is used as modifiers.mandatory.
-        //
-        // Example: caps_lock+f9 -> f10
-        //
-        // 1. caps_lock key_down
-        // 2. caps_lock key_up
-        // 3. caps_lock_state_changed(on)
-        // 4. f9 key_down
-        // 5. caps_lock_modifier false (caps_lock off)
-        //    (from modifiers.mandatory)
-        //
-        // Without synchronization, the caps_lock event will not be sent at (5)
-        // because the caps lock state of key_event_dispatcher_ is off.
-        // We have to set the state on at (3).
-        //
-        // Note:
-        // While an override controls Caps Lock, keep the dispatcher's
-        // state from the last report even if LED feedback arrives late.
-
-        if (!output_event_queue->get_output_modifier_flag_manager().has_caps_lock_hid_override()) {
-          if (auto state = front_input_event.get_event().get_integer_value()) {
-            if (*state) {
-              key_event_dispatcher_.insert_pressed_modifier_flag(modifier_flag::caps_lock);
-            } else {
-              key_event_dispatcher_.erase_pressed_modifier_flag(modifier_flag::caps_lock);
-            }
+      // Sync HID with the LED reported by macOS. An explicit sticky Caps Lock
+      // can override the LED until the sticky modifier is consumed.
+      if (front_input_event.get_event().get_type() == event_queue::event::type::caps_lock_state_changed &&
+          output_event_queue->get_output_modifier_flag_manager().sticky_size(modifier_flag::caps_lock) == 0) {
+        if (auto state = front_input_event.get_event().get_integer_value()) {
+          if (*state) {
+            key_event_dispatcher_.insert_pressed_modifier_flag(modifier_flag::caps_lock);
+          } else {
+            key_event_dispatcher_.erase_pressed_modifier_flag(modifier_flag::caps_lock);
           }
         }
       }
@@ -233,7 +211,6 @@ public:
         case event_queue::event::type::none:
         case event_queue::event::type::set_variable:
         case event_queue::event::type::sticky_modifier:
-        case event_queue::event::type::caps_lock_modifier:
         case event_queue::event::type::caps_lock_matching_modifier:
         case event_queue::event::type::device_keys_and_pointing_buttons_are_released:
         case event_queue::event::type::cgeventtap_fallback_secure_input_started:
@@ -304,7 +281,7 @@ public:
     // (4) Another key is pressed
     //     - We need to send usage::caps_lock at here.
 
-    output_event_queue.get_output_modifier_flag_manager().erase_consumed_caps_lock_modifiers();
+    output_event_queue.get_output_modifier_flag_manager().erase_caps_lock_sticky_modifiers();
 
     update_sticky_modifiers_notification_message(output_event_queue);
 

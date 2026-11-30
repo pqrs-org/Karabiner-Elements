@@ -22,8 +22,6 @@ public:
       case active_modifier_flag::type::decrease:
       case active_modifier_flag::type::increase_sticky:
       case active_modifier_flag::type::decrease_sticky:
-      case active_modifier_flag::type::increase_caps_lock_override:
-      case active_modifier_flag::type::decrease_caps_lock_override:
         active_modifier_flags_.push_back(flag);
         erase_pairs();
         break;
@@ -68,19 +66,15 @@ public:
     active_modifier_flags_.erase(std::remove_if(std::begin(active_modifier_flags_),
                                                 std::end(active_modifier_flags_),
                                                 [&](const active_modifier_flag& f) {
-                                                  return f.get_device_id() == device_id && !f.any_lock() && !f.sticky() && !f.one_shot_caps_lock_override();
+                                                  return f.get_device_id() == device_id && !f.any_lock() && !f.sticky();
                                                 }),
                                  std::end(active_modifier_flags_));
   }
 
-  void erase_consumed_caps_lock_modifiers() {
-    active_modifier_flags_.erase(std::remove_if(std::begin(active_modifier_flags_),
-                                                std::end(active_modifier_flags_),
-                                                [&](const active_modifier_flag& f) {
-                                                  return f.one_shot_caps_lock_override() ||
-                                                         (f.get_modifier_flag() == modifier_flag::caps_lock && f.sticky());
-                                                }),
-                                 std::end(active_modifier_flags_));
+  void erase_caps_lock_sticky_modifiers() {
+    std::erase_if(active_modifier_flags_, [](const auto& flag) {
+      return flag.get_modifier_flag() == modifier_flag::caps_lock && flag.sticky();
+    });
   }
 
   void erase_all_sticky_modifier_flags() {
@@ -92,23 +86,31 @@ public:
                                  std::end(active_modifier_flags_));
   }
 
-  void consume_one_shot_modifiers() {
-    std::erase_if(active_modifier_flags_,
-                  [](const auto& flag) {
-                    return flag.sticky() || flag.one_shot_caps_lock_override();
-                  });
-  }
-
   void reset() {
     active_modifier_flags_.clear();
   }
 
   [[nodiscard]] bool is_pressed(modifier_flag modifier_flag) const {
-    return is_pressed(modifier_flag, true);
+    if (modifier_flag == modifier_flag::caps_lock) {
+      return caps_lock_matching_count() > 0;
+    }
+    return is_pressed_for_hid(modifier_flag);
   }
 
   [[nodiscard]] bool is_caps_lock_pressed_for_hid() const {
-    return is_pressed(modifier_flag::caps_lock, false);
+    return is_pressed_for_hid(modifier_flag::caps_lock);
+  }
+
+  [[nodiscard]] int caps_lock_matching_count() const {
+    // A lit LED contributes one press. Matching changes can consume that
+    // press or supply additional Caps Lock presses without altering HID.
+    int count = is_caps_lock_pressed_for_hid() ? 1 : 0;
+    for (const auto& flag : active_modifier_flags_) {
+      if (flag.caps_lock_matching_override()) {
+        count += flag.get_count();
+      }
+    }
+    return count;
   }
 
   [[nodiscard]] const std::vector<active_modifier_flag>& get_active_modifier_flags() const {
@@ -125,10 +127,6 @@ public:
                          [&](const active_modifier_flag& f) {
                            return f.get_modifier_flag() == modifier_flag && f.led_lock();
                          });
-  }
-
-  [[nodiscard]] bool has_caps_lock_hid_override() const {
-    return std::ranges::any_of(active_modifier_flags_, &active_modifier_flag::caps_lock_hid_override);
   }
 
   [[nodiscard]] size_t sticky_size(modifier_flag modifier_flag) const {
@@ -200,28 +198,21 @@ public:
   }
 
 private:
-  [[nodiscard]] bool is_pressed(modifier_flag modifier_flag, bool include_matching_caps_lock) const {
+  [[nodiscard]] bool is_pressed_for_hid(modifier_flag modifier_flag) const {
     int count = 0;
     size_t size = 0;
 
     int led_count = 0;
-    int matching_caps_lock_count = 0;
 
     for (const auto& f : active_modifier_flags_) {
-      if (f.get_modifier_flag() == modifier_flag) {
-        if (f.caps_lock_matching_override()) {
-          matching_caps_lock_count += f.get_count();
-        } else if (f.led_lock()) {
+      if (f.get_modifier_flag() == modifier_flag && !f.caps_lock_matching_override()) {
+        if (f.led_lock()) {
           led_count += f.get_count();
         } else {
           count += f.get_count();
           ++size;
         }
       }
-    }
-
-    if (include_matching_caps_lock && matching_caps_lock_count > 0) {
-      return true;
     }
 
     if (size == 0) {

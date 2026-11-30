@@ -277,7 +277,7 @@ The caps lock is quite different from the normal modifier.
 - The caps lock will be treated as both generic key event and modifier key event due to the above reasons.
     - If the caps lock is specified as "to.key_code: caps_lock", the caps lock event is treated as generic key event.
         - For example, `key_event_dispatcher` manages in `key_event_dispatcher::pressed_keys_`.
-    - A physical Caps Lock state can match "from.modifiers". When a rule consumes that state, `key_event_dispatcher` tracks the temporary HID override in `pressed_modifier_flags_`.
+    - A physical Caps Lock state can match "from.modifiers". A mandatory match consumes one Caps Lock press for downstream matching while leaving the HID state as reported by macOS.
     - Caps Lock in "to.modifiers" supplies modifier state for downstream rules. It does not send a Caps Lock key press to macOS, which may ignore a short press.
 
 ### Events related with caps lock in Karabiner-Elements
@@ -290,10 +290,8 @@ The caps lock is quite different from the normal modifier.
     - This event happens when the caps lock LED is changed.
     - The event changes the state of `modifier_flag_manager`.
         - `hid::usage::keyboard_or_keypad::keyboard_caps_lock` might be sent due to the `modifier_flag_manager` state change.
-- `event::type::caps_lock_modifier`
-    - These temporary changes bridge a HID toggle and its LED feedback when a rule consumes physical Caps Lock.
 - `event::type::caps_lock_matching_modifier`
-    - These changes track Caps Lock from `to.modifiers` for downstream matching. The queue balances each press with its release, using a deferred release ID when the modifier outlives the output operation. HID synchronization ignores this state.
+    - These changes add Caps Lock from `to.modifiers` and consume it for `from.modifiers.mandatory` in downstream matching. The queue balances each press with its release, using a deferred release ID when the modifier outlives the output operation. HID synchronization ignores this state.
 - `event::type::sticky_modifier`
     - A configured sticky modifier updates the queue's sticky state. A valid non-modifier key down consumes that state.
 
@@ -350,26 +348,14 @@ Example:
 - Release the physical caps_lock key (`hid::usage::keyboard_or_keypad::keyboard_caps_lock`)
     - `key_event_dispatcher` is updated.
         - `pressed_keys_.erase(caps_lock)`
-- Press `down_arrow` key.j
-    - `caps_lock_modifier false` is sent by `modifiers.mandatory`.
-        - `modifier_flag_manager decrease_caps_lock_override (caps_lock)`
-    - `hid::usage::keyboard_or_keypad::keyboard_caps_lock` is sent via virtual hid keyboard.
-    - `key_event_dispatcher` is updated.
-        - `pressed_modifier_flags_.erase(caps_lock)`
-    - `d` is sent via virtual hid keyboard.
-    - The one-shot Caps Lock override is consumed.
-    - `caps_lock_modifier true` is sent by `modifiers.mandatory`.
-        - `modifier_flag_manager increase_caps_lock_override (caps_lock)`
-    - macOS update the caps lock LED state (off).
-    - `event::type::caps_lock_state_changed (off)` is sent via `krbn::event_queue::utility::make_queue` in `Karabiner-Core-Service`.
-        - `modifier_flag_manager decrease_led_lock (caps_lock)`
-            - Note: led_lock will be ignored while other counter is active in modifier_flag_manager.
-- Release `down_arrow` key.
-    - `d` is sent via virtual hid keyboard.
-- Press `tab` key.
-    - `hid::usage::keyboard_or_keypad::keyboard_caps_lock` is sent via virtual hid keyboard to restore Caps Lock.
-    - The one-shot Caps Lock override is consumed.
-    - `tab` is sent via virtual hid keyboard.
+- Press `down_arrow`.
+    - The mandatory match subtracts one Caps Lock press from the state seen by downstream rules.
+    - `d` is sent via the virtual HID keyboard with the Caps Lock LED state unchanged.
+    - The pipeline restores the matching state after processing the output.
+- Release `down_arrow`.
+    - The virtual HID keyboard sends the `d` key-up.
+- Press `tab`.
+    - The LED still supplies Caps Lock for matching. The virtual HID keyboard sends `tab`.
 
 ---
 

@@ -44,15 +44,6 @@
         "lazy": false, "validity": true
     },
 
-    // caps_lock_state_changed is sent by caps_lock+f9 => f10.
-    {
-        "device_id": 0,
-        "event": { "type": "caps_lock_state_changed", "caps_lock_state_changed": 0 },
-        "event_type": "single",
-        "event_time_stamp": { "time_stamp": 12 },
-        "lazy": false, "validity": true
-    },
-
     // f9 key_up
     {
         "device_id": 1,
@@ -80,21 +71,21 @@
         "lazy": false, "validity": true
     },
 
+    // caps_lock key_up
+    {
+        "device_id": 1,
+        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "caps_lock" } },
+        "event_type": "key_up",
+        "event_time_stamp": { "time_stamp": 45 },
+        "lazy": false, "validity": true
+    },
+
     // tab key_down
     {
         "device_id": 1,
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "tab" } },
         "event_type": "key_down",
-        "event_time_stamp": { "time_stamp": 20 },
-        "lazy": false, "validity": true
-    },
-
-    // caps_lock_state_changed is sent by caps_lock+f9 => f10.
-    {
-        "device_id": 0,
-        "event": { "type": "caps_lock_state_changed", "caps_lock_state_changed": 1 },
-        "event_type": "single",
-        "event_time_stamp": { "time_stamp": 22 },
+        "event_time_stamp": { "time_stamp": 60 },
         "lazy": false, "validity": true
     },
 
@@ -103,7 +94,7 @@
         "device_id": 1,
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "tab" } },
         "event_type": "key_up",
-        "event_time_stamp": { "time_stamp": 24 },
+        "event_time_stamp": { "time_stamp": 70 },
         "lazy": false, "validity": true
     }
 ]

@@ -222,6 +222,15 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/generated_caps_lock_led_feedback_result.json"
     },
     {
+        "description": "consume mandatory Caps Lock for matching and reapply it only to the annotated output",
+        "rules": [
+            "json/rules/mandatory_caps_lock_sequence.json",
+            "json/rules/mandatory_caps_lock_sequence_downstream.json"
+        ],
+        "input_event_queue": "json/test_cases/mandatory_caps_lock_sequence_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/mandatory_caps_lock_sequence_result.json"
+    },
+    {
         "description": "held and tapped Caps Lock modifiers match a downstream rule without HID toggles",
         "rules": [
             "json/rules/generated_caps_lock.json",

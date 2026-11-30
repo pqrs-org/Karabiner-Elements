@@ -93,7 +93,7 @@ public:
         if (auto queue = stages_[skipped].output_queue.lock()) {
           for (const auto& pending : queue->get_entries()) {
             const auto& id = pending.get_output_press_id();
-            const bool pressed = pending.get_event().get_caps_lock_modifier().value_or(
+            const bool pressed = pending.get_event().get_caps_lock_matching_modifier().value_or(
                 pending.get_event_type() == event_type::key_down);
             if (pressed && pending.get_validity() == validity::valid &&
                 event_queue::is_deferred_modifier_press(id)) {
