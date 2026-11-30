@@ -1,0 +1,7 @@
+[
+    { "keyboard_input": { "keys": [{ "key_code": "c" }],                        "modifiers": [] }, "time_stamp": 100, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [ { "key_code": "c" }, { "key_code": "x" } ], "modifiers": [] }, "time_stamp": 135, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "c" }],                        "modifiers": [] }, "time_stamp": 160, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": [] }, "time_stamp": 180, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "c" }],                        "modifiers": [] }, "time_stamp": 300, "type": "keyboard_input" }
+]

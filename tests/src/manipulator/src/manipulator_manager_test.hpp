@@ -1107,10 +1107,11 @@ void run_manipulator_manager_test() {
     absolute_time_duration delay(0);
     {
       pipeline_output_state::scoped_modifier_snapshot scoped(snapshot,
-                                                             time_stamp,
-                                                             delay,
-                                                             output,
-                                                             press);
+                                                             {.device_id = owner,
+                                                              .time_stamp = time_stamp,
+                                                              .delay = delay,
+                                                              .queue = output,
+                                                              .output_press_id = press});
       expect(output.get_output_modifier_flag_manager().is_pressed(modifier));
       expect(!output.empty() && output.get_entries().back().get_output_press_id() == press);
     }

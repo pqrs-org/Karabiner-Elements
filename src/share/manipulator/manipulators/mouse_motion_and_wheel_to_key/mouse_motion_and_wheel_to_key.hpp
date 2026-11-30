@@ -420,12 +420,6 @@ private:
       bool emitted = false;
       {
         const auto press = std::make_shared<const event_queue::output_press>();
-        pipeline_output_state::scoped_modifier_snapshot modifiers(window.output_modifiers,
-                                                                  time_stamp,
-                                                                  delay,
-                                                                  queue,
-                                                                  press);
-
         const pipeline_output_state::modifier_output_context context{
             .device_id = window.condition_context.device_id,
             .time_stamp = time_stamp,
@@ -433,6 +427,7 @@ private:
             .queue = queue,
             .output_press_id = press,
         };
+        pipeline_output_state::scoped_modifier_snapshot modifiers(window.output_modifiers, context);
         // Wheel directions are evaluated independently, horizontal before
         // vertical.
         for (const auto& to : fulfilled_to_events) {

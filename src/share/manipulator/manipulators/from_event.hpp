@@ -42,6 +42,10 @@ public:
     return source_devices_;
   }
 
+  [[nodiscard]] bool has_source_device(device_id device) const {
+    return source_devices_ ? source_devices_->contains(device) : device_id_ == device;
+  }
+
   // Generated presses can share the device and key code.
   // Include their identities so each key_up matches its own key_down.
   bool operator==(const from_event& other) const {

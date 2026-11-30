@@ -36,7 +36,9 @@ using press_source_devices = std::shared_ptr<const std::unordered_set<device_id>
 
 // A temporary key_up and its restoring key_down share this identity.
 // Several rules can suppress a single generated press at the same time.
-struct modifier_suppression final {};
+struct modifier_suppression final {
+  press_source_devices source_devices;
+};
 using modifier_suppression_id = std::shared_ptr<const modifier_suppression>;
 
 struct modifier_suppression_event final {
@@ -83,7 +85,8 @@ public:
     if (const auto* press = std::get_if<press_transition>(&transition_)) {
       return press->source_devices;
     }
-    return {};
+    const auto& suppression = std::get<modifier_suppression_event>(transition_).suppression_id;
+    return suppression ? suppression->source_devices : press_source_devices{};
   }
 
   [[nodiscard]] bool is_output_only_modifier() const {

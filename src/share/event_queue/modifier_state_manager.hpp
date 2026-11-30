@@ -80,6 +80,7 @@ public:
     modifier_flag modifier;
     // A snapshot must not extend the lifetime of the pending release.
     std::optional<std::weak_ptr<const output_press>> release_id;
+    press_source_devices source_devices;
   };
 
   [[nodiscard]] std::vector<output_only_modifier_press> capture_output_only_modifier_presses(
@@ -94,13 +95,19 @@ public:
         const auto first = result.size();
         for (const auto& [id, release] : state.releases) {
           if (release.modifier == modifier && release.suppressions.empty()) {
-            result.push_back({origin, modifier, id});
+            result.push_back({origin, modifier, id, release.source_devices});
           }
         }
         if (result.size() == first) {
           // A short-lived generated tap or snapshot can have no release ID.
           // Check that its source still has an untagged press when replaying.
-          result.push_back({origin, modifier, std::nullopt});
+          const auto untracked = std::find_if(state.untracked_sources.rbegin(),
+                                             state.untracked_sources.rend(),
+                                             [&](const auto& press) { return press.first == modifier; });
+          result.push_back({origin,
+                            modifier,
+                            std::nullopt,
+                            untracked == state.untracked_sources.rend() ? press_source_devices{} : untracked->second});
         }
       }
     };
@@ -204,6 +211,7 @@ public:
       pair.second.modifiers.erase_all_active_modifier_flags_except_lock_and_sticky(device_id);
       if (pair.first.device_id == device_id) {
         pair.second.releases.clear();
+        pair.second.untracked_sources.clear();
         pair.second.released_while_suppressed.clear();
       }
     }
@@ -218,6 +226,7 @@ public:
       pair.second.modifiers.erase_all_active_modifier_flags(device_id);
       if (pair.first.device_id == device_id) {
         pair.second.releases.clear();
+        pair.second.untracked_sources.clear();
         pair.second.released_while_suppressed.clear();
       }
     }
@@ -267,6 +276,16 @@ private:
     return entry.get_event().get_caps_lock_matching_modifier().value_or(entry.get_event_type() == event_type::key_down);
   }
 
+  [[nodiscard]] static std::optional<modifier_flag> get_modifier_flag(const event& event) {
+    if (event.get_caps_lock_matching_modifier()) {
+      return modifier_flag::caps_lock;
+    }
+    if (const auto* key = event.get_if<momentary_switch_event>()) {
+      return key->make_modifier_flag();
+    }
+    return std::nullopt;
+  }
+
   bool update_output_only_state(const entry& entry) {
     const auto origin = output_press_origin::from_entry(entry);
     if (!origin.output_press_id) {
@@ -291,12 +310,8 @@ private:
         }
         update_modifiers = was_pressed != suppressions.empty();
       } else if (pressed && (!suppression || suppression->changes_press)) {
-        if (entry.get_event().get_caps_lock_matching_modifier()) {
-          state.releases.emplace(release_id, tracked_release{modifier_flag::caps_lock});
-        } else if (auto e = entry.get_event().get_if<momentary_switch_event>()) {
-          if (auto modifier = e->make_modifier_flag()) {
-            state.releases.emplace(release_id, tracked_release{*modifier});
-          }
+        if (auto modifier = get_modifier_flag(entry.get_event())) {
+          state.releases.emplace(release_id, tracked_release{*modifier, entry.get_press_tracking().get_source_devices()});
         }
       } else if (release != state.releases.end()) {
         // A real key_up during a tagged suspension needs no second decrement.
@@ -311,6 +326,17 @@ private:
       } else {
         // A stage that remapped the press never received this modifier down.
         update_modifiers = false;
+      }
+    } else if (const auto sources = entry.get_press_tracking().get_source_devices()) {
+      if (const auto modifier = get_modifier_flag(entry.get_event())) {
+        // Short modifiers can share an output ID. Pair their metadata using
+        // the modifier and the source snapshot copied onto its release.
+        const auto source = std::pair{*modifier, sources};
+        if (is_modifier_press(entry)) {
+          state.untracked_sources.push_back(source);
+        } else if (const auto it = std::ranges::find(state.untracked_sources, source); it != state.untracked_sources.end()) {
+          state.untracked_sources.erase(it);
+        }
       }
     }
     if (update_modifiers) {
@@ -491,11 +517,13 @@ private:
 
   struct tracked_release final {
     modifier_flag modifier;
+    press_source_devices source_devices;
     std::unordered_set<modifier_suppression_id> suppressions;
   };
 
   // State for generated modifiers associated with one output key press.
   struct output_only_state final {
+    std::vector<std::pair<modifier_flag, press_source_devices>> untracked_sources;
     // Modifier changes at this queue. Pressed flags contribute to matching
     // only for the associated press and its descendants.
     modifier_flag_manager modifiers;

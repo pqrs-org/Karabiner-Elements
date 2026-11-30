@@ -1,0 +1,82 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }],
+                    "simultaneous_options": { "key_up_when": "all" }
+                },
+                "to": [{ "key_code": "c" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "simultaneous": [{ "key_code": "c" }, { "key_code": "x" }],
+                    "simultaneous_options": { "key_down_order": "strict" }
+                },
+                "to": [{ "key_code": "y" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // C is still held by A but can no longer complete the pending match.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 115},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 125},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
+            "event_time_stamp": {"time_stamp": 135},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
+            "event_time_stamp": {"time_stamp": 160},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 180},
+            "event_type": "key_up"
+        },
+        // The disconnect also ends a longer wait inherited from an upstream stage.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 300, "input_delay_duration": 150},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 315},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 380},
+            "event_type": "single"
+        }
+    ]
+}

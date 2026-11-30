@@ -1,0 +1,94 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }] },
+                "to": [{ "key_code": "1", "modifiers": ["left_control", "left_shift"] }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "left_shift", "modifiers": { "mandatory": ["left_control"] } }
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "1", "modifiers": { "optional": ["any"] } }
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "left_control", "modifiers": { "optional": ["any"] } },
+                "to_delayed_action": { "to_if_invoked": [{ "key_code": "c" }] }
+            }
+        ]
+    ],
+    "001-events": [
+        // An unrelated device leaves the delayed action from restored Control active.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 115},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 140},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 150},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 3,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 180},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 800},
+        // Disconnecting the second source cancels the delayed action after key_up.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 1000},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 1015},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 1040},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 1050},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 1080},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 1800}
+    ]
+}

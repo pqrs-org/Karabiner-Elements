@@ -370,9 +370,21 @@ private:
     std::vector<event_queue::event> ordered_key_down_events;
     std::vector<event_queue::event> ordered_key_up_events;
     bool wait_interrupted = false;
-    const auto is_secure_input_boundary = [](const event_queue::entry& entry) {
-      return entry.get_validity() == validity::valid &&
-             entry.get_event().get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started;
+    const auto interrupts_wait = [&](const event_queue::entry& entry) {
+      if (entry.get_validity() == validity::invalid) {
+        return false;
+      }
+      const auto type = entry.get_event().get_type();
+      if (type == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
+        // Even an unrelated match can block the queued CGEventTap releases.
+        return true;
+      }
+      if (type == event_queue::event::type::device_ungrabbed) {
+        return std::ranges::any_of(from_events, [&](const auto& source) {
+          return source.has_source_device(entry.get_device_id());
+        });
+      }
+      return entry.get_interrupted() && std::ranges::contains(from_events, manipulators::from_event(entry));
     };
 
     const auto& entries = input_queue.get_entries();
@@ -385,24 +397,13 @@ private:
       if (end_time_stamp < entry.get_event_time_stamp().get_time_stamp()) {
         break;
       }
-      if (is_secure_input_boundary(entry)) {
-        // Even an unrelated match can block the queued CGEventTap releases.
-        wait_interrupted = true;
-        break;
-      }
-      const auto& event = entry.get_event();
-      const bool interrupted_press = entry.get_interrupted() &&
-                                     std::ranges::contains(from_events, manipulators::from_event(entry));
-      const bool ungrabbed_device = event.get_type() == event_queue::event::type::device_ungrabbed &&
-                                    std::ranges::any_of(from_events, [&](const auto& source) {
-                                      return source.get_device_id() == entry.get_device_id();
-                                    });
-      if (interrupted_press || ungrabbed_device) {
+      if (interrupts_wait(entry)) {
         // Once a device stops delivering input, its presses cannot complete a pending match.
         wait_interrupted = true;
         break;
       }
 
+      const auto& event = entry.get_event();
       switch (entry.get_event_type()) {
         case event_type::key_down:
           if (from_event_definition::test_event(event, from_)) {
@@ -447,7 +448,7 @@ private:
       if (!wait_interrupted && now < time_stamp.make_time_stamp_with_input_delay()) {
         // An upstream delay can keep the input waiting past this rule's
         // threshold. Let the boundary and its releases through in that case too.
-        if (std::ranges::any_of(next, entries.end(), is_secure_input_boundary)) {
+        if (std::ranges::any_of(next, entries.end(), interrupts_wait)) {
           return {};
         }
         return {.status = input_match_status::waiting};

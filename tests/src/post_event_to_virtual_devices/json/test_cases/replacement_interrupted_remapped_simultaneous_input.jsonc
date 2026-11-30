@@ -1,0 +1,98 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }],
+                    "simultaneous_options": { "key_up_when": "all" }
+                },
+                "to": [{ "key_code": "c" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "c" },
+                "to_if_other_key_pressed": [{ "other_keys": [{ "key_code": "x" }], "to": [{ "key_code": "y" }] }],
+                "to": [{ "key_code": "d" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // The second source disconnects while the derived key remains held.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 115},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 140},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
+            "event_time_stamp": {"time_stamp": 160},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
+            "event_time_stamp": {"time_stamp": 180},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 200},
+            "event_type": "key_up"
+        },
+        // Secure Event Input interrupts the fallback source of the derived key.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 300},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 315},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 340},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
+            "event_time_stamp": {"time_stamp": 360},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
+            "event_time_stamp": {"time_stamp": 380},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 400},
+            "event_type": "key_up"
+        }
+    ]
+}

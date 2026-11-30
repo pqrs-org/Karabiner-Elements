@@ -1233,5 +1233,30 @@
         "description": "Cooldown: shared wheel suppression preserves pointer motion and rechecks modifiers afterward",
         "input_event_queue": "json/test_cases/mouse_motion_and_wheel_to_key_cooldown_wheels_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/mouse_motion_and_wheel_to_key_cooldown_wheels_result.json"
+    },
+    {
+        "description": "an interrupted upstream source cannot trigger a downstream replacement",
+        "input_event_queue": "json/test_cases/replacement_interrupted_remapped_simultaneous_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/replacement_interrupted_remapped_simultaneous_result.json"
+    },
+    {
+        "description": "disconnecting an upstream source ends a pending downstream simultaneous match",
+        "input_event_queue": "json/test_cases/simultaneous_wait_interrupted_remapped_source_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_wait_interrupted_remapped_source_result.json"
+    },
+    {
+        "description": "a restored generated modifier keeps all its source devices for delayed actions",
+        "input_event_queue": "json/test_cases/to_delayed_action_restored_modifier_source_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_restored_modifier_source_result.json"
+    },
+    {
+        "description": "a generated modifier replayed from a snapshot keeps its source devices",
+        "input_event_queue": "json/test_cases/to_delayed_action_replayed_modifier_source_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_replayed_modifier_source_result.json"
+    },
+    {
+        "description": "temporary suppression and restoration preserve the sources of a replayed modifier",
+        "input_event_queue": "json/test_cases/to_delayed_action_resuppressed_replayed_modifier_source_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_resuppressed_replayed_modifier_source_result.json"
     }
 ]

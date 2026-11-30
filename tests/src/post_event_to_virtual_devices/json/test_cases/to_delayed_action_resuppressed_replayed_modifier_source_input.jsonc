@@ -1,0 +1,125 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }] },
+                "to": [{ "key_code": "1", "modifiers": ["left_shift"] }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "1", "modifiers": { "optional": ["shift"] } },
+                "to_if_alone": [{ "key_code": "z" }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "d", "modifiers": { "optional": ["any"] } }
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "z", "modifiers": { "mandatory": ["left_shift"] } }
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "left_shift", "modifiers": { "optional": ["any"] } },
+                "to_delayed_action": { "to_if_invoked": [{ "key_code": "c" }] }
+            }
+        ]
+    ],
+    "001-events": [
+        // Restoring a replayed Shift still allows delayed output after an unrelated disconnect.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 120},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 140},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 145},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 160},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 170},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 3,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 200},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 900},
+        // The restored Shift press still belongs to both original source devices.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 1100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 1120},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 1140},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 1145},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 1160},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 1170},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 1200},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 1900}
+    ]
+}
