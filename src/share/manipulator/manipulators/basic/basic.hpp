@@ -194,9 +194,7 @@ public:
 
   void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& front_input_event,
                                                              event_queue::queue&) override {
-    if (to_delayed_action_) {
-      to_delayed_action_->cancel_for_device(front_input_event.get_device_id());
-    }
+    cancel_pending_actions_for_device(front_input_event.get_device_id());
   }
 
   void handle_device_ungrabbed_event(device_id device_id,

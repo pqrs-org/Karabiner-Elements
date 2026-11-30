@@ -1,0 +1,6 @@
+[
+    { "type": "keyboard_input", "time_stamp": 100, "keyboard_input": {  "keys": [{ "key_code": "x" }], "modifiers": [] } },
+    { "type": "keyboard_input", "time_stamp": 920, "keyboard_input": {  "keys": [],                    "modifiers": [] } },
+    { "type": "keyboard_input", "time_stamp": 3100, "keyboard_input": { "keys": [{ "key_code": "x" }], "modifiers": [] } },
+    { "type": "keyboard_input", "time_stamp": 3920, "keyboard_input": { "keys": [],                    "modifiers": [] } }
+]

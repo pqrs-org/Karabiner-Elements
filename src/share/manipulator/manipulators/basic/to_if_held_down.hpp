@@ -112,7 +112,10 @@ public:
   }
 
   void cancel_for_device(device_id device) {
-    if (pending_action_ && pending_action_->input.get_device_id() == device) {
+    if (!pending_action_) {
+      return;
+    }
+    if (auto match = pending_action_->match.lock(); match && match->has_source_device(device)) {
       cancel();
     }
   }

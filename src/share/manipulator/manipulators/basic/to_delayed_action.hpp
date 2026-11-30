@@ -116,12 +116,7 @@ public:
   }
 
   void cancel_for_device(device_id device) {
-    if (!pending_action_) {
-      return;
-    }
-    // The snapshot also includes upstream sources and survives normal key_up.
-    const auto& sources = pending_action_->match->get_source_devices();
-    if (sources ? sources->contains(device) : pending_action_->input.get_device_id() == device) {
+    if (pending_action_ && pending_action_->match->has_source_device(device)) {
       delayed_action_task_.cancel();
       pending_action_.reset();
     }

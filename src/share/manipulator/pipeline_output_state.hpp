@@ -339,6 +339,7 @@ public:
           key_up_when release_policy = key_up_when::any,
           const event_queue::press_source_devices& additional_source_devices = {})
         : from_events_(from_events),
+          single_source_device_id_(output_device_id),
           source_devices_(collect_source_devices(from_events, output_device_id, additional_source_devices)),
           output_(from_mandatory_modifiers,
                   std::move(output_only_modifier_flags),
@@ -354,6 +355,10 @@ public:
 
     [[nodiscard]] const event_queue::press_source_devices& get_source_devices() const {
       return source_devices_;
+    }
+
+    [[nodiscard]] bool has_source_device(device_id device) const {
+      return source_devices_ ? source_devices_->contains(device) : single_source_device_id_ == device;
     }
 
     [[nodiscard]] bool releases_output_when_source_ends() const {
@@ -457,6 +462,7 @@ public:
 
     std::vector<manipulators::from_event> from_events_;
     // Keep the source devices even after key_up removes their active presses.
+    const device_id single_source_device_id_;
     event_queue::press_source_devices source_devices_;
     output output_;
     // The trigger identifies the replacement output. Its lifetime belongs to

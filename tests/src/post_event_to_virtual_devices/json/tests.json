@@ -380,6 +380,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_held_down_other_device_key_up_result.json"
     },
     {
+        "description": "cancel a held-down action after a remapped simultaneous press loses a source device",
+        "input_event_queue": "json/test_cases/to_if_held_down_remapped_simultaneous_device_input_ended_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_held_down_remapped_simultaneous_device_input_ended_result.json"
+    },
+    {
         "description": "to_if_held_down_1 (canceled by self)",
         "input_event_queue": "json/test_cases/to_if_held_down_1_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_held_down_1_result.json"

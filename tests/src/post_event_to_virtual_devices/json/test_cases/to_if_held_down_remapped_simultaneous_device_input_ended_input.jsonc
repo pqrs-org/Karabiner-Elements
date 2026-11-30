@@ -1,0 +1,139 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }],
+                    "simultaneous_options": { "key_up_when": "all" }
+                },
+                "to": [{ "key_code": "c" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "c" },
+                "to_if_held_down": [{ "key_code": "x" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // An unrelated device disconnects while both sources remain held.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 120},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 3,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 140},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 850},
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 900},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 920},
+            "event_type": "key_up"
+        },
+        // The second source disconnects while the first source keeps the remapped press held.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 1100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 1120},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 1140},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 1850},
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 1920},
+            "event_type": "key_up"
+        },
+        // Secure Event Input ends the second source while the first source still holds the remapped press.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 2100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 2120},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 2140},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 2850},
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 2920},
+            "event_type": "key_up"
+        },
+        // Secure Event Input leaves a simultaneous press from two HID devices intact.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 3100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 3120},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 3140},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 3850},
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 3900},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 3920},
+            "event_type": "key_up"
+        }
+    ]
+}
