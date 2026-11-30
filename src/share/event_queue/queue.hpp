@@ -41,7 +41,8 @@ public:
                                                         : pointing_button_manager::active_pointing_button::type::decrease);
         pointing_button_manager::active_pointing_button active_pointing_button(type,
                                                                                e->get_usage_pair(),
-                                                                               device_id);
+                                                                               device_id,
+                                                                               entry.get_output_press_id());
         pointing_button_manager_.push_back_active_pointing_button(active_pointing_button);
       }
     }

@@ -1,0 +1,16 @@
+[
+    { "type": "pointing_input", "time_stamp": 10, "pointing_input": { "buttons": ["button1"], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 20, "pointing_input": { "buttons": ["button1"], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 40, "pointing_input": { "buttons": ["button1"], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 70, "pointing_input": { "buttons": [], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 110, "pointing_input": { "buttons": ["button1"], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 120, "pointing_input": { "buttons": ["button1"], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 140, "pointing_input": { "buttons": ["button1"], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 170, "pointing_input": { "buttons": [], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 210, "pointing_input": { "buttons": ["button1"], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 220, "pointing_input": { "buttons": ["button1"], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 240, "pointing_input": { "buttons": ["button1"], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 270, "pointing_input": { "buttons": [], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 310, "pointing_input": { "buttons": ["button1"], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+    { "type": "pointing_input", "time_stamp": 340, "pointing_input": { "buttons": [], "x": 0, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0 } }
+]

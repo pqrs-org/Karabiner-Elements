@@ -1,0 +1,105 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to": [{ "pointing_button": "button1" }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "b" },
+                "to": [{ "pointing_button": "button1" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // The physical drag survives Secure Event Input in either press order.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"pointing_button": "button1"}},
+            "event_time_stamp": {"time_stamp": 10},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 20},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 40},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"pointing_button": "button1"}},
+            "event_time_stamp": {"time_stamp": 70},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 110},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"pointing_button": "button1"}},
+            "event_time_stamp": {"time_stamp": 120},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 140},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"pointing_button": "button1"}},
+            "event_time_stamp": {"time_stamp": 170},
+            "event_type": "key_up"
+        },
+        // Separate remaps on one device also hold the same button independently.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 210},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 220},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 240},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 270},
+            "event_type": "key_up"
+        },
+        // Secure Event Input releases the button when CGEventTap is its only source.
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 310},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 340},
+            "event_type": "single"
+        }
+    ]
+}

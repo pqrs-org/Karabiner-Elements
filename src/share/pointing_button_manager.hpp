@@ -1,8 +1,10 @@
 #pragma once
 
+#include "event_queue/output_press.hpp"
 #include "types.hpp"
+#include <algorithm>
 #include <pqrs/karabiner/driverkit/virtual_hid_device_driver.hpp>
-#include <thread>
+#include <utility>
 #include <vector>
 
 namespace krbn {
@@ -17,9 +19,12 @@ public:
 
     active_pointing_button(type type,
                            pqrs::hid::usage_pair usage_pair,
-                           device_id device_id) : type_(type),
-                                                  usage_pair_(usage_pair),
-                                                  device_id_(device_id) {
+                           device_id device_id,
+                           event_queue::output_press_id press_id = {})
+        : type_(type),
+          usage_pair_(usage_pair),
+          device_id_(device_id),
+          press_id_(std::move(press_id)) {
     }
 
     [[nodiscard]] type get_type() const {
@@ -52,9 +57,12 @@ public:
     }
 
     [[nodiscard]] bool is_paired(const active_pointing_button& other) const {
-      // ignore device_id_
+      // Tracked releases belong to one press. Untracked transitions balance
+      // against other untracked transitions for the same button.
       return get_type() == other.get_inverse_type() &&
-             usage_pair_ == other.usage_pair_;
+             usage_pair_ == other.usage_pair_ &&
+             press_id_ == other.press_id_ &&
+             (!press_id_ || device_id_ == other.device_id_);
     }
 
     constexpr auto operator<=>(const active_pointing_button&) const = default;
@@ -63,6 +71,7 @@ public:
     type type_;
     pqrs::hid::usage_pair usage_pair_;
     device_id device_id_;
+    event_queue::output_press_id press_id_;
   };
 
   void push_back_active_pointing_button(const active_pointing_button& button) {
