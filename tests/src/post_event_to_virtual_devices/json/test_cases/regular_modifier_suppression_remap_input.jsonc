@@ -1,0 +1,100 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "x", "modifiers": { "mandatory": ["left_shift"], "optional": ["any"] } },
+                "to": [{ "key_code": "y" }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "w", "modifiers": { "mandatory": ["left_option"] } },
+                "to": [{ "key_code": "left_command" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "left_shift" },
+                "to": [{ "key_code": "q" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // The original Shift press owns the downstream Q until Shift is released.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+            "event_time_stamp": { "time_stamp": 20 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+            "event_time_stamp": { "time_stamp": 40 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 60 },
+            "event_type": "key_up"
+        },
+        // Releasing Option while suppressed prevents restoration on W release.
+        {
+            "device_id": 2,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_option" } },
+            "event_time_stamp": { "time_stamp": 110 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "w" } },
+            "event_time_stamp": { "time_stamp": 130 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_option" } },
+            "event_time_stamp": { "time_stamp": 150 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "w" } },
+            "event_time_stamp": { "time_stamp": 170 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_option" } },
+            "event_time_stamp": { "time_stamp": 210 },
+            "event_type": "key_down"
+        },
+        // Disconnecting W's device restores the Option held on another device.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "w" } },
+            "event_time_stamp": { "time_stamp": 230 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "device_ungrabbed" },
+            "event_time_stamp": { "time_stamp": 250 },
+            "event_type": "single"
+        },
+        {
+            "device_id": 2,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_option" } },
+            "event_time_stamp": { "time_stamp": 270 },
+            "event_type": "key_up"
+        }
+    ]
+}

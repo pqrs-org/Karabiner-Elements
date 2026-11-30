@@ -191,6 +191,10 @@ public:
     return get_press_tracking().get_modifier_suppression();
   }
 
+  [[nodiscard]] bool is_regular_modifier_suppression() const {
+    return get_modifier_suppression() && !get_output_only_modifier();
+  }
+
   [[nodiscard]] const event& get_event() const {
     // We don't have to use mutex since there is not setter.
 

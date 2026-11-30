@@ -391,7 +391,7 @@ private:
     auto next = entries.begin();
     for (; next != entries.end(); ++next) {
       const auto& entry = *next;
-      if (entry.get_validity() == validity::invalid) {
+      if (entry.get_validity() == validity::invalid || entry.is_regular_modifier_suppression()) {
         continue;
       }
       if (end_time_stamp < entry.get_event_time_stamp().get_time_stamp()) {

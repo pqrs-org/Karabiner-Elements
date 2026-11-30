@@ -178,6 +178,10 @@ public:
     return modifier_state_manager_.make_input_modifier_flags(entry);
   }
 
+  [[nodiscard]] auto find_regular_modifier_press(modifier_flag modifier, device_id preferred_device) const {
+    return modifier_state_manager_.find_regular_modifier_press(modifier, preferred_device);
+  }
+
   [[nodiscard]] auto capture_output_only_modifier_presses(const std::unordered_set<modifier_flag>& modifiers,
                                                           const output_press_origin& origin) const {
     return modifier_state_manager_.capture_output_only_modifier_presses(modifiers, &origin);

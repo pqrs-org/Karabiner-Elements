@@ -226,7 +226,13 @@ public:
           break;
       }
 
-      if (modifier_sync == hid_modifier_sync::after_event) {
+      if (modifier_sync == hid_modifier_sync::interrupted_release) {
+        const auto modifier = front_input_event.get_event().get_if<momentary_switch_event>()->make_modifier_flag();
+        key_event_dispatcher_.dispatch_interrupted_modifier_release(*modifier,
+                                                                    output_event_queue->get_output_modifier_flag_manager(),
+                                                                    queue_,
+                                                                    front_input_event.get_event_time_stamp().get_time_stamp());
+      } else if (modifier_sync == hid_modifier_sync::after_event) {
         key_event_dispatcher_.dispatch_modifier_key_event(output_event_queue->get_output_modifier_flag_manager(),
                                                           queue_,
                                                           front_input_event.get_event_time_stamp().get_time_stamp());
@@ -246,15 +252,6 @@ public:
 
   [[nodiscard]] bool uses_caps_lock_led_override() const override {
     return false;
-  }
-
-  void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& front_input_event,
-                                                             event_queue::queue& output_event_queue) override {
-    // The interrupted key-ups have already passed through the rules. Sync
-    // lazy modifier releases while keeping outputs held by surviving inputs.
-    key_event_dispatcher_.dispatch_modifier_key_event(output_event_queue.get_output_modifier_flag_manager(),
-                                                      queue_,
-                                                      front_input_event.get_event_time_stamp().get_time_stamp());
   }
 
   void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry& front_input_event,
@@ -397,6 +394,7 @@ private:
     none,
     before_event,
     after_event,
+    interrupted_release,
   };
 
   [[nodiscard]] bool allows_modifier_sync_for_pointing() const {
@@ -416,6 +414,11 @@ private:
         return hid_modifier_sync::none;
       }
       if (key->modifier_flag()) {
+        // Flush the affected modifier alone. Restoring other lazy modifier
+        // changes here can change a surviving key repeat or mouse drag.
+        if (entry.get_interrupted() && entry.get_event_type() == event_type::key_up) {
+          return hid_modifier_sync::interrupted_release;
+        }
         return entry.get_lazy() ? hid_modifier_sync::none : hid_modifier_sync::after_event;
       }
     }

@@ -1,0 +1,16 @@
+[
+    { "keyboard_input": { "keys": [{ "key_code": "q" }],                        "modifiers": [] },                              "time_stamp": 10,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [ { "key_code": "q" }, { "key_code": "y" } ], "modifiers": [] },                              "time_stamp": 20,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "q" }],                        "modifiers": [] },                              "time_stamp": 40,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": [] },                              "time_stamp": 60,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_option"] },                 "time_stamp": 110, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": [] },                              "time_stamp": 130, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_command"] },                "time_stamp": 135, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": [] },                              "time_stamp": 170, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_option"] },                 "time_stamp": 210, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": [] },                              "time_stamp": 230, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_command"] },                "time_stamp": 235, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_option", "left_command"] }, "time_stamp": 250, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_option"] },                 "time_stamp": 255, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": [] },                              "time_stamp": 270, "type": "keyboard_input" }
+]

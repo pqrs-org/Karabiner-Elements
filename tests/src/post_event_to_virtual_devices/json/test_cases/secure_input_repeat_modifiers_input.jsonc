@@ -1,0 +1,81 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "f", "modifiers": { "mandatory": ["left_control"], "optional": ["left_option"] } },
+                "to": [{ "key_code": "right_arrow" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // Secure Event Input begins with no fallback key to release.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_control" } },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "f" } },
+            "event_time_stamp": { "time_stamp": 20 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": { "type": "cgeventtap_fallback_secure_input_started" },
+            "event_time_stamp": { "time_stamp": 40 },
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "f" } },
+            "event_time_stamp": { "time_stamp": 80 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_control" } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_up"
+        },
+        // Release the fallback Option while Control remains suppressed for Right Arrow.
+        {
+            "device_id": 0,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_option" } },
+            "event_time_stamp": { "time_stamp": 110 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_control" } },
+            "event_time_stamp": { "time_stamp": 120 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "f" } },
+            "event_time_stamp": { "time_stamp": 130 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": { "type": "cgeventtap_fallback_secure_input_started" },
+            "event_time_stamp": { "time_stamp": 150 },
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "f" } },
+            "event_time_stamp": { "time_stamp": 180 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_control" } },
+            "event_time_stamp": { "time_stamp": 200 },
+            "event_type": "key_up"
+        }
+    ]
+}

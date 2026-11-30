@@ -83,6 +83,29 @@ public:
     press_source_devices source_devices;
   };
 
+  struct regular_modifier_press final {
+    output_press_origin origin;
+    press_source_devices source_devices;
+  };
+
+  [[nodiscard]] std::optional<regular_modifier_press> find_regular_modifier_press(
+      modifier_flag modifier,
+      device_id preferred_device) const {
+    const auto matches = [modifier](const auto& press) {
+      return press.release.modifier == modifier && press.release.suppressions.empty();
+    };
+    auto it = std::ranges::find_if(regular_presses_, [&](const auto& press) {
+      return press.origin.device_id == preferred_device && matches(press);
+    });
+    if (it == regular_presses_.end()) {
+      it = std::ranges::find_if(regular_presses_, matches);
+    }
+    if (it == regular_presses_.end()) {
+      return std::nullopt;
+    }
+    return regular_modifier_press{it->origin, it->release.source_devices};
+  }
+
   [[nodiscard]] std::vector<output_only_modifier_press> capture_output_only_modifier_presses(
       const std::unordered_set<modifier_flag>& modifiers,
       const output_press_origin* source) const {
@@ -197,6 +220,9 @@ public:
       }
       update_state(output_state_, entry);
     } else {
+      if (!update_regular_press(entry)) {
+        return false;
+      }
       update_state(output_state_, entry);
       update_state(regular_matching_state_, entry);
     }
@@ -206,6 +232,7 @@ public:
   void erase_all_active_modifier_flags_except_lock_and_sticky(device_id device_id) {
     output_state_.erase_all_active_modifier_flags_except_lock_and_sticky(device_id);
     regular_matching_state_.erase_all_active_modifier_flags_except_lock_and_sticky(device_id);
+    erase_regular_presses(device_id);
 
     for (auto& pair : output_only_states_) {
       pair.second.modifiers.erase_all_active_modifier_flags_except_lock_and_sticky(device_id);
@@ -221,6 +248,7 @@ public:
   void erase_all_active_modifier_flags(device_id device_id) {
     output_state_.erase_all_active_modifier_flags(device_id);
     regular_matching_state_.erase_all_active_modifier_flags(device_id);
+    erase_regular_presses(device_id);
 
     for (auto& pair : output_only_states_) {
       pair.second.modifiers.erase_all_active_modifier_flags(device_id);
@@ -286,6 +314,56 @@ private:
     return std::nullopt;
   }
 
+  void erase_regular_presses(device_id device) {
+    std::erase_if(regular_presses_, [device](const auto& press) {
+      return press.origin.device_id == device;
+    });
+  }
+
+  bool update_regular_press(const entry& entry) {
+    const auto origin = output_press_origin::from_entry(entry);
+    const auto modifier = get_modifier_flag(entry.get_event());
+    if (!origin.output_press_id || !modifier || entry.get_event_type() == event_type::single) {
+      return true;
+    }
+
+    auto it = std::ranges::find_if(regular_presses_, [&](const auto& press) {
+      return press.origin == origin && press.release.modifier == *modifier;
+    });
+    if (const auto* suppression = entry.get_modifier_suppression()) {
+      // A downstream rule may have consumed the modifier. In that case its
+      // temporary state changes have no corresponding press in this queue.
+      if (it == regular_presses_.end()) {
+        return false;
+      }
+      return update_suppressions(it->release, *suppression, is_modifier_press(entry));
+    }
+
+    if (is_modifier_press(entry)) {
+      if (it == regular_presses_.end()) {
+        regular_presses_.push_back({origin, {*modifier, entry.get_press_tracking().get_source_devices()}});
+      }
+    } else if (it != regular_presses_.end()) {
+      const auto pressed = it->release.suppressions.empty();
+      regular_presses_.erase(it);
+      return pressed;
+    }
+    return true;
+  }
+
+  static bool update_suppressions(auto& release,
+                                  const modifier_suppression_event& suppression,
+                                  bool pressed) {
+    auto& suppressions = release.suppressions;
+    const bool was_pressed = suppressions.empty();
+    if (pressed) {
+      suppressions.erase(suppression.suppression_id);
+    } else {
+      suppressions.insert(suppression.suppression_id);
+    }
+    return was_pressed != suppressions.empty();
+  }
+
   bool update_output_only_state(const entry& entry) {
     const auto origin = output_press_origin::from_entry(entry);
     if (!origin.output_press_id) {
@@ -301,14 +379,7 @@ private:
       const auto* suppression = entry.get_modifier_suppression();
       auto release = state.releases.find(release_id);
       if (suppression && release != state.releases.end()) {
-        auto& suppressions = release->second.suppressions;
-        const bool was_pressed = suppressions.empty();
-        if (pressed) {
-          suppressions.erase(suppression->suppression_id);
-        } else {
-          suppressions.insert(suppression->suppression_id);
-        }
-        update_modifiers = was_pressed != suppressions.empty();
+        update_modifiers = update_suppressions(release->second, *suppression, pressed);
       } else if (pressed && (!suppression || suppression->changes_press)) {
         if (auto modifier = get_modifier_flag(entry.get_event())) {
           state.releases.emplace(release_id, tracked_release{*modifier, entry.get_press_tracking().get_source_devices()});
@@ -520,6 +591,12 @@ private:
     press_source_devices source_devices;
     std::unordered_set<modifier_suppression_id> suppressions;
   };
+
+  struct regular_press_state final {
+    output_press_origin origin;
+    tracked_release release;
+  };
+  std::vector<regular_press_state> regular_presses_;
 
   // State for generated modifiers associated with one output key press.
   struct output_only_state final {

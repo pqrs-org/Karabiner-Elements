@@ -68,20 +68,18 @@ public:
       if (pressed == pressed_modifier_flags_.contains(modifier)) {
         continue;
       }
-      momentary_switch_event key(modifier);
-      if (key.valid()) {
-        enqueue_key_event(key.get_usage_pair(),
-                          pressed ? event_type::key_down : event_type::key_up,
-                          queue,
-                          time_stamp);
-      }
-      if (pressed) {
-        pressed_modifier_flags_.insert(modifier);
-      } else {
-        pressed_modifier_flags_.erase(modifier);
-      }
+      dispatch_regular_modifier(modifier, pressed, queue, time_stamp);
     }
     dispatch_caps_lock(modifier_flag_manager, queue, time_stamp);
+  }
+
+  void dispatch_interrupted_modifier_release(modifier_flag modifier,
+                                             const modifier_flag_manager& modifier_flags,
+                                             queue& queue,
+                                             absolute_time_point time_stamp) {
+    if (pressed_modifier_flags_.contains(modifier) && !modifier_flags.is_pressed(modifier)) {
+      dispatch_regular_modifier(modifier, false, queue, time_stamp);
+    }
   }
 
   void dispatch_caps_lock(const modifier_flag_manager& modifier_flag_manager,
@@ -141,6 +139,24 @@ public:
   }
 
 private:
+  void dispatch_regular_modifier(modifier_flag modifier,
+                                 bool pressed,
+                                 queue& queue,
+                                 absolute_time_point time_stamp) {
+    momentary_switch_event key(modifier);
+    if (key.valid()) {
+      enqueue_key_event(key.get_usage_pair(),
+                        pressed ? event_type::key_down : event_type::key_up,
+                        queue,
+                        time_stamp);
+    }
+    if (pressed) {
+      pressed_modifier_flags_.insert(modifier);
+    } else {
+      pressed_modifier_flags_.erase(modifier);
+    }
+  }
+
   [[nodiscard]] bool key_event_exists(const event_queue::event& event) const {
     return std::ranges::contains(pressed_keys_, event, &from_event::get_event);
   }

@@ -286,8 +286,13 @@ private:
     modifier_snapshot key_down_modifiers;
 
     struct mandatory_modifier_key_up final {
+      struct regular_modifier_suppression final {
+        krbn::device_id device_id;
+        event_queue::modifier_suppression_event event;
+      };
+
       event_queue::output_press_origin origin;
-      bool regular;
+      std::optional<regular_modifier_suppression> regular;
       std::unordered_map<event_queue::output_press_id, event_queue::modifier_suppression_id> releases;
       std::vector<event_queue::press_tracking_data> untracked_presses;
     };
@@ -711,7 +716,9 @@ private:
     if (change.regular) {
       // Suppress and restore one regular press. If multiple devices hold the
       // same modifier, the remaining presses keep it active during suppression.
-      post_modifier(momentary_switch_event(modifier), type, source_context, change.origin.output_press_id);
+      auto regular_context = source_context;
+      regular_context.device_id = change.regular->device_id;
+      post_modifier(momentary_switch_event(modifier), type, regular_context, change.regular->event);
     }
     for (const auto& press : change.untracked_presses) {
       post_modifier(momentary_switch_event(modifier), type, source_context, press);
@@ -744,8 +751,17 @@ public:
     for (auto modifier : modifiers) {
       output::mandatory_modifier_key_up change{
           .origin = {.device_id = context.device_id, .output_press_id = context.output_press_id},
-          .regular = regular.is_pressed(modifier),
       };
+      if (regular.is_pressed(modifier)) {
+        const auto press = context.queue.find_regular_modifier_press(modifier, context.device_id);
+        change.regular = output::mandatory_modifier_key_up::regular_modifier_suppression{
+            .device_id = press ? press->origin.device_id : context.device_id,
+            .event = {
+                .output_press_id = press ? press->origin.output_press_id : nullptr,
+                .suppression_id = std::make_shared<const event_queue::modifier_suppression>(press ? press->source_devices : nullptr),
+            },
+        };
+      }
       if (output.generated_modifiers.contains(modifier)) {
         for (const auto& press : context.queue.capture_output_only_modifier_presses({modifier}, change.origin)) {
           if (press.release_id) {
@@ -1127,9 +1143,10 @@ public:
 
   [[nodiscard]] static bool applies_rules(const event_queue::entry& input,
                                           const event_queue::queue& queue) {
-    // Forward every suppression for bookkeeping. Apply rules when the press changes.
+    // Regular suppressions change modifier state without creating rule input.
+    // A generated modifier can be remapped, so its effective transitions still run rules.
     return !input.get_modifier_suppression() ||
-           queue.modifier_suppression_changes_press(input);
+           (!input.is_regular_modifier_suppression() && queue.modifier_suppression_changes_press(input));
   }
 
   [[nodiscard]] static bool cancels_to_if_alone(const event_queue::event& event) {
@@ -1289,9 +1306,19 @@ private:
     absolute_time_duration delay(0);
     auto end_output = [&](match& value, bool source_output_ended) {
       auto& output = value.output_;
+      for (auto& [modifier, suppression] : output.suppressed_mandatory_modifiers) {
+        if (suppression.origin.device_id == device) {
+          suppression.releases.clear();
+          suppression.untracked_presses.clear();
+        }
+        if (suppression.regular && suppression.regular->device_id == device) {
+          suppression.regular.reset();
+        }
+      }
       std::erase_if(output.suppressed_mandatory_modifiers,
-                    [&](const auto& suppression) {
-                      return suppression.second.origin.device_id == device;
+                    [](const auto& suppression) {
+                      const auto& change = suppression.second;
+                      return !change.regular && change.releases.empty() && change.untracked_presses.empty();
                     });
 
       const auto owner = value.get_output_device_id();
