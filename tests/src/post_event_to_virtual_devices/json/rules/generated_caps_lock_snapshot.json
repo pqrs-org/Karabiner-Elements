@@ -1,0 +1,10 @@
+[
+    {
+        "type": "basic",
+        "from": {
+            "key_code": "c",
+            "modifiers": { "mandatory": ["caps_lock"] }
+        },
+        "to": [{ "key_code": "f" }]
+    }
+]

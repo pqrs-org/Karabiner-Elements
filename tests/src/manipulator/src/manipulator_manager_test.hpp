@@ -682,10 +682,10 @@ void run_manipulator_manager_test() {
     const auto d = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
                                                 pqrs::hid::usage::keyboard_or_keypad::keyboard_d));
     const auto caps_lock = modifier_flag::caps_lock;
-    const entry source({.device_id = device_id(1), .event = a});
+    const auto device = device_id(1);
     auto post = [&](const event& key, event_type type, absolute_time_point time_stamp) {
       input->emplace_back_entry({
-          .device_id = source.get_device_id(),
+          .device_id = device,
           .event_time_stamp = event_time_stamp(time_stamp),
           .event = key,
           .event_type = type,
@@ -698,7 +698,6 @@ void run_manipulator_manager_test() {
       expect(queue->get_output_modifier_flag_manager().is_pressed(caps_lock));
       expect(queue->get_output_modifier_flag_manager().sticky_size(caps_lock) == 0_u);
       const auto presses = queue->capture_output_only_modifier_presses({caps_lock}, nullptr);
-      expect(presses.size() == 1_u);
       expect(presses.size() == 1_u && presses.front().release_id.has_value());
     }
     output->clear_events();

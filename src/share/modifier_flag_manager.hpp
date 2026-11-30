@@ -104,41 +104,11 @@ public:
   }
 
   [[nodiscard]] bool is_pressed(modifier_flag modifier_flag) const {
-    int count = 0;
-    size_t size = 0;
+    return is_pressed(modifier_flag, true);
+  }
 
-    int led_count = 0;
-    int generated_caps_lock_count = 0;
-
-    for (const auto& f : active_modifier_flags_) {
-      if (f.get_modifier_flag() == modifier_flag) {
-        if (f.led_lock()) {
-          led_count += f.get_count();
-        } else {
-          count += f.get_count();
-          ++size;
-          if (modifier_flag == modifier_flag::caps_lock &&
-              (f.get_type() == active_modifier_flag::type::increase ||
-               f.get_type() == active_modifier_flag::type::decrease)) {
-            generated_caps_lock_count += f.get_count();
-          }
-        }
-      }
-    }
-
-    // An output that requires Caps Lock can follow a temporary suppression
-    // of the underlying state. Keep both changes so each can end independently.
-    if (generated_caps_lock_count > 0) {
-      return true;
-    }
-
-    if (size == 0) {
-      // Use led lock if other flags do not exist.
-      return led_count > 0;
-    } else {
-      // Ignore led lock if other flags exist.
-      return count > 0;
-    }
+  [[nodiscard]] bool is_caps_lock_pressed_for_hid() const {
+    return is_pressed(modifier_flag::caps_lock, false);
   }
 
   [[nodiscard]] const std::vector<active_modifier_flag>& get_active_modifier_flags() const {
@@ -157,15 +127,8 @@ public:
                          });
   }
 
-  [[nodiscard]] bool has_caps_lock_override() const {
-    return std::ranges::any_of(active_modifier_flags_, &active_modifier_flag::caps_lock_override);
-  }
-
-  [[nodiscard]] bool has_generated_caps_lock_press() const {
-    return std::ranges::any_of(active_modifier_flags_, [](const auto& flag) {
-      return flag.get_modifier_flag() == modifier_flag::caps_lock &&
-             flag.get_type() == active_modifier_flag::type::increase;
-    });
+  [[nodiscard]] bool has_caps_lock_hid_override() const {
+    return std::ranges::any_of(active_modifier_flags_, &active_modifier_flag::caps_lock_hid_override);
   }
 
   [[nodiscard]] size_t sticky_size(modifier_flag modifier_flag) const {
@@ -237,6 +200,39 @@ public:
   }
 
 private:
+  [[nodiscard]] bool is_pressed(modifier_flag modifier_flag, bool include_matching_caps_lock) const {
+    int count = 0;
+    size_t size = 0;
+
+    int led_count = 0;
+    int matching_caps_lock_count = 0;
+
+    for (const auto& f : active_modifier_flags_) {
+      if (f.get_modifier_flag() == modifier_flag) {
+        if (f.caps_lock_matching_override()) {
+          matching_caps_lock_count += f.get_count();
+        } else if (f.led_lock()) {
+          led_count += f.get_count();
+        } else {
+          count += f.get_count();
+          ++size;
+        }
+      }
+    }
+
+    if (include_matching_caps_lock && matching_caps_lock_count > 0) {
+      return true;
+    }
+
+    if (size == 0) {
+      // Use led lock if other flags do not exist.
+      return led_count > 0;
+    } else {
+      // Ignore led lock if other flags exist.
+      return count > 0;
+    }
+  }
+
   void erase_pairs() {
     for (size_t i1 = 0; i1 < active_modifier_flags_.size(); ++i1) {
       for (size_t i2 = i1 + 1; i2 < active_modifier_flags_.size(); ++i2) {

@@ -77,7 +77,7 @@ public:
         // While an override controls Caps Lock, keep the dispatcher's
         // state from the last report even if LED feedback arrives late.
 
-        if (!output_event_queue->get_output_modifier_flag_manager().has_caps_lock_override()) {
+        if (!output_event_queue->get_output_modifier_flag_manager().has_caps_lock_hid_override()) {
           if (auto state = front_input_event.get_event().get_integer_value()) {
             if (*state) {
               key_event_dispatcher_.insert_pressed_modifier_flag(modifier_flag::caps_lock);
@@ -234,6 +234,7 @@ public:
         case event_queue::event::type::set_variable:
         case event_queue::event::type::sticky_modifier:
         case event_queue::event::type::caps_lock_modifier:
+        case event_queue::event::type::caps_lock_matching_modifier:
         case event_queue::event::type::device_keys_and_pointing_buttons_are_released:
         case event_queue::event::type::cgeventtap_fallback_secure_input_started:
         case event_queue::event::type::device_grabbed:
@@ -268,13 +269,6 @@ public:
 
   [[nodiscard]] bool uses_caps_lock_led_override() const override {
     return false;
-  }
-
-  void handle_caps_lock_modifier_event(const event_queue::entry& front_input_event,
-                                       const event_queue::queue& output_event_queue) override {
-    key_event_dispatcher_.dispatch_caps_lock(output_event_queue.get_output_modifier_flag_manager(),
-                                             queue_,
-                                             front_input_event.get_event_time_stamp().get_time_stamp());
   }
 
   void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& front_input_event,
@@ -411,7 +405,6 @@ public:
 
   void clear_virtual_hid_keyboard_pressed_keys() {
     virtual_hid_keyboard_pressed_keys_manager_->clear();
-    key_event_dispatcher_.reset_caps_lock_led_tracking();
   }
 
   [[nodiscard]] const queue& get_queue() const {
@@ -420,14 +413,6 @@ public:
 
   void clear_queue() {
     return queue_.clear();
-  }
-
-  [[nodiscard]] const key_event_dispatcher& get_key_event_dispatcher() const {
-    return key_event_dispatcher_;
-  }
-
-  [[nodiscard]] key_event_dispatcher& get_key_event_dispatcher() {
-    return key_event_dispatcher_;
   }
 
 private:

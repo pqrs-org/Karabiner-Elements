@@ -291,7 +291,7 @@ private:
         }
         update_modifiers = was_pressed != suppressions.empty();
       } else if (pressed && (!suppression || suppression->changes_press)) {
-        if (entry.get_event().get_type() == event::type::caps_lock_modifier) {
+        if (entry.get_event().get_caps_lock_modifier()) {
           state.releases.emplace(release_id, tracked_release{modifier_flag::caps_lock});
         } else if (auto e = entry.get_event().get_if<momentary_switch_event>()) {
           if (auto modifier = e->make_modifier_flag()) {
@@ -368,9 +368,9 @@ private:
 
     } else if (auto pressed = event.get_caps_lock_modifier()) {
       using type = modifier_flag_manager::active_modifier_flag::type;
-      // Tagged overrides live until their matching release. Untagged
-      // overrides bridge a HID toggle and its asynchronous LED feedback.
-      const auto change = is_deferred_modifier_press(entry.get_output_press_id())
+      // Matching-only changes are balanced by their release. HID overrides
+      // bridge a toggle and its asynchronous LED feedback.
+      const auto change = event.get_type() == event::type::caps_lock_matching_modifier
                               ? (*pressed ? type::increase : type::decrease)
                               : (*pressed ? type::increase_caps_lock_override : type::decrease_caps_lock_override);
       state.push_back_active_modifier_flag({change, modifier_flag::caps_lock, device_id});

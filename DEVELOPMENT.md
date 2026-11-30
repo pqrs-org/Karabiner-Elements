@@ -277,8 +277,8 @@ The caps lock is quite different from the normal modifier.
 - The caps lock will be treated as both generic key event and modifier key event due to the above reasons.
     - If the caps lock is specified as "to.key_code: caps_lock", the caps lock event is treated as generic key event.
         - For example, `key_event_dispatcher` manages in `key_event_dispatcher::pressed_keys_`.
-    - If the caps lock is specified as "from.modifiers" or "to.modifiers", the caps lock event is treated as modifier key event.
-        - For example, `key_event_dispatcher` manages in `key_event_dispatcher::pressed_modifier_flags_`.
+    - A physical Caps Lock state can match "from.modifiers". When a rule consumes that state, `key_event_dispatcher` tracks the temporary HID override in `pressed_modifier_flags_`.
+    - Caps Lock in "to.modifiers" supplies modifier state for downstream rules. It does not send a Caps Lock key press to macOS, which may ignore a short press.
 
 ### Events related with caps lock in Karabiner-Elements
 
@@ -291,8 +291,9 @@ The caps lock is quite different from the normal modifier.
     - The event changes the state of `modifier_flag_manager`.
         - `hid::usage::keyboard_or_keypad::keyboard_caps_lock` might be sent due to the `modifier_flag_manager` state change.
 - `event::type::caps_lock_modifier`
-    - The pipeline emits this internal event for Caps Lock in `from.modifiers.mandatory` and `to.modifiers`.
-    - The queue tracks changes with a deferred release ID until their matching release. Changes without a release ID bridge a HID toggle and its LED feedback.
+    - These temporary changes bridge a HID toggle and its LED feedback when a rule consumes physical Caps Lock.
+- `event::type::caps_lock_matching_modifier`
+    - These changes track Caps Lock from `to.modifiers` for downstream matching. The queue balances each press with its release, using a deferred release ID when the modifier outlives the output operation. HID synchronization ignores this state.
 - `event::type::sticky_modifier`
     - A configured sticky modifier updates the queue's sticky state. A valid non-modifier key down consumes that state.
 

@@ -2,6 +2,14 @@
     {
         "type": "basic",
         "from": {
+            "key_code": "b",
+            "modifiers": { "mandatory": ["caps_lock"] }
+        },
+        "to": [{ "key_code": "c" }]
+    },
+    {
+        "type": "basic",
+        "from": {
             "simultaneous": [{ "key_code": "x" }, { "key_code": "y" }],
             "simultaneous_options": { "detect_key_down_uninterruptedly": true }
         },

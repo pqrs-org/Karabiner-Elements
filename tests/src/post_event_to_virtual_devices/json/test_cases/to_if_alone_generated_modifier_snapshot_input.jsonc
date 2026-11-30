@@ -1,5 +1,5 @@
 [
-    // D releases the generated Shift upstream and is consumed as vk_none downstream.
+    // D releases the generated modifier upstream and is consumed as vk_none downstream.
     {
         "device_id": 1,
         "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },

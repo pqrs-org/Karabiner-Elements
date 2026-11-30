@@ -1,7 +1,17 @@
 [
     {
         "type": "basic",
-        "from": { "key_code": "a" },
+        "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
         "to": [{ "key_code": "b", "modifiers": ["caps_lock"] }]
+    },
+    {
+        "type": "basic",
+        "from": { "key_code": "s" },
+        "to": [{ "key_code": "b", "modifiers": ["caps_lock"], "repeat": false }]
+    },
+    {
+        "type": "basic",
+        "from": { "key_code": "u" },
+        "to": [{ "key_code": "caps_lock" }]
     }
 ]

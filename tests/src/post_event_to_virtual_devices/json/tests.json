@@ -216,13 +216,13 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/caps_lock_key_to_key_3_result.json"
     },
     {
-        "description": "restore Caps Lock when feedback arrives while a generated modifier is held",
+        "description": "Caps Lock in to.modifiers leaves physical and explicit Caps Lock presses intact",
         "rules": ["json/rules/generated_caps_lock.json"],
         "input_event_queue": "json/test_cases/generated_caps_lock_led_feedback_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/generated_caps_lock_led_feedback_result.json"
     },
     {
-        "description": "release Caps Lock after a downstream tap and ignore delayed on feedback",
+        "description": "held and tapped Caps Lock modifiers match a downstream rule without HID toggles",
         "rules": [
             "json/rules/generated_caps_lock.json",
             "json/rules/generated_caps_lock_tap.json"
@@ -382,6 +382,16 @@
         ],
         "input_event_queue": "json/test_cases/to_if_alone_generated_modifier_snapshot_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_alone_generated_modifier_snapshot_result.json"
+    },
+    {
+        "description": "replay the matching-only Caps Lock snapshot for to_if_alone after an early release",
+        "rules": [
+            "json/rules/generated_caps_lock.json",
+            "json/rules/to_if_alone_generated_modifier_snapshot.json",
+            "json/rules/generated_caps_lock_snapshot.json"
+        ],
+        "input_event_queue": "json/test_cases/to_if_alone_generated_modifier_snapshot_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_alone_generated_caps_lock_snapshot_result.json"
     },
     {
         "description": "to_if_alone is not canceled by vk_none",
@@ -935,13 +945,13 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/deferred_modifier_key_up_pending_match_result.json"
     },
     {
-        "description": "keep a deferred Caps Lock release while its on event is queued",
+        "description": "keep a deferred Caps Lock release while its matching modifier press is queued",
         "rules": [
             "json/rules/generated_caps_lock.json",
             "json/rules/deferred_modifier_key_up_pending_match.json",
             "json/rules/deferred_modifier_key_up_delayed_action.json"
         ],
-        "input_event_queue": "json/test_cases/deferred_caps_lock_release_pending_match_input.jsonc",
+        "input_event_queue": "json/test_cases/deferred_modifier_key_up_pending_match_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/deferred_caps_lock_release_pending_match_result.json"
     },
     {

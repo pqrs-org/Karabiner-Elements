@@ -17,10 +17,6 @@ public:
     }
     if (!already_held) {
       const auto& key = *entry.get_event().get_if<momentary_switch_event>();
-      if (key.caps_lock()) {
-        // An explicit Caps Lock key press can change the underlying lock state.
-        reset_caps_lock_led_tracking();
-      }
       enqueue_key_event(key.get_usage_pair(),
                         event_type::key_down,
                         queue,
@@ -92,21 +88,14 @@ public:
                           queue& queue,
                           absolute_time_point time_stamp) {
     constexpr auto modifier = modifier_flag::caps_lock;
-    const bool pressed = modifier_flag_manager.is_pressed(modifier);
+    const bool pressed = modifier_flag_manager.is_caps_lock_pressed_for_hid();
     if (pressed == pressed_modifier_flags_.contains(modifier)) {
       return;
     }
 
     if (pressed) {
-      if (modifier_flag_manager.has_generated_caps_lock_press() &&
-          modifier_flag_manager.led_lock_size(modifier) == 0) {
-        generated_caps_lock_on_ = true;
-      }
       pressed_modifier_flags_.insert(modifier);
     } else {
-      if (std::exchange(generated_caps_lock_on_, false)) {
-        ++pending_generated_caps_lock_off_feedback_;
-      }
       pressed_modifier_flags_.erase(modifier);
     }
 
@@ -143,21 +132,6 @@ public:
     }
   }
 
-  [[nodiscard]] bool should_forward_caps_lock_led_state(bool enabled) {
-    // Generated holds temporarily turn on an unlocked Caps Lock. Ignore their
-    // on feedback even after release. Each off acknowledgement belongs to one
-    // restoration, so the first one cannot expose a later generated hold.
-    if (!enabled && pending_generated_caps_lock_off_feedback_ > 0) {
-      --pending_generated_caps_lock_off_feedback_;
-    }
-    return !generated_caps_lock_on_ && pending_generated_caps_lock_off_feedback_ == 0;
-  }
-
-  void reset_caps_lock_led_tracking() {
-    generated_caps_lock_on_ = false;
-    pending_generated_caps_lock_off_feedback_ = 0;
-  }
-
   void insert_pressed_modifier_flag(modifier_flag modifier_flag) {
     pressed_modifier_flags_.insert(modifier_flag);
   }
@@ -180,7 +154,5 @@ private:
 
   std::vector<from_event> pressed_keys_;
   std::unordered_set<modifier_flag> pressed_modifier_flags_;
-  bool generated_caps_lock_on_{false};
-  std::size_t pending_generated_caps_lock_off_feedback_{0};
 };
 } // namespace krbn::manipulator::manipulators::post_event_to_virtual_devices

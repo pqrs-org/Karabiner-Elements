@@ -161,9 +161,12 @@ public:
     return type_ == type::increase_caps_lock_override || type_ == type::decrease_caps_lock_override;
   }
 
-  [[nodiscard]] bool caps_lock_override() const {
-    return modifier_flag_ == modifier_flag::caps_lock &&
-           (type_ == type::increase || type_ == type::decrease || sticky() || one_shot_caps_lock_override());
+  [[nodiscard]] bool caps_lock_hid_override() const {
+    return modifier_flag_ == modifier_flag::caps_lock && (sticky() || one_shot_caps_lock_override());
+  }
+
+  [[nodiscard]] bool caps_lock_matching_override() const {
+    return modifier_flag_ == modifier_flag::caps_lock && (type_ == type::increase || type_ == type::decrease);
   }
 
   [[nodiscard]] bool is_paired(const active_modifier_flag& other) const {

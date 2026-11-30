@@ -30,6 +30,7 @@ public:
     mouse_key,
     sticky_modifier,
     caps_lock_modifier,
+    caps_lock_matching_modifier,
     software_function,
     stop_keyboard_repeat,
     // virtual events (passive)
@@ -53,7 +54,7 @@ public:
 
   using value_t = std::variant<momentary_switch_event,                                   // For type::momentary_switch_event
                                pointing_motion,                                          // For type::pointing_motion
-                               bool,                                                     // For type::caps_lock_modifier
+                               bool,                                                     // For Caps Lock modifier changes
                                int64_t,                                                  // For type::caps_lock_state_changed
                                std::string,                                              // For shell_command
                                nlohmann::json,                                           // For send_user_command
@@ -87,7 +88,8 @@ public:
             result.value_ = value.get<momentary_switch_event>();
           } else if (key == "pointing_motion") {
             result.value_ = value.get<pointing_motion>();
-          } else if (key == "caps_lock_modifier") {
+          } else if (key == "caps_lock_modifier" ||
+                     key == "caps_lock_matching_modifier") {
             result.value_ = value.get<bool>();
           } else if (key == "caps_lock_state_changed") {
             result.value_ = value.get<int64_t>();
@@ -247,8 +249,9 @@ public:
         break;
 
       case type::caps_lock_modifier:
+      case type::caps_lock_matching_modifier:
         if (auto v = get_caps_lock_modifier()) {
-          json["caps_lock_modifier"] = *v;
+          json[to_c_string(type_)] = *v;
         }
         break;
 
@@ -343,9 +346,9 @@ public:
     return make_sticky_modifier_event(std::make_pair(modifier_flag, type));
   }
 
-  static event make_caps_lock_modifier_event(bool pressed) {
+  static event make_caps_lock_modifier_event(bool pressed, bool matching_only) {
     event e;
-    e.type_ = type::caps_lock_modifier;
+    e.type_ = matching_only ? type::caps_lock_matching_modifier : type::caps_lock_modifier;
     e.value_ = pressed;
     return e;
   }
@@ -537,7 +540,8 @@ public:
   }
 
   [[nodiscard]] std::optional<bool> get_caps_lock_modifier() const {
-    if (type_ == type::caps_lock_modifier) {
+    if (type_ == type::caps_lock_modifier ||
+        type_ == type::caps_lock_matching_modifier) {
       if (auto pressed = get_if<bool>()) {
         return *pressed;
       }
@@ -596,6 +600,7 @@ private:
       TO_C_STRING(mouse_key);
       TO_C_STRING(sticky_modifier);
       TO_C_STRING(caps_lock_modifier);
+      TO_C_STRING(caps_lock_matching_modifier);
       TO_C_STRING(software_function);
       TO_C_STRING(stop_keyboard_repeat);
       TO_C_STRING(device_keys_and_pointing_buttons_are_released);
@@ -635,6 +640,7 @@ private:
     TO_TYPE(mouse_key);
     TO_TYPE(sticky_modifier);
     TO_TYPE(caps_lock_modifier);
+    TO_TYPE(caps_lock_matching_modifier);
     TO_TYPE(software_function);
     TO_TYPE(stop_keyboard_repeat);
     TO_TYPE(device_keys_and_pointing_buttons_are_released);
