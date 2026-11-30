@@ -104,6 +104,9 @@ public:
   [[nodiscard]] int caps_lock_matching_count() const {
     // A lit LED contributes one press. Matching changes can consume that
     // press or supply additional Caps Lock presses without altering HID.
+    // A mandatory suppression lasts until the rule restores it, even if the
+    // LED turns off first. Its -1 can then cancel a new +1 from to.modifiers
+    // in the same matching state.
     int count = is_caps_lock_pressed_for_hid() ? 1 : 0;
     for (const auto& flag : active_modifier_flags_) {
       if (flag.caps_lock_matching_override()) {
