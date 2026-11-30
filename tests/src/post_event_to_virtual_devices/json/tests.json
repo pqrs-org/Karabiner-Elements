@@ -1099,6 +1099,15 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_device_ungrabbed_result.json"
     },
     {
+        "description": "disconnecting one input releases a cross-device simultaneous output without key-up actions downstream",
+        "rules": [
+            "json/rules/simultaneous_secure_input.json",
+            "json/rules/simultaneous_device_ungrabbed_downstream.json"
+        ],
+        "input_event_queue": "json/test_cases/simultaneous_device_ungrabbed_after_match_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_device_ungrabbed_after_match_result.json"
+    },
+    {
         "description": "cancel a simultaneous held-down action when a source device stops delivering input",
         "rules": ["json/rules/simultaneous_interrupted_held_down.json"],
         "input_event_queue": "json/test_cases/simultaneous_interrupted_held_down_input.jsonc",

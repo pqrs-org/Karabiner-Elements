@@ -308,8 +308,13 @@ private:
     void post_key_ups(const event_queue::entry& input,
                       absolute_time_duration& delay,
                       event_queue::queue& queue) {
+      // Disconnecting one source of a cross-device match can release an
+      // output owned by another device. Downstream rules see the generated
+      // key_up before the disconnect marker, so carry the interruption on it.
+      const bool interrupted = input.get_interrupted() ||
+                               input.get_event().get_type() == event_queue::event::type::device_ungrabbed;
       for (const auto& key_up : pending_key_ups_) {
-        key_up.post(input.get_event_time_stamp(), delay, queue, release_timing::source_key_up, input.get_interrupted());
+        key_up.post(input.get_event_time_stamp(), delay, queue, release_timing::source_key_up, interrupted);
       }
       pending_key_ups_.clear();
     }
