@@ -147,17 +147,20 @@ public:
             manipulator_store_->output_state.finish_input(front_input_event,
                                                           *output_event_queue,
                                                           forwards_input);
-          }
 
-          if (forwards_input) {
-            if (preserve_held_output) {
-              using event = event_queue::event;
-              output_event_queue->push_back_entry(
-                  front_input_event,
-                  event::make_device_keys_and_pointing_buttons_are_released_event(event::released_device_output::preserve));
-            } else {
-              output_event_queue->push_back_entry(front_input_event);
+            if (forwards_input) {
+              if (preserve_held_output) {
+                using event = event_queue::event;
+                output_event_queue->push_back_entry(
+                    front_input_event,
+                    event::make_device_keys_and_pointing_buttons_are_released_event(event::released_device_output::preserve));
+              } else {
+                output_event_queue->push_back_entry(front_input_event);
+              }
             }
+
+            // A forwarded release updates this stage's modifier state on insertion.
+            manipulator_store_->output_state.finish_modifier_release(front_input_event, *output_event_queue);
           }
 
           if (core_configuration->get_global_configuration().get_reorder_same_timestamp_input_events_to_prioritize_modifiers()) {

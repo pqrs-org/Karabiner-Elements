@@ -7,6 +7,7 @@
 #include "manipulators/from_event.hpp"
 #include <algorithm>
 #include <cstdlib>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -863,6 +864,55 @@ public:
     key_down_snapshot_with_live_suppression,
   };
 
+  [[nodiscard]] static event_queue::output_press_id find_last_queued_optional_modifier_release(
+      const match& value,
+      const event_queue::entry& input,
+      const event_queue::queue& input_queue,
+      const event_queue::queue& output_queue) {
+    auto optional_modifiers = value.output_.generated_modifiers;
+    std::erase_if(optional_modifiers, [&](auto modifier) {
+      return value.output_.mandatory_modifiers.contains(modifier);
+    });
+    auto releases = output_queue.find_deferred_modifier_releases(input, optional_modifiers);
+    if (releases.empty()) {
+      return {};
+    }
+
+    // Only wait for releases that are already in the input queue. When the
+    // last one is processed, the earlier releases have also been handled.
+    event_queue::output_press_id last_release;
+    for (const auto& pending : input_queue.get_entries()) {
+      if (pending.get_validity() == validity::valid && !pending.get_interrupted() &&
+          is_deferred_modifier_release(pending) && releases.erase(pending.get_output_press_id())) {
+        last_release = pending.get_output_press_id();
+        if (releases.empty()) {
+          break;
+        }
+      }
+    }
+    return last_release;
+  }
+
+  using modifier_release_action = std::function<void(const event_queue::entry&, event_queue::queue&)>;
+
+  void defer_until_modifier_release(event_queue::output_press_id release_id,
+                                    modifier_release_action action) {
+    modifier_release_actions_.emplace_back(std::move(release_id), std::move(action));
+  }
+
+  void finish_modifier_release(const event_queue::entry& input, event_queue::queue& output) {
+    if (modifier_release_actions_.empty() || !is_deferred_modifier_release(input)) {
+      return;
+    }
+    std::erase_if(modifier_release_actions_, [&](const auto& pending) {
+      if (pending.first != input.get_output_press_id()) {
+        return false;
+      }
+      pending.second(input, output);
+      return true;
+    });
+  }
+
   template <typename Post>
   static void with_extra_output_modifiers(match& value,
                                           const modifier_output_context& context,
@@ -1534,6 +1584,13 @@ private:
     std::vector<pqrs::not_null_shared_ptr_t<match>> matches;
   };
 
+  [[nodiscard]] static bool is_deferred_modifier_release(const event_queue::entry& input) {
+    return event_queue::is_deferred_modifier_press(input.get_output_press_id()) &&
+           !input.get_modifier_suppression() &&
+           !input.get_event().get_caps_lock_matching_modifier().value_or(input.get_event_type() != event_type::key_up);
+  }
+
+  std::vector<std::pair<event_queue::output_press_id, modifier_release_action>> modifier_release_actions_;
   std::size_t next_rule_order_{0};
   std::unordered_map<const manipulators::base*, rule_state> rules_;
   // Only rules with live matches participate in ordered walks. Rehashing rules_

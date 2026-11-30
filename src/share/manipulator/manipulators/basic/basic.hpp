@@ -169,7 +169,7 @@ public:
       case event_type::key_down:
         return manipulate_key_down(front_input_event, input_event_queue, output_event_queue, now, output_state, output_session);
       case event_type::key_up:
-        return manipulate_key_up(front_input_event, *output_event_queue, output_state, output_session);
+        return manipulate_key_up(front_input_event, input_event_queue, *output_event_queue, output_state, output_session);
       case event_type::single:
         return manipulate_result::passed;
     }
@@ -321,6 +321,7 @@ private:
 
   manipulate_result manipulate_key_up(
       event_queue::entry& input,
+      const event_queue::queue& input_queue,
       event_queue::queue& output,
       pipeline_output_state& output_state,
       const std::shared_ptr<const pipeline_output_state::session>& session) {
@@ -335,7 +336,7 @@ private:
     input.set_validity(validity::invalid);
 
     absolute_time_duration delay(0);
-    post_key_up_output(input, condition_context, *match, session, delay, output);
+    post_key_up_output(input, input_queue, condition_context, match, session, delay, output, output_state);
     if (to_if_held_down_) {
       to_if_held_down_->cancel(*match);
     }
@@ -484,42 +485,57 @@ private:
   }
 
   void post_key_up_output(const event_queue::entry& input,
+                          const event_queue::queue& input_queue,
                           const conditions::condition_context& condition_context,
-                          pipeline_output_state::match& match,
+                          const std::shared_ptr<pipeline_output_state::match>& match,
                           const std::shared_ptr<const pipeline_output_state::session>& session,
                           absolute_time_duration& delay,
-                          event_queue::queue& output) const {
-    const auto& options = *from_.get_simultaneous_options();
-    const bool all_released = match.get_from_events().empty();
-    if (!match.releases_output_when_source_ends()) {
+                          event_queue::queue& output,
+                          pipeline_output_state& output_state) const {
+    if (!match->releases_output_when_source_ends()) {
       return;
     }
 
-    using modifiers = pipeline_output_state::extra_output_modifiers;
-    const auto post_extra = [&](const to_event_definitions& definitions, modifiers modifier_mode = modifiers::live) {
-      if (!definitions.empty()) {
-        event_sender::post_extra_output(definitions, condition_context, match, session, input, delay, output, modifier_mode);
+    const auto finished = pipeline_output_state::finish_source_output(*match, input, delay, output);
+    if (match->has_interrupted_source()) {
+      return;
+    }
+    if (finished && !to_if_alone_.empty() && match->is_alone()) {
+      const auto duration = pqrs::osx::chrono::make_milliseconds(
+          input.get_event_time_stamp().get_time_stamp() - match->get_key_down_time_stamp());
+      if (duration < std::chrono::milliseconds(parameters_->get_basic_to_if_alone_timeout_milliseconds())) {
+        event_sender::post_extra_output(to_if_alone_, condition_context, *match, session, input, delay, output,
+                                        pipeline_output_state::extra_output_modifiers::key_down_snapshot_with_live_suppression);
       }
-    };
+    }
 
-    const auto finished = pipeline_output_state::finish_source_output(match, input, delay, output);
-    if (match.has_interrupted_source()) {
+    const auto after = finished ? to_after_key_up_ : to_event_definitions{};
+    const auto simultaneous_after = match->get_from_events().empty() ? from_.get_simultaneous_options()->get_to_after_key_up() : to_event_definitions{};
+    if (after.empty() && simultaneous_after.empty()) {
       return;
     }
-    if (finished) {
-      if (!to_if_alone_.empty() && match.is_alone()) {
-        const auto duration = pqrs::osx::chrono::make_milliseconds(
-            input.get_event_time_stamp().get_time_stamp() - match.get_key_down_time_stamp());
-        if (duration < std::chrono::milliseconds(parameters_->get_basic_to_if_alone_timeout_milliseconds())) {
-          post_extra(to_if_alone_, modifiers::key_down_snapshot_with_live_suppression);
+
+    const auto post_after = [match, session, condition_context, after, simultaneous_after](
+                                const event_queue::entry& source, absolute_time_duration& delay, event_queue::queue& queue) {
+      for (const auto* definitions : {&after, &simultaneous_after}) {
+        if (!definitions->empty()) {
+          event_sender::post_extra_output(*definitions, condition_context, *match, session, source, delay, queue);
         }
       }
-      post_extra(to_after_key_up_);
+    };
+    if (auto release = pipeline_output_state::find_last_queued_optional_modifier_release(*match, input, input_queue, output)) {
+      output_state.defer_until_modifier_release(
+          std::move(release),
+          [input, post_after](const event_queue::entry& modifier_release, event_queue::queue& queue) {
+            auto source = input;
+            source.get_event_time_stamp().set_time_stamp(modifier_release.get_event_time_stamp().get_time_stamp());
+            absolute_time_duration delay(0);
+            post_after(source, delay, queue);
+            queue.advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::last_output);
+          });
+      return;
     }
-
-    if (all_released) {
-      post_extra(options.get_to_after_key_up());
-    }
+    post_after(input, delay, output);
   }
 
   void cancel_pending_actions_for_device(device_id device_id) {

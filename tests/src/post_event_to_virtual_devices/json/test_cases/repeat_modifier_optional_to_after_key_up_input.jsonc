@@ -1,0 +1,58 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "b", "modifiers": ["left_shift", "left_control"] }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "b", "modifiers": { "optional": ["shift", "control"] } },
+                "to": [{ "key_code": "x" }],
+                "to_after_key_up": [{ "key_code": "z" }]
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 30 },
+            "event_type": "key_up"
+        },
+        // Repeat with a physical Left Shift held on another device.
+        {
+            "device_id": 2,
+            "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 70 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 120 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 150 },
+            "event_type": "key_up"
+        }
+    ]
+}

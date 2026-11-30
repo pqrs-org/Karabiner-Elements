@@ -670,9 +670,14 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_chaining_to_if_alone_result.json"
     },
     {
-        "description": "preserve generated repeat modifiers for downstream to_after_key_up",
+        "description": "match a generated mandatory modifier in a downstream to_after_key_up rule",
         "input_event_queue": "json/test_cases/repeat_modifier_chaining_to_after_key_up_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_chaining_to_after_key_up_result.json"
+    },
+    {
+        "description": "run downstream to_after_key_up after both generated modifiers are released and retain physical Shift",
+        "input_event_queue": "json/test_cases/repeat_modifier_optional_to_after_key_up_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/repeat_modifier_optional_to_after_key_up_result.json"
     },
     {
         "description": "preserve generated repeat modifiers for downstream to_if_held_down",
