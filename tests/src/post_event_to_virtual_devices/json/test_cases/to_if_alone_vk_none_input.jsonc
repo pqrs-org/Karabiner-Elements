@@ -1,30 +1,71 @@
-[
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "right_control" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f4" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f4" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 6 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "right_control" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 8 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "f4 -> vk_none (without pressed alone interruption)",
+                "from": {
+                    "key_code": "f4",
+                    "modifiers": {
+                        "optional": ["any"]
+                    }
+                },
+                "to": [
+                    {
+                        "key_code": "vk_none"
+                    }
+                ],
+                "type": "basic"
+            },
+            {
+                "description": "right_control -> left_command (escape)",
+                "from": {
+                    "key_code": "right_control",
+                    "modifiers": {
+                        "optional": ["any"]
+                    }
+                },
+                "to": [
+                    {
+                        "key_code": "left_command"
+                    }
+                ],
+                "to_if_alone": [
+                    {
+                        "key_code": "escape"
+                    }
+                ],
+                "type": "basic"
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "right_control" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f4" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f4" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 6 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "right_control" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 8 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

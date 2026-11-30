@@ -1,14 +1,39 @@
-// Wheel axis selection: horizontal_wheel preserves pointer motion and the other wheel axis
-[
-    // Combine pointer motion, vertical scroll, and horizontal delta 1 (the default threshold).
-    // Only horizontal_wheel is consumed; x/y and vertical_wheel pass immediately.
-    {
-        "device_id": 1,
-        "event": { "type": "pointing_motion", "pointing_motion": { "x": 3, "y": 4, "vertical_wheel": 10, "horizontal_wheel": 1 } },
-        "event_time_stamp": { "time_stamp": 100 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    // After 50ms, emit right_arrow for the consumed horizontal delta.
-    { "action": "invoke_dispatcher", "time_stamp": 150 }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": {
+                    "source": "horizontal_wheel",
+                    "sampling_interval_milliseconds": 50
+                },
+                "to": {
+                    "right": [
+                        {
+                            "key_code": "right_arrow"
+                        }
+                    ],
+                    "left": [
+                        {
+                            "key_code": "left_arrow"
+                        }
+                    ]
+                }
+            }
+        ]
+    ],
+    "001-events": // Wheel axis selection: horizontal_wheel preserves pointer motion and the other wheel axis
+    [
+        // Combine pointer motion, vertical scroll, and horizontal delta 1 (the default threshold).
+        // Only horizontal_wheel is consumed; x/y and vertical_wheel pass immediately.
+        {
+            "device_id": 1,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 3, "y": 4, "vertical_wheel": 10, "horizontal_wheel": 1 } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        // After 50ms, emit right_arrow for the consumed horizontal delta.
+        { "action": "invoke_dispatcher", "time_stamp": 150 }
+    ]
+}

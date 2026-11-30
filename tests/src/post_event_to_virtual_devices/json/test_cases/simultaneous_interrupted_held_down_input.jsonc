@@ -1,53 +1,68 @@
-[
-    // The second input ends before the held-down threshold in both cases.
-    {
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "device_id": 1,
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_down"
-    },
-    {
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
-        "device_id": 2,
-        "event_time_stamp": { "time_stamp": 30 },
-        "event_type": "key_down"
-    },
-    {
-        "event": { "type": "device_ungrabbed" },
-        "device_id": 2,
-        "event_time_stamp": { "time_stamp": 40 },
-        "event_type": "single"
-    },
-    { "action": "invoke_dispatcher", "time_stamp": 1000 },
-    {
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "device_id": 1,
-        "event_time_stamp": { "time_stamp": 1010 },
-        "event_type": "key_up"
-    },
-    {
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "device_id": 1,
-        "event_time_stamp": { "time_stamp": 2010 },
-        "event_type": "key_down"
-    },
-    {
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
-        "device_id": 0,
-        "event_time_stamp": { "time_stamp": 2030 },
-        "event_type": "key_down"
-    },
-    {
-        "event": { "type": "cgeventtap_fallback_secure_input_started" },
-        "device_id": 0,
-        "event_time_stamp": { "time_stamp": 2040 },
-        "event_type": "single"
-    },
-    { "action": "invoke_dispatcher", "time_stamp": 3000 },
-    {
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "device_id": 1,
-        "event_time_stamp": { "time_stamp": 3010 },
-        "event_type": "key_up"
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }],
+                    "simultaneous_options": { "key_up_when": "all" }
+                },
+                "to": [{ "key_code": "c" }],
+                "to_if_held_down": [{ "key_code": "x" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // The second input ends before the held-down threshold in both cases.
+        {
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down"
+        },
+        {
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "device_id": 2,
+            "event_time_stamp": { "time_stamp": 30 },
+            "event_type": "key_down"
+        },
+        {
+            "event": { "type": "device_ungrabbed" },
+            "device_id": 2,
+            "event_time_stamp": { "time_stamp": 40 },
+            "event_type": "single"
+        },
+        { "action": "invoke_dispatcher", "time_stamp": 1000 },
+        {
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 1010 },
+            "event_type": "key_up"
+        },
+        {
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 2010 },
+            "event_type": "key_down"
+        },
+        {
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "device_id": 0,
+            "event_time_stamp": { "time_stamp": 2030 },
+            "event_type": "key_down"
+        },
+        {
+            "event": { "type": "cgeventtap_fallback_secure_input_started" },
+            "device_id": 0,
+            "event_time_stamp": { "time_stamp": 2040 },
+            "event_type": "single"
+        },
+        { "action": "invoke_dispatcher", "time_stamp": 3000 },
+        {
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 3010 },
+            "event_type": "key_up"
+        }
+    ]
+}

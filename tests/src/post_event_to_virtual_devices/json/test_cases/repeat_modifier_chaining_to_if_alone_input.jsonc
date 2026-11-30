@@ -1,16 +1,57 @@
-[
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "a -> shift+1",
+                "type": "basic",
+                "from": {
+                    "key_code": "a"
+                },
+                "to": [
+                    {
+                        "key_code": "1",
+                        "modifiers": ["shift"]
+                    }
+                ]
+            }
+        ],
+        [
+            {
+                "description": "left_shift -> left_shift, to_if_alone -> spacebar",
+                "type": "basic",
+                "from": {
+                    "key_code": "left_shift",
+                    "modifiers": {
+                        "optional": ["any"]
+                    }
+                },
+                "to": [
+                    {
+                        "key_code": "left_shift"
+                    }
+                ],
+                "to_if_alone": [
+                    {
+                        "key_code": "spacebar"
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

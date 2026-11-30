@@ -1,19 +1,48 @@
-[
-    { "pause_manipulation": true },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "z" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "x" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    { "pause_manipulation": false },
-    { "action": "invoke_dispatcher", "time_stamp": 10000 }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "z+x -> 1 (to_if_held_down)",
+                "type": "basic",
+                "from": {
+                    "simultaneous": [
+                        {
+                            "key_code": "z"
+                        },
+                        {
+                            "key_code": "x"
+                        }
+                    ],
+                    "modifiers": {
+                        "mandatory": [],
+                        "optional": ["any"]
+                    }
+                },
+                "to_if_held_down": [
+                    {
+                        "key_code": "1"
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": [
+        { "pause_manipulation": true },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "z" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "x" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        { "pause_manipulation": false },
+        { "action": "invoke_dispatcher", "time_stamp": 10000 }
+    ]
+}

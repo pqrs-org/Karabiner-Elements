@@ -1,83 +1,158 @@
-[
-    // a -> 1
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
+{
+    "000-rules": [
+        [
+            //
+            // from_event rules
+            //
 
-    // Set pass_through_flag1
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f1" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 6 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
+            // Pass through any key_codes if pass_through_flag1 == true
+            {
+                "from": {
+                    "any": "key_code",
+                    "modifiers": {
+                        "optional": ["any"]
+                    }
+                },
+                "to": [{ "from_event": true }],
+                "conditions": [
+                    {
+                        "name": "pass_through_flag1",
+                        "type": "variable_if",
+                        "value": true
+                    }
+                ],
+                "type": "basic"
+            },
+            // shift+any key_codes to left_option+from_event if pass_through_flag2 == true
+            {
+                "from": {
+                    "any": "key_code",
+                    "modifiers": {
+                        "mandatory": ["shift"],
+                        "optional": ["any"]
+                    }
+                },
+                "to": [{ "from_event": true, "modifiers": ["left_option"] }],
+                "conditions": [
+                    {
+                        "name": "pass_through_flag2",
+                        "type": "variable_if",
+                        "value": true
+                    }
+                ],
+                "type": "basic"
+            },
+            //
+            // Set flags
+            //
 
-    // Keep 'a'
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 8 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
+            // Set pass_through_flag1 by f1
+            {
+                "from": { "key_code": "f1" },
+                "to": [
+                    {
+                        "set_variable": {
+                            "name": "pass_through_flag1",
+                            "value": true,
+                            "key_up_value": false
+                        }
+                    }
+                ],
+                "type": "basic"
+            },
+            //
+            // Change keys
+            //
 
-    // Keep shift+a
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 12 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 14 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 16 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
+            // a -> 1
+            {
+                "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "1" }],
+                "type": "basic"
+            }
+        ]
+    ],
+    "001-events": [
+        // a -> 1
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
 
-    // Unset pass_through_flag1
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f1" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 18 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
+        // Set pass_through_flag1
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f1" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 6 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
 
-    // shift+a -> shift+1
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 20 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    }
-]
+        // Keep 'a'
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 8 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+
+        // Keep shift+a
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 12 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 14 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 16 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+
+        // Unset pass_through_flag1
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f1" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 18 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+
+        // shift+a -> shift+1
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 20 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        }
+    ]
+}

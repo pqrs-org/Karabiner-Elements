@@ -1,23 +1,64 @@
-[
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_command" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f12" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f12" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 6 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "key_code": "f12",
+                    "modifiers": {
+                        "mandatory": ["command"],
+                        "optional": ["any"]
+                    }
+                },
+                "to": [
+                    {
+                        "key_code": "a"
+                    }
+                ],
+                "to_delayed_action": {
+                    "to_if_invoked": [
+                        {
+                            "key_code": "b"
+                        },
+                        {
+                            "key_code": "c",
+                            "modifiers": ["left_shift"]
+                        }
+                    ],
+                    "to_if_canceled": [
+                        {
+                            "key_code": "d"
+                        },
+                        {
+                            "key_code": "e",
+                            "modifiers": ["left_shift"]
+                        }
+                    ]
+                }
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_command" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f12" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f12" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 6 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

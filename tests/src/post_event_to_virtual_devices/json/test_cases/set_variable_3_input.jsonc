@@ -1,92 +1,142 @@
-[
-    // tab is not changed if flag_c off
+{
+    "000-rules": [
+        [
+            {
+                "description": "a -> flag_a (old style)",
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to": [{ "set_variable": { "name": "flag_a", "value": 1 } }],
+                "to_after_key_up": [
+                    { "set_variable": { "name": "flag_a", "value": 0 } }
+                ]
+            },
+            {
+                "description": "c -> flag_c (expression)",
+                "type": "basic",
+                "from": { "key_code": "c" },
+                "to": [
+                    {
+                        "set_variable": {
+                            "name": "flag_c",
+                            "expression": "flag_a * 10",
+                            "key_up_expression": "flag_c / 2"
+                        }
+                    }
+                ]
+            },
+            {
+                "description": "tab -> escape if flag_a on",
+                "type": "basic",
+                "from": { "key_code": "tab" },
+                "to": [{ "key_code": "escape" }],
+                "conditions": [{ "name": "flag_a", "type": "variable_if", "value": 1 }]
+            },
+            {
+                "description": "tab -> 1 if flag_c is 10",
+                "type": "basic",
+                "from": { "key_code": "tab" },
+                "to": [{ "key_code": "1" }],
+                "conditions": [{ "name": "flag_c", "type": "variable_if", "value": 10 }]
+            },
+            {
+                "description": "tab -> 2 if flag_c is 5",
+                "type": "basic",
+                "from": { "key_code": "tab" },
+                "to": [{ "key_code": "2" }],
+                "conditions": [{ "name": "flag_c", "type": "variable_if", "value": 5 }]
+            }
+        ]
+    ],
+    "001-events": [
+        // tab is not changed if flag_c off
 
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
 
-    // set flag_a
+        // set flag_a
 
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 6 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 6 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
 
-    // set flag_c
+        // set flag_c
 
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "c" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 8 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "c" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 8 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
 
-    // unset flag_a
+        // unset flag_a
 
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
 
-    // tab -> 1
+        // tab -> 1
 
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 12 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 14 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 12 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 14 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
 
-    // Update flag_c
+        // Update flag_c
 
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "c" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 16 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "c" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 16 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
 
-    // tab -> 2
+        // tab -> 2
 
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 18 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 20 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 18 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 20 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

@@ -1,16 +1,43 @@
-[
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "caps_lock" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "caps_lock" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "caps_lock -> left_control",
+                "type": "basic",
+                "from": {
+                    "key_code": "caps_lock",
+                    "modifiers": {
+                        "optional": ["any"]
+                    }
+                },
+                "to": [
+                    {
+                        "key_code": "left_control"
+                    }
+                ],
+                "to_if_alone": [
+                    {
+                        "key_code": "caps_lock",
+                        "hold_down_milliseconds": 500
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "caps_lock" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "caps_lock" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

@@ -1,23 +1,42 @@
-[
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_down",
-        "lazy": false, "validity": false
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 6 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "a -> shift+1",
+                "type": "basic",
+                "from": {
+                    "key_code": "a"
+                },
+                "to": [
+                    {
+                        "key_code": "1",
+                        "modifiers": ["shift"]
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_down",
+            "lazy": false, "validity": false
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 6 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

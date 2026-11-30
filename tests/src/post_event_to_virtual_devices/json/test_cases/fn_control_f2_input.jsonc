@@ -1,53 +1,79 @@
-[
-    // Press and release z on its own.
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "z" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "z" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 50 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "type": "device_keys_and_pointing_buttons_are_released" },
-        "event_time_stamp": { "time_stamp": 80 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    // Press and release b while z is still held.
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "z" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 100 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 140 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 180 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "z" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 220 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "z -> fn+left_control+f2",
+                "type": "basic",
+                "from": { "key_code": "z" },
+                "to": [{ "key_code": "f2", "modifiers": ["fn", "left_control"] }]
+            }
+        ],
+        [
+            {
+                "description": "fn+f2 -> fn+f2 (standard function key setting off)",
+                "type": "basic",
+                "from": {
+                    "key_code": "f2",
+                    "modifiers": {
+                        "mandatory": ["fn"],
+                        "optional": ["any"]
+                    }
+                },
+                "to": [{ "key_code": "f2", "modifiers": ["fn"] }]
+            }
+        ]
+    ],
+    "001-events": [
+        // Press and release z on its own.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "z" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "z" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 50 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "device_keys_and_pointing_buttons_are_released" },
+            "event_time_stamp": { "time_stamp": 80 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        // Press and release b while z is still held.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "z" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 140 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 180 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "z" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 220 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

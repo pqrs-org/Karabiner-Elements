@@ -1,55 +1,60 @@
-[
-    // caps_lock key_down
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "caps_lock" } },
-        "event_type": "key_down",
-        "event_time_stamp": { "time_stamp": 2 },
-        "lazy": false, "validity": true
-    },
+{
+    "000-rules": [
+        []
+    ],
+    "001-events": [
+        // caps_lock key_down
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "caps_lock" } },
+            "event_type": "key_down",
+            "event_time_stamp": { "time_stamp": 2 },
+            "lazy": false, "validity": true
+        },
 
-    // caps_lock key_up
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "caps_lock" } },
-        "event_type": "key_up",
-        "event_time_stamp": { "time_stamp": 4 },
-        "lazy": false, "validity": true
-    },
+        // caps_lock key_up
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "caps_lock" } },
+            "event_type": "key_up",
+            "event_time_stamp": { "time_stamp": 4 },
+            "lazy": false, "validity": true
+        },
 
-    // We have to use caps_lock_state_changed to modify caps_lock state after sending caps_lock key.
-    {
-        "device_id": 0,
-        "event": { "type": "caps_lock_state_changed", "caps_lock_state_changed": 1 },
-        "event_type": "single",
-        "event_time_stamp": { "time_stamp": 6 },
-        "lazy": false, "validity": true
-    },
+        // We have to use caps_lock_state_changed to modify caps_lock state after sending caps_lock key.
+        {
+            "device_id": 0,
+            "event": { "type": "caps_lock_state_changed", "caps_lock_state_changed": 1 },
+            "event_type": "single",
+            "event_time_stamp": { "time_stamp": 6 },
+            "lazy": false, "validity": true
+        },
 
-    // caps_lock key_down
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "caps_lock" } },
-        "event_type": "key_down",
-        "event_time_stamp": { "time_stamp": 8 },
-        "lazy": false, "validity": true
-    },
+        // caps_lock key_down
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "caps_lock" } },
+            "event_type": "key_down",
+            "event_time_stamp": { "time_stamp": 8 },
+            "lazy": false, "validity": true
+        },
 
-    // caps_lock key_up
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "caps_lock" } },
-        "event_type": "key_up",
-        "event_time_stamp": { "time_stamp": 10 },
-        "lazy": false, "validity": true
-    },
+        // caps_lock key_up
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "caps_lock" } },
+            "event_type": "key_up",
+            "event_time_stamp": { "time_stamp": 10 },
+            "lazy": false, "validity": true
+        },
 
-    // We have to use caps_lock_state_changed to modify caps_lock state after sending caps_lock key.
-    {
-        "device_id": 0,
-        "event": { "type": "caps_lock_state_changed", "caps_lock_state_changed": 1 },
-        "event_type": "single",
-        "event_time_stamp": { "time_stamp": 12 },
-        "lazy": false, "validity": true
-    }
-]
+        // We have to use caps_lock_state_changed to modify caps_lock state after sending caps_lock key.
+        {
+            "device_id": 0,
+            "event": { "type": "caps_lock_state_changed", "caps_lock_state_changed": 1 },
+            "event_type": "single",
+            "event_time_stamp": { "time_stamp": 12 },
+            "lazy": false, "validity": true
+        }
+    ]
+}

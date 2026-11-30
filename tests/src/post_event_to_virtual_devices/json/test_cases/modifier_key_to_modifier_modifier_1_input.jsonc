@@ -1,72 +1,95 @@
-[
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "right_alt" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f8" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f8" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 6 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f8" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 8 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 12 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f8" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 14 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 16 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 18 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "right_alt" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 20 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "right_option+f8 -> right_command+right_control (modifier+key to modifier+modifier)",
+                "type": "basic",
+                "from": {
+                    "key_code": "f8",
+                    "modifiers": {
+                        "mandatory": ["right_option"],
+                        "optional": ["any"]
+                    }
+                },
+                "to": [
+                    {
+                        "key_code": "right_control",
+                        "modifiers": ["right_command"]
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "right_alt" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f8" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f8" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 6 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f8" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 8 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 12 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f8" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 14 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 16 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 18 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "right_alt" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 20 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

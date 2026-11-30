@@ -1,7 +1,0 @@
-[
-    {
-        "type": "basic",
-        "from": { "key_code": "1", "modifiers": { "optional": ["any"] } },
-        "to": [{ "key_code": "1", "modifiers": ["left_shift"] }]
-    }
-]

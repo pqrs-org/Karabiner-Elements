@@ -1,7 +1,0 @@
-[
-    {
-        "type": "basic",
-        "from": { "key_code": "vk_none" },
-        "to": [{ "shell_command": "true" }]
-    }
-]

@@ -1,83 +1,99 @@
-[
-    // The physical Caps Lock starts off, then turns on while A holds the matching modifier.
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 10},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "caps_lock"}},
-        "event_time_stamp": {"time_stamp": 50},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "caps_lock"}},
-        "event_time_stamp": {"time_stamp": 80},
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "device_keys_and_pointing_buttons_are_released"},
-        "event_time_stamp": {"time_stamp": 85},
-        "event_type": "single"
-    },
-    {
-        "device_id": 0,
-        "event": {"type": "caps_lock_state_changed", "caps_lock_state_changed": 1},
-        "event_time_stamp": {"time_stamp": 100},
-        "event_type": "single"
-    },
-    // A second physical press turns Caps Lock off. Releasing A must leave it off.
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "caps_lock"}},
-        "event_time_stamp": {"time_stamp": 120},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "caps_lock"}},
-        "event_time_stamp": {"time_stamp": 150},
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "device_keys_and_pointing_buttons_are_released"},
-        "event_time_stamp": {"time_stamp": 155},
-        "event_type": "single"
-    },
-    {
-        "device_id": 0,
-        "event": {"type": "caps_lock_state_changed", "caps_lock_state_changed": 0},
-        "event_time_stamp": {"time_stamp": 170},
-        "event_type": "single"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 200},
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "device_keys_and_pointing_buttons_are_released"},
-        "event_time_stamp": {"time_stamp": 210},
-        "event_type": "single"
-    },
-    // An explicit to.key_code still sends a Caps Lock press and release.
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "u"}},
-        "event_time_stamp": {"time_stamp": 250},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "u"}},
-        "event_time_stamp": {"time_stamp": 300},
-        "event_type": "key_up"
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "b", "modifiers": ["caps_lock"] }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "u" },
+                "to": [{ "key_code": "caps_lock" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // The physical Caps Lock starts off, then turns on while A holds the matching modifier.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 10},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "caps_lock"}},
+            "event_time_stamp": {"time_stamp": 50},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "caps_lock"}},
+            "event_time_stamp": {"time_stamp": 80},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_keys_and_pointing_buttons_are_released"},
+            "event_time_stamp": {"time_stamp": 85},
+            "event_type": "single"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "caps_lock_state_changed", "caps_lock_state_changed": 1},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "single"
+        },
+        // A second physical press turns Caps Lock off. Releasing A must leave it off.
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "caps_lock"}},
+            "event_time_stamp": {"time_stamp": 120},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "caps_lock"}},
+            "event_time_stamp": {"time_stamp": 150},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_keys_and_pointing_buttons_are_released"},
+            "event_time_stamp": {"time_stamp": 155},
+            "event_type": "single"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "caps_lock_state_changed", "caps_lock_state_changed": 0},
+            "event_time_stamp": {"time_stamp": 170},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 200},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "device_keys_and_pointing_buttons_are_released"},
+            "event_time_stamp": {"time_stamp": 210},
+            "event_type": "single"
+        },
+        // An explicit to.key_code still sends a Caps Lock press and release.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "u"}},
+            "event_time_stamp": {"time_stamp": 250},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "u"}},
+            "event_time_stamp": {"time_stamp": 300},
+            "event_type": "key_up"
+        }
+    ]
+}

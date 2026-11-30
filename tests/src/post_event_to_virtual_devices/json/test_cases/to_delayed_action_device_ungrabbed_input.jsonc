@@ -1,42 +1,56 @@
-[
-    // Disconnecting another device leaves the action pending.
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 100},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 130},
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "device_ungrabbed"},
-        "event_time_stamp": {"time_stamp": 200},
-        "event_type": "single"
-    },
-    {"action": "invoke_dispatcher", "time_stamp": 700},
-    // Disconnecting the source device discards both delayed-action branches.
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 900},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 930},
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "device_ungrabbed"},
-        "event_time_stamp": {"time_stamp": 1000},
-        "event_type": "single"
-    },
-    {"action": "invoke_dispatcher", "time_stamp": 1500}
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to_delayed_action": {
+                    "to_if_invoked": [{ "key_code": "b" }],
+                    "to_if_canceled": [{ "key_code": "c" }]
+                }
+            }
+        ]
+    ],
+    "001-events": [
+        // Disconnecting another device leaves the action pending.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 130},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 200},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 700},
+        // Disconnecting the source device discards both delayed-action branches.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 900},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 930},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 1000},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 1500}
+    ]
+}

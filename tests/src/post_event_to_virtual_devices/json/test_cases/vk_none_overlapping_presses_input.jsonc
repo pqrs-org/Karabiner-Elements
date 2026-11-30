@@ -1,27 +1,50 @@
-[
-    // Both source keys stay down until the downstream rule has seen both vk_none presses.
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
-        "event_time_stamp": { "time_stamp": 30 },
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "event_time_stamp": { "time_stamp": 60 },
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
-        "event_time_stamp": { "time_stamp": 80 },
-        "event_type": "key_up"
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to": [{ "key_code": "vk_none" }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "b" },
+                "to": [{ "key_code": "vk_none" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "vk_none" },
+                "to": [{ "shell_command": "true" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // Both source keys stay down until the downstream rule has seen both vk_none presses.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_time_stamp": { "time_stamp": 30 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 60 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_time_stamp": { "time_stamp": 80 },
+            "event_type": "key_up"
+        }
+    ]
+}

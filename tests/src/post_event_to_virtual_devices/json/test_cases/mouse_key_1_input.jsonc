@@ -1,68 +1,108 @@
-[
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "right_shift" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 0,
-        "event": { "momentary_switch_event": {"pointing_button": "button1"}, "type": "pointing_device_event_from_event_tap" },
-        "event_time_stamp": { "time_stamp": 6 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 8 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 0,
-        "event": { "momentary_switch_event": {"pointing_button": "button1"}, "type": "pointing_device_event_from_event_tap" },
-        "event_time_stamp": { "time_stamp": 12 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 14 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 0,
-        "event": { "momentary_switch_event": {"pointing_button": "button1"}, "type": "pointing_device_event_from_event_tap" },
-        "event_time_stamp": { "time_stamp": 16 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        // Ensure mouse_key_handler timer invoked
-        "action": "invoke_dispatcher",
-        "time_stamp": 1000
-    },
-    {
-        // Process mouse_key_handler timer result
-        "action": "invoke_dispatcher",
-        "time_stamp": 1001
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "right_shift+d -> mouse_key.x",
+                "type": "basic",
+                "from": {
+                    "key_code": "d",
+                    "modifiers": {
+                        "mandatory": ["right_shift"],
+                        "optional": ["any"]
+                    }
+                },
+                "to": [
+                    {
+                        "mouse_key": {
+                            "x": 1536
+                        }
+                    }
+                ]
+            },
+            {
+                "description": "right_shift+f -> button1",
+                "type": "basic",
+                "from": {
+                    "key_code": "f",
+                    "modifiers": {
+                        "mandatory": ["right_shift"],
+                        "optional": ["any"]
+                    }
+                },
+                "to": [
+                    {
+                        "pointing_button": "button1"
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "right_shift" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 0,
+            "event": { "momentary_switch_event": {"pointing_button": "button1"}, "type": "pointing_device_event_from_event_tap" },
+            "event_time_stamp": { "time_stamp": 6 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "d" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 8 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 0,
+            "event": { "momentary_switch_event": {"pointing_button": "button1"}, "type": "pointing_device_event_from_event_tap" },
+            "event_time_stamp": { "time_stamp": 12 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 14 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 0,
+            "event": { "momentary_switch_event": {"pointing_button": "button1"}, "type": "pointing_device_event_from_event_tap" },
+            "event_time_stamp": { "time_stamp": 16 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            // Ensure mouse_key_handler timer invoked
+            "action": "invoke_dispatcher",
+            "time_stamp": 1000
+        },
+        {
+            // Process mouse_key_handler timer result
+            "action": "invoke_dispatcher",
+            "time_stamp": 1001
+        }
+    ]
+}

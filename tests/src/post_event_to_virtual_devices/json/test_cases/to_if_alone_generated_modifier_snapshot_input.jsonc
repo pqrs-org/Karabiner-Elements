@@ -1,39 +1,62 @@
-[
-    // D releases the generated modifier upstream and is consumed as vk_none downstream.
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "d" } },
-        "event_time_stamp": { "time_stamp": 40 },
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "d" } },
-        "event_time_stamp": { "time_stamp": 60 },
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 1,
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "event_time_stamp": { "time_stamp": 100 },
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "e" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 140 },
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "e" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 160 },
-        "event_type": "key_up"
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to": [{ "key_code": "b", "modifiers": ["left_shift"] }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "b", "modifiers": { "optional": ["any"] } },
+                "to_if_alone": [{ "key_code": "c" }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "d", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "vk_none" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // D releases the generated modifier upstream and is consumed as vk_none downstream.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "d" } },
+            "event_time_stamp": { "time_stamp": 40 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "d" } },
+            "event_time_stamp": { "time_stamp": 60 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "e" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 140 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "e" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 160 },
+            "event_type": "key_up"
+        }
+    ]
+}

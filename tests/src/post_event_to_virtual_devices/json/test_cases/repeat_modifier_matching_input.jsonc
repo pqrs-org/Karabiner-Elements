@@ -1,47 +1,96 @@
-[
-    // Two separate basic rules map Control+e to Command+Right Arrow and Control+f to Right Arrow.
-    // Press f while e is held. Releasing f at 8 leaves Right Arrow held by e.
-    // The virtual HID Right Arrow key_up is sent when e is released at 10.
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "e" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 6 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 8 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "e" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 12 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "control+e -> command+right_arrow",
+                "type": "basic",
+                "from": {
+                    "key_code": "e",
+                    "modifiers": {
+                        "mandatory": ["control"]
+                    }
+                },
+                "to": [
+                    {
+                        "key_code": "right_arrow",
+                        "modifiers": ["command"]
+                    }
+                ]
+            },
+            {
+                "description": "control+f -> right_arrow",
+                "type": "basic",
+                "from": {
+                    "key_code": "f",
+                    "modifiers": {
+                        "mandatory": ["control"]
+                    }
+                },
+                "to": [{ "key_code": "right_arrow" }]
+            },
+            {
+                "description": "control+command+f -> command+shift+open_bracket",
+                "type": "basic",
+                "from": {
+                    "key_code": "f",
+                    "modifiers": {
+                        "mandatory": ["control", "command"]
+                    }
+                },
+                "to": [
+                    {
+                        "key_code": "open_bracket",
+                        "modifiers": ["command", "shift"]
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": [
+        // Two separate basic rules map Control+e to Command+Right Arrow and Control+f to Right Arrow.
+        // Press f while e is held. Releasing f at 8 leaves Right Arrow held by e.
+        // The virtual HID Right Arrow key_up is sent when e is released at 10.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "e" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 6 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 8 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "e" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 12 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

@@ -1,15 +1,40 @@
-[
-    // A emits Shift+B. The middle stage turns Shift into Q, and the last stage turns B into C.
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 80 },
-        "event_type": "key_up"
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to": [{ "key_code": "b", "modifiers": ["left_shift"] }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "left_shift" },
+                "to": [{ "key_code": "q" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "b" },
+                "to": [{ "key_code": "c" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // A emits Shift+B. The middle stage turns Shift into Q, and the last stage turns B into C.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 80 },
+            "event_type": "key_up"
+        }
+    ]
+}

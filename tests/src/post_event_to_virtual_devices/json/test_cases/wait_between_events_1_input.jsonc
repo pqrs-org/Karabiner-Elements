@@ -1,65 +1,70 @@
-[
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 1000 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2000 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "escape" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2001 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "escape" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 3000 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 3001 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "escape" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4000 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4001 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 5000 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "escape" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 5001 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        []
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "tab" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 1000 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2000 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "escape" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2001 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "escape" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 3000 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 3001 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "escape" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4000 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4001 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_shift" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 5000 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "escape" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 5001 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

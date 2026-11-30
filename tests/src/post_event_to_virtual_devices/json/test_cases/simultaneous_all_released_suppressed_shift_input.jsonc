@@ -1,82 +1,97 @@
-[
-    // Device 2 still holds x when it releases b.
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
-        "event_type": "key_down",
-        "event_time_stamp": {"time_stamp": 1}
-    },
-    {
-        "device_id": 3,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "left_shift"}},
-        "event_type": "key_down",
-        "event_time_stamp": {"time_stamp": 2}
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_type": "key_down",
-        "event_time_stamp": {"time_stamp": 4}
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
-        "event_type": "key_down",
-        "event_time_stamp": {"time_stamp": 6}
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_type": "key_up",
-        "event_time_stamp": {"time_stamp": 10}
-    },
-    // Device 1 releases a while the simultaneous match still holds b.
-    {
-        "device_id": 1,
-        "event": {"type": "device_keys_and_pointing_buttons_are_released"},
-        "event_type": "single",
-        "event_time_stamp": {"time_stamp": 12}
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
-        "event_type": "key_up",
-        "event_time_stamp": {"time_stamp": 14}
-    },
-    {
-        "device_id": 3,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "left_shift"}},
-        "event_type": "key_up",
-        "event_time_stamp": {"time_stamp": 18}
-    },
-    {
-        "device_id": 3,
-        "event": {"type": "device_keys_and_pointing_buttons_are_released"},
-        "event_type": "single",
-        "event_time_stamp": {"time_stamp": 19}
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "e"}},
-        "event_type": "key_down",
-        "event_time_stamp": {"time_stamp": 22}
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "e"}},
-        "event_type": "key_up",
-        "event_time_stamp": {"time_stamp": 24}
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
-        "event_type": "key_up",
-        "event_time_stamp": {"time_stamp": 26}
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "device_keys_and_pointing_buttons_are_released"},
-        "event_type": "single",
-        "event_time_stamp": {"time_stamp": 27}
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }],
+                    "simultaneous_options": { "key_up_when": "all" },
+                    "modifiers": { "mandatory": ["left_shift"] }
+                },
+                "to": [{ "key_code": "left_control", "repeat": false }]
+            }
+        ]
+    ],
+    "001-events": [
+        // Device 2 still holds x when it releases b.
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
+            "event_type": "key_down",
+            "event_time_stamp": {"time_stamp": 1}
+        },
+        {
+            "device_id": 3,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "left_shift"}},
+            "event_type": "key_down",
+            "event_time_stamp": {"time_stamp": 2}
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_type": "key_down",
+            "event_time_stamp": {"time_stamp": 4}
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_type": "key_down",
+            "event_time_stamp": {"time_stamp": 6}
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_type": "key_up",
+            "event_time_stamp": {"time_stamp": 10}
+        },
+        // Device 1 releases a while the simultaneous match still holds b.
+        {
+            "device_id": 1,
+            "event": {"type": "device_keys_and_pointing_buttons_are_released"},
+            "event_type": "single",
+            "event_time_stamp": {"time_stamp": 12}
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_type": "key_up",
+            "event_time_stamp": {"time_stamp": 14}
+        },
+        {
+            "device_id": 3,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "left_shift"}},
+            "event_type": "key_up",
+            "event_time_stamp": {"time_stamp": 18}
+        },
+        {
+            "device_id": 3,
+            "event": {"type": "device_keys_and_pointing_buttons_are_released"},
+            "event_type": "single",
+            "event_time_stamp": {"time_stamp": 19}
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "e"}},
+            "event_type": "key_down",
+            "event_time_stamp": {"time_stamp": 22}
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "e"}},
+            "event_type": "key_up",
+            "event_time_stamp": {"time_stamp": 24}
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
+            "event_type": "key_up",
+            "event_time_stamp": {"time_stamp": 26}
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_keys_and_pointing_buttons_are_released"},
+            "event_type": "single",
+            "event_time_stamp": {"time_stamp": 27}
+        }
+    ]
+}

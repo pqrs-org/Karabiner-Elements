@@ -1,77 +1,115 @@
-[
-    // Releasing B normally sends both configured key-up actions.
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 100},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
-        "event_time_stamp": {"time_stamp": 110},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
-        "event_time_stamp": {"time_stamp": 150},
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 200},
-        "event_type": "key_up"
-    },
-    // Disconnecting the device holding B releases W and skips both actions.
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 300},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
-        "event_time_stamp": {"time_stamp": 310},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "device_ungrabbed"},
-        "event_time_stamp": {"time_stamp": 350},
-        "event_type": "single"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 400},
-        "event_type": "key_up"
-    },
-    // With key_up_when: all, W stays held until the surviving D is released.
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
-        "event_time_stamp": {"time_stamp": 500},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "e"}},
-        "event_time_stamp": {"time_stamp": 510},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "device_ungrabbed"},
-        "event_time_stamp": {"time_stamp": 550},
-        "event_type": "single"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
-        "event_time_stamp": {"time_stamp": 600},
-        "event_type": "key_up"
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }],
+                    "simultaneous_options": { "key_up_when": "any" }
+                },
+                "to": [{ "key_code": "c" }]
+            },
+            {
+                "type": "basic",
+                "from": {
+                    "simultaneous": [{ "key_code": "d" }, { "key_code": "e" }],
+                    "simultaneous_options": { "key_up_when": "all" }
+                },
+                "to": [{ "key_code": "f" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "c" },
+                "to": [{ "key_code": "w" }],
+                "to_if_alone": [{ "key_code": "y" }],
+                "to_after_key_up": [{ "key_code": "z" }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "f" },
+                "to": [{ "key_code": "w" }],
+                "to_if_alone": [{ "key_code": "y" }],
+                "to_after_key_up": [{ "key_code": "z" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // Releasing B normally sends both configured key-up actions.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 110},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 150},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 200},
+            "event_type": "key_up"
+        },
+        // Disconnecting the device holding B releases W and skips both actions.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 300},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 310},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 350},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 400},
+            "event_type": "key_up"
+        },
+        // With key_up_when: all, W stays held until the surviving D is released.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 500},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "e"}},
+            "event_time_stamp": {"time_stamp": 510},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 550},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 600},
+            "event_type": "key_up"
+        }
+    ]
+}

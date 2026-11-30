@@ -22,6 +22,7 @@ def find_compactable_object_spans(text):
     spans = []
     square_bracket_depth = 0
     curly_bracket_depth = 0
+    event_object_depth = None
     object_start = None
     object_has_comment = False
     state = "normal"
@@ -66,22 +67,36 @@ def find_compactable_object_spans(text):
                 i += 1
 
             elif c == "[":
+                if event_object_depth is None:
+                    event_object_depth = 0
                 square_bracket_depth += 1
 
             elif c == "]":
                 square_bracket_depth -= 1
 
             elif c == "{":
-                if square_bracket_depth == 1 and curly_bracket_depth == 0:
+                if event_object_depth is None:
+                    event_object_depth = 1
+                # In a combined fixture, only 001-events contains objects at
+                # this depth. Rule objects are inside an array for their stage.
+                if (
+                    square_bracket_depth == 1
+                    and curly_bracket_depth == event_object_depth
+                ):
                     object_start = i
                     object_has_comment = False
                 curly_bracket_depth += 1
 
             elif c == "}":
                 curly_bracket_depth -= 1
-                if object_start is not None and curly_bracket_depth == 0:
+                if (
+                    object_start is not None
+                    and curly_bracket_depth == event_object_depth
+                ):
                     if not object_has_comment:
-                        spans.append((object_start, i + 1))
+                        spans.append(
+                            (object_start, i + 1, "    " * (event_object_depth + 1))
+                        )
                     object_start = None
 
         i += 1
@@ -186,7 +201,7 @@ def get_property_key(property_text):
     return None
 
 
-def format_top_level_object(text):
+def format_event_object(text, indent):
     properties = [
         (get_property_key(property_text), property_text)
         for property_text in split_object_properties(text)
@@ -207,12 +222,12 @@ def format_top_level_object(text):
     if other_properties:
         lines.append(", ".join(other_properties))
 
-    return "{\n" + ",\n".join(f"        {line}" for line in lines) + "\n    }"
+    return "{\n" + ",\n".join(f"{indent}    {line}" for line in lines) + f"\n{indent}}}"
 
 
 def format_input_jsonc(text):
-    for start, end in reversed(find_compactable_object_spans(text)):
-        text = text[:start] + format_top_level_object(text[start:end]) + text[end:]
+    for start, end, indent in reversed(find_compactable_object_spans(text)):
+        text = text[:start] + format_event_object(text[start:end], indent) + text[end:]
     return text
 
 

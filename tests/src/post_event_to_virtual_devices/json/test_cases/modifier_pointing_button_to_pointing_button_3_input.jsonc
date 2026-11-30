@@ -1,30 +1,52 @@
-[
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 2,
-        "event": { "momentary_switch_event": { "key_code": "p" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 3 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "pointing_button": "button12" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "pointing_motion": { "x": -10 }, "type": "pointing_motion" },
-        "event_time_stamp": { "time_stamp": 8 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "left_control+button12 -> button13 (modifier+button to button)",
+                "type": "basic",
+                "from": {
+                    "pointing_button": "button12",
+                    "modifiers": {
+                        "mandatory": ["left_control"],
+                        "optional": ["any"]
+                    }
+                },
+                "to": [
+                    {
+                        "pointing_button": "button13"
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 2,
+            "event": { "momentary_switch_event": { "key_code": "p" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 3 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "pointing_button": "button12" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "pointing_motion": { "x": -10 }, "type": "pointing_motion" },
+            "event_time_stamp": { "time_stamp": 8 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        }
+    ]
+}

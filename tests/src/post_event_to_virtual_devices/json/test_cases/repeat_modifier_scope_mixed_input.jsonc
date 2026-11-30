@@ -1,45 +1,66 @@
-[
-    // Hold 1 while pressing and releasing Left Command and then B.
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "1" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 10 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_command" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 80 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "left_command" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 100 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 140 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 180 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "1" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 220 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "1", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "1", "modifiers": ["left_control", "left_shift"] }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "key_code": "1",
+                    "modifiers": { "mandatory": ["control"], "optional": ["shift"] }
+                },
+                "to": [{ "key_code": "2" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // Hold 1 while pressing and releasing Left Command and then B.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "1" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_command" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 80 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_command" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 140 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 180 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "1" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 220 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

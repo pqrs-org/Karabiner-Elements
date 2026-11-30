@@ -1,53 +1,87 @@
-[
-    // A supplies Caps Lock to B while A is held. B taps C, and D from another
-    // device must not match the Caps Lock rule.
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 10},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
-        "event_time_stamp": {"time_stamp": 30},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 2,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
-        "event_time_stamp": {"time_stamp": 50},
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
-        "event_time_stamp": {"time_stamp": 70},
-        "event_type": "key_up"
-    },
-    // S supplies Caps Lock to a tap of B. A later D must still pass through.
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "s"}},
-        "event_time_stamp": {"time_stamp": 100},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "s"}},
-        "event_time_stamp": {"time_stamp": 120},
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
-        "event_time_stamp": {"time_stamp": 150},
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
-        "event_time_stamp": {"time_stamp": 170},
-        "event_type": "key_up"
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "b", "modifiers": ["caps_lock"] }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "s" },
+                "to": [{ "key_code": "b", "modifiers": ["caps_lock"], "repeat": false }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "key_code": "b",
+                    "modifiers": { "mandatory": ["caps_lock"] }
+                },
+                "to": [{ "key_code": "c", "repeat": false }]
+            },
+            {
+                "type": "basic",
+                "from": {
+                    "key_code": "d",
+                    "modifiers": { "mandatory": ["caps_lock"] }
+                },
+                "to": [{ "key_code": "e" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // A supplies Caps Lock to B while A is held. B taps C, and D from another
+        // device must not match the Caps Lock rule.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 10},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 30},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 50},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 70},
+            "event_type": "key_up"
+        },
+        // S supplies Caps Lock to a tap of B. A later D must still pass through.
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "s"}},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "s"}},
+            "event_time_stamp": {"time_stamp": 120},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 150},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 170},
+            "event_type": "key_up"
+        }
+    ]
+}

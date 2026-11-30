@@ -41,6 +41,12 @@ public:
     for (const auto& test : json) {
       logger::get_logger()->info("{0}", test["description"].get<std::string>());
 
+      std::ifstream input_stream(test["input_event_queue"].get<std::string>());
+      expect(static_cast<bool>(input_stream));
+      const auto input = json_utility::parse_jsonc(input_stream);
+      const auto& rule_stages = input.at("000-rules").get_ref<const nlohmann::json::array_t&>();
+      const auto& input_events = input.at("001-events").get_ref<const nlohmann::json::array_t&>();
+
       pseudo_time_source_->set_now(pqrs::dispatcher::time_point(std::chrono::milliseconds(0)));
 
       auto core_configuration = std::make_shared<krbn::core_configuration::core_configuration>();
@@ -53,25 +59,22 @@ public:
 
       // Build manipulators
 
-      for (const auto& rule : test["rules"]) {
+      // Each nested array defines one manipulator manager in pipeline order.
+      for (const auto& stage : rule_stages) {
         manipulator_managers->push_back(std::make_shared<manipulator::manipulator_manager>());
 
-        {
-          std::ifstream ifs(rule.get<std::string>());
-          expect(static_cast<bool>(ifs));
-          for (const auto& j : json_utility::parse_jsonc(ifs)) {
-            auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
-            auto m = manipulator::manipulator_factory::make_manipulator(j,
-                                                                        parameters);
+        for (const auto& j : stage.get_ref<const nlohmann::json::array_t&>()) {
+          auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+          auto m = manipulator::manipulator_factory::make_manipulator(j,
+                                                                      parameters);
 
-            if (auto conditions = pqrs::json::find_array(j, "conditions")) {
-              for (const auto& c : conditions->value()) {
-                m->push_back_condition(krbn::manipulator::condition_factory::make_condition(c));
-              }
+          if (auto conditions = pqrs::json::find_array(j, "conditions")) {
+            for (const auto& c : conditions->value()) {
+              m->push_back_condition(krbn::manipulator::condition_factory::make_condition(c));
             }
-
-            manipulator_managers->back()->push_back_manipulator(m);
           }
+
+          manipulator_managers->back()->push_back_manipulator(m);
         }
 
         if (event_queues->empty()) {
@@ -164,9 +167,7 @@ public:
       bool pause_manipulation = false;
       event_queue::input_press_tracker input_presses;
 
-      std::ifstream ifs(test["input_event_queue"].get<std::string>());
-      expect(static_cast<bool>(ifs));
-      for (const auto& j : json_utility::parse_jsonc(ifs)) {
+      for (const auto& j : input_events) {
         enqueue_to_dispatcher([this, core_configuration, connector, event_queues, post_event_to_virtual_devices_manipulator, j, &pause_manipulation, &input_presses] {
           if (auto s = pqrs::json::find<std::string>(j, "action")) {
             if (*s == "invalidate_manipulators") {

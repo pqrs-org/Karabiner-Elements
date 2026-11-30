@@ -1,14 +1,68 @@
-// Wheel axis selection: vertical_wheel preserves pointer motion and the other wheel axis
-[
-    // Combine pointer motion, horizontal scroll, and vertical delta 1 (the default threshold).
-    // Only vertical_wheel is consumed; x/y and horizontal_wheel pass immediately.
-    {
-        "device_id": 1,
-        "event": { "type": "pointing_motion", "pointing_motion": { "x": 3, "y": 4, "vertical_wheel": 1, "horizontal_wheel": 20 } },
-        "event_time_stamp": { "time_stamp": 100 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    // After the default 100ms, emit up_arrow for the consumed vertical delta.
-    { "action": "invoke_dispatcher", "time_stamp": 200 }
-]
+{
+    "000-rules": [
+        // With Fn, consume pointer motion and preserve wheel values.
+        // Without modifiers, convert the vertical wheel; also convert xy when enabled is 1.
+        // Preserve components not selected by an eligible rule.
+        [
+            {
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": {
+                    "source": "xy",
+                    "threshold": 3,
+                    "modifiers": {
+                        "mandatory": ["fn"]
+                    }
+                },
+                "to": {}
+            },
+            {
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": {
+                    "source": "vertical_wheel"
+                },
+                "to": {
+                    "up": [
+                        {
+                            "key_code": "up_arrow"
+                        }
+                    ]
+                }
+            },
+            {
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": {
+                    "source": "xy",
+                    "threshold": 30
+                },
+                "to": {
+                    "right": [
+                        {
+                            "key_code": "right_arrow"
+                        }
+                    ]
+                },
+                "conditions": [
+                    {
+                        "type": "variable_if",
+                        "name": "enabled",
+                        "value": 1
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": // Wheel axis selection: vertical_wheel preserves pointer motion and the other wheel axis
+    [
+        // Combine pointer motion, horizontal scroll, and vertical delta 1 (the default threshold).
+        // Only vertical_wheel is consumed; x/y and horizontal_wheel pass immediately.
+        {
+            "device_id": 1,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 3, "y": 4, "vertical_wheel": 1, "horizontal_wheel": 20 } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        // After the default 100ms, emit up_arrow for the consumed vertical delta.
+        { "action": "invoke_dispatcher", "time_stamp": 200 }
+    ]
+}

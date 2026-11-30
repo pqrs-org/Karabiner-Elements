@@ -1,7 +1,0 @@
-[
-    {
-        "type": "basic",
-        "from": { "key_code": "b" },
-        "to": [{ "key_code": "c" }]
-    }
-]

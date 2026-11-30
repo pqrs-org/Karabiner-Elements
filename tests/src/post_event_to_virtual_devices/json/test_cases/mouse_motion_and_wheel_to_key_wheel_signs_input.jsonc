@@ -1,57 +1,98 @@
-// Wheels: signed accumulation cancels reversals and maps all four directions
-[
-    // Start with positive deltas on both wheel axes.
-    {
-        "device_id": 1,
-        "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 10, "horizontal_wheel": 10 } },
-        "event_time_stamp": { "time_stamp": 100 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    // Reverse enough to leave horizontal=-3 and vertical=+3, exactly at threshold.
-    {
-        "device_id": 1,
-        "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": -7, "horizontal_wheel": -13 } },
-        "event_time_stamp": { "time_stamp": 150 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    // Emit left_arrow then up_arrow; positive vertical wheel means up.
-    { "action": "invoke_dispatcher", "time_stamp": 200 },
-    // Start a fresh window with the same positive deltas.
-    {
-        "device_id": 1,
-        "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 10, "horizontal_wheel": 10 } },
-        "event_time_stamp": { "time_stamp": 300 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    // Leave horizontal=+3 and vertical=-3 to test the opposite directions.
-    {
-        "device_id": 1,
-        "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": -13, "horizontal_wheel": -7 } },
-        "event_time_stamp": { "time_stamp": 350 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    // Emit right_arrow then down_arrow.
-    { "action": "invoke_dispatcher", "time_stamp": 400 },
-    // Start another window to test complete cancellation.
-    {
-        "device_id": 1,
-        "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 10, "horizontal_wheel": 10 } },
-        "event_time_stamp": { "time_stamp": 500 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    // Cancel both axes exactly with opposite deltas.
-    {
-        "device_id": 1,
-        "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": -10, "horizontal_wheel": -10 } },
-        "event_time_stamp": { "time_stamp": 550 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    // Zero totals must produce no arrow keys.
-    { "action": "invoke_dispatcher", "time_stamp": 600 }
-]
+{
+    "000-rules": [
+        // Fn xy comes first: up is plain and right adds command; optional modifiers are captured.
+        // Otherwise xy uses plain up/right, conditional left, and unmapped down.
+        // Wheels map all four directions and capture optional modifiers.
+        [
+            {
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": {
+                    "source": "wheels",
+                    "threshold": 3,
+                    "modifiers": {
+                        "optional": ["any"]
+                    }
+                },
+                "to": {
+                    "up": [
+                        {
+                            "key_code": "up_arrow"
+                        }
+                    ],
+                    "down": [
+                        {
+                            "key_code": "down_arrow"
+                        }
+                    ],
+                    "left": [
+                        {
+                            "key_code": "left_arrow"
+                        }
+                    ],
+                    "right": [
+                        {
+                            "key_code": "right_arrow"
+                        }
+                    ]
+                }
+            }
+        ]
+    ],
+    "001-events": // Wheels: signed accumulation cancels reversals and maps all four directions
+    [
+        // Start with positive deltas on both wheel axes.
+        {
+            "device_id": 1,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 10, "horizontal_wheel": 10 } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        // Reverse enough to leave horizontal=-3 and vertical=+3, exactly at threshold.
+        {
+            "device_id": 1,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": -7, "horizontal_wheel": -13 } },
+            "event_time_stamp": { "time_stamp": 150 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        // Emit left_arrow then up_arrow; positive vertical wheel means up.
+        { "action": "invoke_dispatcher", "time_stamp": 200 },
+        // Start a fresh window with the same positive deltas.
+        {
+            "device_id": 1,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 10, "horizontal_wheel": 10 } },
+            "event_time_stamp": { "time_stamp": 300 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        // Leave horizontal=+3 and vertical=-3 to test the opposite directions.
+        {
+            "device_id": 1,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": -13, "horizontal_wheel": -7 } },
+            "event_time_stamp": { "time_stamp": 350 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        // Emit right_arrow then down_arrow.
+        { "action": "invoke_dispatcher", "time_stamp": 400 },
+        // Start another window to test complete cancellation.
+        {
+            "device_id": 1,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": 10, "horizontal_wheel": 10 } },
+            "event_time_stamp": { "time_stamp": 500 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        // Cancel both axes exactly with opposite deltas.
+        {
+            "device_id": 1,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": 0, "vertical_wheel": -10, "horizontal_wheel": -10 } },
+            "event_time_stamp": { "time_stamp": 550 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        // Zero totals must produce no arrow keys.
+        { "action": "invoke_dispatcher", "time_stamp": 600 }
+    ]
+}

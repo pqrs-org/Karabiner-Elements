@@ -1,41 +1,76 @@
-[
-    // The delayed action fires while the middle stage is still waiting for Y.
-    {
-        "device_id": 1,
-        "event_time_stamp": { "time_stamp": 10 },
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "v" } },
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event_time_stamp": { "time_stamp": 12 },
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "v" } },
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 1,
-        "event_time_stamp": { "time_stamp": 490 },
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
-        "event_type": "key_down"
-    },
-    {
-        "device_id": 1,
-        "event_time_stamp": { "time_stamp": 500 },
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "event_type": "key_down"
-    },
-    { "action": "invoke_dispatcher", "time_stamp": 515 },
-    { "action": "manipulate", "time_stamp": 550 },
-    {
-        "device_id": 1,
-        "event_time_stamp": { "time_stamp": 600 },
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
-        "event_type": "key_up"
-    },
-    {
-        "device_id": 1,
-        "event_time_stamp": { "time_stamp": 620 },
-        "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
-        "event_type": "key_up"
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to": [{ "key_code": "b", "modifiers": ["left_shift"] }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "simultaneous": [{ "key_code": "x" }, { "key_code": "y" }],
+                    "simultaneous_options": { "detect_key_down_uninterruptedly": true }
+                },
+                "to": [{ "key_code": "w" }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "left_shift" },
+                "to": [{ "key_code": "q" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "v" },
+                "to_delayed_action": {
+                    "to_if_invoked": [{ "key_code": "z", "repeat": false }]
+                }
+            }
+        ]
+    ],
+    "001-events": [
+        // The delayed action fires while the middle stage is still waiting for Y.
+        {
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 10 },
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "v" } },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 12 },
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "v" } },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 490 },
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 500 },
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_type": "key_down"
+        },
+        { "action": "invoke_dispatcher", "time_stamp": 515 },
+        { "action": "manipulate", "time_stamp": 550 },
+        {
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 600 },
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 620 },
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+            "event_type": "key_up"
+        }
+    ]
+}

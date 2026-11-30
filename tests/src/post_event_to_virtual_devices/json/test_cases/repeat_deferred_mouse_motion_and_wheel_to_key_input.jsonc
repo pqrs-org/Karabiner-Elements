@@ -1,32 +1,60 @@
-[
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    { "action": "invoke_dispatcher", "time_stamp": 10000 },
-    // Verify that the upstream queue does not restore the released shift state.
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 10002 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 10004 },
-        "event_type": "key_up",
-        "lazy": false, "validity": true
-    }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "a -> shift+1",
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to": [{ "key_code": "1", "modifiers": ["shift"] }]
+            },
+            {
+                "description": "b -> f1 if alone",
+                "type": "basic",
+                "from": { "key_code": "b" },
+                "to_if_alone": [{ "key_code": "f1" }]
+            }
+        ],
+        [
+            {
+                "description": "mouse up -> f5",
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": { "source": "xy" },
+                "to": {
+                    "up": [{ "key_code": "f5" }]
+                }
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "a" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        { "action": "invoke_dispatcher", "time_stamp": 10000 },
+        // Verify that the upstream queue does not restore the released shift state.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10002 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "b" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10004 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

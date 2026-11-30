@@ -1,19 +1,62 @@
-[
-    { "pause_manipulation": true },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "u" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "i" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    { "pause_manipulation": false },
-    { "action": "manipulate", "time_stamp": 10000 }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "left_shift + u+i -> 1 (key_down_order, key_up_order)",
+                "type": "basic",
+                "from": {
+                    "simultaneous": [
+                        {
+                            "key_code": "u"
+                        },
+                        {
+                            "key_code": "i"
+                        }
+                    ],
+                    "simultaneous_options": {
+                        "key_down_order": "strict",
+                        "key_up_order": "strict_inverse",
+                        "to_after_key_up": [
+                            {
+                                "key_code": "3"
+                            }
+                        ]
+                    },
+                    "modifiers": {
+                        "mandatory": ["left_shift"],
+                        "optional": ["any"]
+                    }
+                },
+                "to": [
+                    {
+                        "key_code": "1"
+                    }
+                ],
+                "to_after_key_up": [
+                    {
+                        "key_code": "2"
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": [
+        { "pause_manipulation": true },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "u" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "i" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        { "pause_manipulation": false },
+        { "action": "manipulate", "time_stamp": 10000 }
+    ]
+}

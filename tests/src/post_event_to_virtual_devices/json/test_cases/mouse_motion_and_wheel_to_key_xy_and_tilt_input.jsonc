@@ -1,16 +1,72 @@
-// Pointer and tilt have independent windows; vertical scrolling passes immediately
-[
-    // A single report starts xy and tilt windows; vertical scroll must pass immediately.
-    // The xy vector selects right; negative horizontal wheel selects left.
-    {
-        "device_id": 1,
-        "event": { "type": "pointing_motion", "pointing_motion": { "x": 20, "y": 2, "vertical_wheel": 3, "horizontal_wheel": -4 } },
-        "event_time_stamp": { "time_stamp": 100 },
-        "event_type": "single",
-        "lazy": false, "validity": true
-    },
-    // Only the 50ms tilt window is due: emit left_arrow.
-    { "action": "invoke_dispatcher", "time_stamp": 150 },
-    // The independent 100ms xy window now emits right_arrow.
-    { "action": "invoke_dispatcher", "time_stamp": 200 }
-]
+{
+    "000-rules": [
+        [
+            {
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": {
+                    "source": "xy",
+                    "threshold": 2
+                },
+                "to": {
+                    "up": [
+                        {
+                            "key_code": "up_arrow"
+                        }
+                    ],
+                    "down": [
+                        {
+                            "key_code": "down_arrow"
+                        }
+                    ],
+                    "left": [
+                        {
+                            "key_code": "left_arrow"
+                        }
+                    ],
+                    "right": [
+                        {
+                            "key_code": "right_arrow"
+                        }
+                    ]
+                }
+            }
+        ],
+        [
+            {
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": {
+                    "source": "horizontal_wheel",
+                    "sampling_interval_milliseconds": 50
+                },
+                "to": {
+                    "right": [
+                        {
+                            "key_code": "right_arrow"
+                        }
+                    ],
+                    "left": [
+                        {
+                            "key_code": "left_arrow"
+                        }
+                    ]
+                }
+            }
+        ]
+    ],
+    "001-events": // Pointer and tilt have independent windows; vertical scrolling passes immediately
+    [
+        // A single report starts xy and tilt windows; vertical scroll must pass immediately.
+        // The xy vector selects right; negative horizontal wheel selects left.
+        {
+            "device_id": 1,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 20, "y": 2, "vertical_wheel": 3, "horizontal_wheel": -4 } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "single",
+            "lazy": false, "validity": true
+        },
+        // Only the 50ms tilt window is due: emit left_arrow.
+        { "action": "invoke_dispatcher", "time_stamp": 150 },
+        // The independent 100ms xy window now emits right_arrow.
+        { "action": "invoke_dispatcher", "time_stamp": 200 }
+    ]
+}

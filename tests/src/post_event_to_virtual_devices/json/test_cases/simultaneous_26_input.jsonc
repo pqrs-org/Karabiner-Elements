@@ -1,25 +1,53 @@
-[
-    { "pause_manipulation": true },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "3" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 2 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "1" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 4 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    {
-        "device_id": 1,
-        "event": { "momentary_switch_event": { "key_code": "4" }, "type": "momentary_switch_event" },
-        "event_time_stamp": { "time_stamp": 6 },
-        "event_type": "key_down",
-        "lazy": false, "validity": true
-    },
-    { "pause_manipulation": false }
-]
+{
+    "000-rules": [
+        [
+            {
+                "description": "3+4 -> 5 (detect_key_down_uninterruptedly)",
+                "type": "basic",
+                "from": {
+                    "simultaneous": [
+                        {
+                            "key_code": "3"
+                        },
+                        {
+                            "key_code": "4"
+                        }
+                    ],
+                    "simultaneous_options": {
+                        "detect_key_down_uninterruptedly": true
+                    }
+                },
+                "to": [
+                    {
+                        "key_code": "5"
+                    }
+                ]
+            }
+        ]
+    ],
+    "001-events": [
+        { "pause_manipulation": true },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "3" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 2 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "1" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 4 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "4" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 6 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        { "pause_manipulation": false }
+    ]
+}
