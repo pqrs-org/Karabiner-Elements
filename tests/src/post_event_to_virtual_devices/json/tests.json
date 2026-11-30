@@ -455,6 +455,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_simultaneous_device_input_ended_result.json"
     },
     {
+        "description": "cancel a delayed action after chained remaps of a simultaneous press when any source ends input",
+        "input_event_queue": "json/test_cases/to_delayed_action_remapped_simultaneous_device_input_ended_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_remapped_simultaneous_device_input_ended_result.json"
+    },
+    {
         "description": "to_delayed_action (cancel)",
         "input_event_queue": "json/test_cases/to_delayed_action_3_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_3_result.json"

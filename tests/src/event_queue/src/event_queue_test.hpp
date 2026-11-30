@@ -77,6 +77,8 @@ void run_event_queue_test() {
 
   "entry"_test = [] {
     const auto press = std::make_shared<const krbn::event_queue::output_press>();
+    const auto sources = std::make_shared<const std::unordered_set<krbn::device_id>>(
+        std::unordered_set{krbn::device_id(1), krbn::device_id(2)});
     krbn::event_queue::entry entry1({
         .device_id = krbn::device_id(1),
         .event_time_stamp = krbn::event_queue::event_time_stamp(krbn::absolute_time_point(100),
@@ -85,7 +87,7 @@ void run_event_queue_test() {
         .event_type = krbn::event_type::key_down,
         .event_integer_value = krbn::event_integer_value::value_t(1),
         .state = krbn::event_queue::state::original,
-        .press_tracking = press,
+        .press_tracking = krbn::event_queue::press_tracking_data(press, sources),
     });
     auto entry2 = entry1;
     expect(entry1 == entry2);
@@ -100,7 +102,20 @@ void run_event_queue_test() {
     const auto& replacement = forwarded.get_entries().back();
     expect(replacement.get_event() == b_event);
     expect(replacement.get_output_press_id() == press);
+    expect(replacement.get_press_tracking().get_source_devices() == sources);
     expect(replacement.get_lazy());
+
+    const auto modifier_sources = std::make_shared<const std::unordered_set<krbn::device_id>>(
+        std::unordered_set{krbn::device_id(1), krbn::device_id(3)});
+    forwarded.emplace_back_entry({
+        .device_id = krbn::device_id(1),
+        .event = left_shift_event,
+        .press_tracking = krbn::event_queue::press_tracking_data::make_output_only_modifier(press, modifier_sources),
+    });
+    const auto& modifier = forwarded.get_entries().back();
+    expect(modifier.get_output_press_id() == press);
+    expect(modifier.get_output_only_modifier());
+    expect(modifier.get_press_tracking().get_source_devices() == modifier_sources);
   };
 
   "json"_test = [] {
@@ -638,12 +653,12 @@ void run_event_queue_test() {
     stage.emplace_back_entry({
         .device_id = device,
         .event = left_shift_event,
-        .press_tracking = output_only_modifier_event{.output_press_id = parent},
+        .press_tracking = press_tracking_data::make_output_only_modifier(parent),
     });
     const entry input({
         .device_id = device,
         .event = event(momentary_switch_event(modifier_flag::left_option)),
-        .press_tracking = output_only_modifier_event{.output_press_id = child},
+        .press_tracking = press_tracking_data::make_output_only_modifier(child),
     });
 
     const auto flags = stage.make_input_modifier_flags(input);
@@ -656,7 +671,7 @@ void run_event_queue_test() {
 
     const entry modifier({
         .event = left_shift_event,
-        .press_tracking = output_only_modifier_event{},
+        .press_tracking = press_tracking_data::make_output_only_modifier(),
     });
     expect(entry::make_from_json(modifier.to_json()).get_output_only_modifier());
 

@@ -1009,11 +1009,15 @@ void run_manipulator_manager_test() {
     const event shift(momentary_switch_event{modifier_flag::left_shift});
     const event button(momentary_switch_event(pqrs::hid::usage_page::button,
                                               pqrs::hid::usage::button::button_1));
+    const auto sources = std::make_shared<const std::unordered_set<device_id>>(
+        std::unordered_set{device_id(1), device_id(2)});
     for (const auto& key : {shift, button}) {
-      const auto first = pipeline_output_state::make_key_output_press(key, {}, {});
-      const auto second = pipeline_output_state::make_key_output_press(key, {}, {});
+      const auto first = pipeline_output_state::make_key_output_press(key, {}, {}, sources);
+      const auto second = pipeline_output_state::make_key_output_press(key, {}, {}, {});
       expect(first.associated_press_id && second.associated_press_id &&
              first.associated_press_id != second.associated_press_id);
+      expect(first.tracking.get_source_devices() == sources);
+      expect(!second.tracking.get_source_devices());
     }
   };
 
@@ -1128,7 +1132,7 @@ void run_manipulator_manager_test() {
     output.emplace_back_entry({
         .device_id = device,
         .event = shift_event,
-        .press_tracking = output_only_modifier_event{std::make_shared<const output_press>()},
+        .press_tracking = press_tracking_data::make_output_only_modifier(std::make_shared<const output_press>()),
     });
     output.clear_events();
 

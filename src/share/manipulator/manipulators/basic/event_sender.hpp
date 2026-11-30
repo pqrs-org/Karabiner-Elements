@@ -98,6 +98,7 @@ struct pending_action_context final {
     return pipeline_output_state::with_key_down_output_modifiers(match, definitions, context, [&] {
       auto output_context = context;
       output_context.device_id = output_device_id;
+      output_context.source_devices = match.get_source_devices();
       return match.get_halted() ? pipeline_output_state::key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
     });
   };
@@ -121,7 +122,8 @@ inline void post_extra_output(
     return resolve_output_definitions(definitions, condition_context, queue.get_manipulator_environment(), match);
   };
   const auto post_events = [&](event_queue::queue& output) {
-    const auto context = pipeline_output_state::modifier_output_context::from_entry(input, delay, output);
+    auto context = pipeline_output_state::modifier_output_context::from_entry(input, delay, output);
+    context.source_devices = match.get_source_devices();
     pipeline_output_state::with_extra_output_modifiers(match, context, modifiers, [&] {
       if (match.get_halted()) {
         return;

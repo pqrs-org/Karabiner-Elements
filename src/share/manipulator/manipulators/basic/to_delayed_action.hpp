@@ -3,7 +3,6 @@
 #include "../../types.hpp"
 #include "event_sender.hpp"
 #include <pqrs/dispatcher.hpp>
-#include <unordered_set>
 #include <vector>
 
 namespace krbn::manipulator::manipulators::basic {
@@ -92,17 +91,10 @@ public:
       return;
     }
 
-    std::unordered_set<device_id> source_devices;
-    for (const auto& source : current_manipulated_original_event->get_from_events()) {
-      source_devices.insert(source.get_device_id());
-    }
-    pending_action_ = pending_action{
-        .context = {front_input_event,
-                    std::move(current_manipulated_original_event),
-                    output_event_queue,
-                    std::move(output_session)},
-        .source_devices = std::move(source_devices),
-    };
+    pending_action_.emplace(front_input_event,
+                            std::move(current_manipulated_original_event),
+                            output_event_queue,
+                            std::move(output_session));
 
     auto duration = pqrs::osx::chrono::make_absolute_time_duration(delay_milliseconds);
 
@@ -124,9 +116,12 @@ public:
   }
 
   void cancel_for_device(device_id device) {
-    // Keep the original sources after key_up removes them from the match.
-    // Ending input from any source discards both delayed-action branches.
-    if (pending_action_ && pending_action_->source_devices.contains(device)) {
+    if (!pending_action_) {
+      return;
+    }
+    // The snapshot also includes upstream sources and survives normal key_up.
+    const auto& sources = pending_action_->match->get_source_devices();
+    if (sources ? sources->contains(device) : pending_action_->input.get_device_id() == device) {
       delayed_action_task_.cancel();
       pending_action_.reset();
     }
@@ -151,30 +146,21 @@ public:
   }
 
 private:
-  struct pending_action final {
-    event_sender::pending_action_context<std::shared_ptr<pipeline_output_state::match>> context;
-    std::unordered_set<device_id> source_devices;
-  };
-
   void post_events(const to_event_definitions& events) {
-    auto pending = std::exchange(pending_action_, std::nullopt);
-    if (!pending) {
-      return;
-    }
-    const auto& action = pending->context;
-    if (!action.match || !action.match->get_output_device_id() || action.match->has_interrupted_source()) {
+    auto action = std::exchange(pending_action_, std::nullopt);
+    if (!action || !action->match || !action->match->get_output_device_id() || action->match->has_interrupted_source()) {
       return;
     }
 
-    if (auto queue = action.queue.lock()) {
+    if (auto queue = action->queue.lock()) {
       absolute_time_duration delay(0);
-      const auto condition_context = manipulator::conditions::make_device_and_state_condition_context(action.input);
+      const auto condition_context = manipulator::conditions::make_device_and_state_condition_context(action->input);
       event_sender::post_extra_output(
           events,
           condition_context,
-          *action.match,
-          action.session,
-          action.input,
+          *action->match,
+          action->session,
+          action->input,
           delay,
           *queue,
           pipeline_output_state::extra_output_modifiers::key_down_snapshot);
@@ -185,7 +171,7 @@ private:
 
   to_event_definitions to_if_invoked_;
   to_event_definitions to_if_canceled_;
-  std::optional<pending_action> pending_action_;
+  std::optional<event_sender::pending_action_context<std::shared_ptr<pipeline_output_state::match>>> pending_action_;
 
   // Construct after potentially throwing members; destruction requires detach.
   pqrs::dispatcher::extra::debounced_task delayed_action_task_{*this};

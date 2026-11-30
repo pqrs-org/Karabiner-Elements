@@ -2,6 +2,7 @@
 
 #include "event_queue.hpp"
 #include <pqrs/hash.hpp>
+#include <utility>
 
 namespace krbn::manipulator::manipulators {
 class from_event final {
@@ -10,16 +11,19 @@ public:
 
   from_event(device_id device_id,
              const event_queue::event& event,
-             const event_queue::output_press_id& output_press_id = {})
+             const event_queue::output_press_id& output_press_id = {},
+             event_queue::press_source_devices source_devices = {})
       : device_id_(device_id),
         event_(event),
-        output_press_id_(output_press_id) {
+        output_press_id_(output_press_id),
+        source_devices_(std::move(source_devices)) {
   }
 
   explicit from_event(const event_queue::entry& entry)
       : from_event(entry.get_device_id(),
                    entry.get_event(),
-                   entry.get_output_press_id()) {
+                   entry.get_output_press_id(),
+                   entry.get_press_tracking().get_source_devices()) {
   }
 
   [[nodiscard]] device_id get_device_id() const {
@@ -34,14 +38,23 @@ public:
     return output_press_id_;
   }
 
+  [[nodiscard]] const event_queue::press_source_devices& get_source_devices() const {
+    return source_devices_;
+  }
+
   // Generated presses can share the device and key code.
   // Include their identities so each key_up matches its own key_down.
-  bool operator==(const from_event&) const = default;
+  bool operator==(const from_event& other) const {
+    return device_id_ == other.device_id_ &&
+           event_ == other.event_ &&
+           output_press_id_ == other.output_press_id_;
+  }
 
 private:
   device_id device_id_{0};
   event_queue::event event_;
   event_queue::output_press_id output_press_id_;
+  event_queue::press_source_devices source_devices_;
 };
 } // namespace krbn::manipulator::manipulators
 

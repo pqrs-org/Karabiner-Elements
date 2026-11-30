@@ -35,7 +35,7 @@ public:
     bool interrupted{false};
     // A vk_none output explicitly requests a report for its accompanying modifiers.
     bool sync_hid_modifiers{false};
-    // Pairs key-downs with key-ups and carries modifier suppression state.
+    // Carries press identity, source devices, and modifier suppression state.
     // Keep this field last and add new fields above it.
     press_tracking_data press_tracking;
   };
@@ -90,7 +90,7 @@ public:
       }
 
       if (pqrs::json::find<bool>(json, "output_only_modifier").value_or(false)) {
-        result.press_tracking = output_only_modifier_event{};
+        result.press_tracking = press_tracking_data::make_output_only_modifier();
       }
 
       if (auto v = pqrs::json::find_json(json, "event")) {
@@ -172,12 +172,15 @@ public:
   }
 
   [[nodiscard]] bool get_output_only_modifier() const {
-    return std::holds_alternative<output_only_modifier_event>(parameters_.press_tracking) ||
-           is_deferred_modifier_press(get_output_press_id());
+    return get_press_tracking().is_output_only_modifier();
   }
 
   [[nodiscard]] const output_press_id& get_output_press_id() const {
-    return event_queue::get_output_press_id(parameters_.press_tracking);
+    return get_press_tracking().get_output_press_id();
+  }
+
+  [[nodiscard]] const press_tracking_data& get_press_tracking() const {
+    return parameters_.press_tracking;
   }
 
   [[nodiscard]] output_press_id get_associated_output_press_id() const {
@@ -185,7 +188,7 @@ public:
   }
 
   [[nodiscard]] const modifier_suppression_event* get_modifier_suppression() const {
-    return std::get_if<modifier_suppression_event>(&parameters_.press_tracking);
+    return get_press_tracking().get_modifier_suppression();
   }
 
   [[nodiscard]] const event& get_event() const {

@@ -217,8 +217,8 @@ public:
             if (auto press = input_presses.track(parameters.device_id,
                                                  parameters.event,
                                                  parameters.event_type)) {
-              if (auto* modifier = std::get_if<event_queue::output_only_modifier_event>(&parameters.press_tracking)) {
-                modifier->output_press_id = *press;
+              if (parameters.press_tracking.is_output_only_modifier()) {
+                parameters.press_tracking = event_queue::press_tracking_data::make_output_only_modifier(*press);
               } else {
                 parameters.press_tracking = *press;
               }
