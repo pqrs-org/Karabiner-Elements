@@ -1,0 +1,176 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "simultaneous": [{ "key_code": "a" }, { "key_code": "b" }] },
+                "to_delayed_action": {
+                    "to_if_invoked": [{ "key_code": "c" }],
+                    "to_if_canceled": [{ "key_code": "d" }]
+                }
+            }
+        ]
+    ],
+    "001-events": [
+        // An unrelated disconnection leaves the delayed action pending.
+        {
+            "device_id": 1,
+            "event": {"momentary_switch_event": {"key_code": "a"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"momentary_switch_event": {"key_code": "b"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 115},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"momentary_switch_event": {"key_code": "a"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 130},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"momentary_switch_event": {"key_code": "b"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 135},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 3,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 180},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 750},
+        // Disconnect the second source device after both keys have been released.
+        {
+            "device_id": 1,
+            "event": {"momentary_switch_event": {"key_code": "a"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 900},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": {"momentary_switch_event": {"key_code": "b"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 915},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"momentary_switch_event": {"key_code": "a"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 930},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"momentary_switch_event": {"key_code": "b"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 935},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 980},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 1550},
+        // Disconnect that device again with its key pressed first.
+        {
+            "device_id": 2,
+            "event": {"momentary_switch_event": {"key_code": "b"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 1700},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"momentary_switch_event": {"key_code": "a"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 1715},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"momentary_switch_event": {"key_code": "a"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 1730},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"momentary_switch_event": {"key_code": "b"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 1735},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": {"type": "device_ungrabbed"},
+            "event_time_stamp": {"time_stamp": 1780},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 2350},
+        // Start Secure Event Input after the CGEventTap source was pressed second.
+        {
+            "device_id": 1,
+            "event": {"momentary_switch_event": {"key_code": "a"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 2500},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"momentary_switch_event": {"key_code": "b"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 2515},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"momentary_switch_event": {"key_code": "a"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 2530},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": {"momentary_switch_event": {"key_code": "b"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 2535},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 2580},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 3150},
+        // Start Secure Event Input again with the CGEventTap source pressed first.
+        {
+            "device_id": 0,
+            "event": {"momentary_switch_event": {"key_code": "b"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 3300},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"momentary_switch_event": {"key_code": "a"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 3315},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"momentary_switch_event": {"key_code": "a"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 3330},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": {"momentary_switch_event": {"key_code": "b"}, "type": "momentary_switch_event"},
+            "event_time_stamp": {"time_stamp": 3335},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 3380},
+            "event_type": "single"
+        },
+        {"action": "invoke_dispatcher", "time_stamp": 3950}
+    ]
+}
