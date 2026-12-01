@@ -6,7 +6,6 @@
 #include "manipulators/basic/simultaneous_options.hpp"
 #include "manipulators/from_event.hpp"
 #include <algorithm>
-#include <cstdlib>
 #include <functional>
 #include <map>
 #include <memory>
@@ -557,26 +556,7 @@ public:
       }
 
       const auto& current_modifiers = context_.queue.get_output_modifier_flag_manager();
-      const auto caps_lock = modifier_flag::caps_lock;
-      const auto caps_lock_count = current_modifiers.caps_lock_matching_count();
-      auto scoped_flags = flags_;
-      // Replay Caps Lock with balanced matching changes, independently of LED
-      // or sticky state. Leave Caps Lock out of the generic snapshot changes.
-      if (caps_lock_count > 0) {
-        scoped_flags.insert(caps_lock);
-      } else {
-        scoped_flags.erase(caps_lock);
-      }
-
-      auto apply = current_modifiers.make_modifier_flag_changes(scoped_flags);
-
-      const auto delta = flags_.contains(caps_lock) ? std::max(0, 1 - caps_lock_count)
-                                                    : -std::max(0, caps_lock_count);
-      using type = modifier_flag_manager::active_modifier_flag::type;
-      for (int i = 0; i < std::abs(delta); ++i) {
-        apply.emplace_back(delta > 0 ? type::increase : type::decrease, caps_lock, device_id(0));
-      }
-      for (const auto& flag : apply) {
+      for (const auto& flag : current_modifiers.make_modifier_snapshot_changes(flags_)) {
         const auto tracking = make_snapshot_tracking(flag);
         post_change(flag, tracking);
         restore_.emplace_back(
@@ -594,8 +574,8 @@ public:
       }
     }
 
-    [[nodiscard]] const std::unordered_set<modifier_flag>& get_flags() const {
-      return flags_;
+    [[nodiscard]] bool contains(modifier_flag modifier) const {
+      return flags_.contains(modifier);
     }
 
   private:
@@ -751,7 +731,7 @@ private:
                                                 const scoped_modifier_snapshot& snapshot) {
     // Balance the replayed modifier state without updating live suppressions.
     for (auto modifier : output.mandatory_modifiers) {
-      if (snapshot.get_flags().contains(modifier)) {
+      if (snapshot.contains(modifier)) {
         post_modifier(momentary_switch_event(modifier),
                       type,
                       context,

@@ -1,7 +1,9 @@
 #pragma once
 
 #include "types.hpp"
+#include <algorithm>
 #include <array>
+#include <cstdlib>
 #include <thread>
 #include <unordered_set>
 #include <vector>
@@ -100,21 +102,6 @@ public:
     return is_pressed_for_hid(modifier_flag::caps_lock);
   }
 
-  [[nodiscard]] int caps_lock_matching_count() const {
-    // A lit LED contributes one press. Matching changes can consume that
-    // press or supply additional Caps Lock presses without altering HID.
-    // A mandatory suppression lasts until the rule restores it, even if the
-    // LED turns off first. Its -1 can then cancel a new +1 from to.modifiers
-    // in the same matching state.
-    int count = is_caps_lock_pressed_for_hid() ? 1 : 0;
-    for (const auto& flag : active_modifier_flags_) {
-      if (flag.caps_lock_matching_override()) {
-        count += flag.get_count();
-      }
-    }
-    return count;
-  }
-
   [[nodiscard]] const std::vector<active_modifier_flag>& get_active_modifier_flags() const {
     return active_modifier_flags_;
   }
@@ -179,7 +166,10 @@ public:
   std::unordered_set<modifier_flag> make_modifier_flags() const {
     std::unordered_set<modifier_flag> modifier_flags;
 
-    for (auto m : modifier_flags_in_order_) {
+    if (is_pressed(modifier_flag::caps_lock)) {
+      modifier_flags.insert(modifier_flag::caps_lock);
+    }
+    for (auto m : regular_modifier_flags_) {
       if (is_pressed(m)) {
         modifier_flags.insert(m);
       }
@@ -188,13 +178,13 @@ public:
     return modifier_flags;
   }
 
-  [[nodiscard]] std::vector<active_modifier_flag> make_modifier_flag_changes(
+  [[nodiscard]] std::vector<active_modifier_flag> make_modifier_snapshot_changes(
       const std::unordered_set<modifier_flag>& desired_flags) const {
     modifier_flag_manager simulated;
     simulated.active_modifier_flags_ = active_modifier_flags_;
     std::vector<active_modifier_flag> changes;
 
-    for (auto modifier : modifier_flags_in_order_) {
+    for (auto modifier : regular_modifier_flags_) {
       if (desired_flags.contains(modifier)) {
         // An increase can balance a negative count before the modifier becomes pressed.
         while (!simulated.is_pressed(modifier)) {
@@ -210,12 +200,21 @@ public:
       }
     }
 
+    // Replay Caps Lock through matching counts so the LED and sticky state
+    // used by HID remain intact. Post these changes after the other modifiers.
+    const auto caps_lock = modifier_flag::caps_lock;
+    const auto count = caps_lock_matching_count();
+    const auto delta = desired_flags.contains(caps_lock) ? std::max(0, 1 - count) : -std::max(0, count);
+    const auto type = delta > 0 ? active_modifier_flag::type::increase : active_modifier_flag::type::decrease;
+    for (int i = 0; i < std::abs(delta); ++i) {
+      changes.emplace_back(type, caps_lock, device_id(0));
+    }
+
     return changes;
   }
 
 private:
-  static constexpr std::array modifier_flags_in_order_{
-      modifier_flag::caps_lock,
+  static constexpr std::array regular_modifier_flags_{
       modifier_flag::left_control,
       modifier_flag::left_shift,
       modifier_flag::left_option,
@@ -226,6 +225,21 @@ private:
       modifier_flag::right_command,
       modifier_flag::fn,
   };
+
+  [[nodiscard]] int caps_lock_matching_count() const {
+    // A lit LED contributes one press. Matching changes can consume that
+    // press or supply additional Caps Lock presses without altering HID.
+    // A mandatory suppression lasts until the rule restores it, even if the
+    // LED turns off first. Its -1 can then cancel a new +1 from to.modifiers
+    // in the same matching state.
+    int count = is_caps_lock_pressed_for_hid() ? 1 : 0;
+    for (const auto& flag : active_modifier_flags_) {
+      if (flag.caps_lock_matching_override()) {
+        count += flag.get_count();
+      }
+    }
+    return count;
+  }
 
   [[nodiscard]] bool is_pressed_for_hid(modifier_flag modifier_flag) const {
     int count = 0;
