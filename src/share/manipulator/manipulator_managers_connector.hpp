@@ -189,16 +189,17 @@ public:
                        });
   }
 
+  // Call on the pipeline dispatcher before queueing the device lifecycle event.
+  [[nodiscard]] event_queue::event prepare_device_ungrabbed(device_id device) const {
+    std::lock_guard<std::mutex> lock(connections_mutex_);
+    stop_action_timers_for_device(device);
+    return event_queue::event::make_device_ungrabbed_event();
+  }
+
   // Call on the pipeline dispatcher, which owns the queues and delayed actions.
   [[nodiscard]] event_queue::event prepare_cgeventtap_fallback_secure_input_started(device_id device) const {
     std::lock_guard<std::mutex> lock(connections_mutex_);
-    // Stop timers as soon as the notification arrives. An earlier queued
-    // key_down can still run to_delayed_action.to_if_canceled.
-    for (const auto& connection : connections_) {
-      if (auto manager = connection.get_weak_manipulator_manager().lock()) {
-        manager->stop_action_timers_for_device(device);
-      }
-    }
+    stop_action_timers_for_device(device);
     const bool has_pending_input = std::ranges::any_of(connections_, [device](const auto& connection) {
       return connection.has_input_to_interrupt(device);
     });
@@ -222,6 +223,15 @@ public:
   }
 
 private:
+  void stop_action_timers_for_device(device_id device) const {
+    // An earlier queued key_down can still run to_delayed_action.to_if_canceled.
+    for (const auto& connection : connections_) {
+      if (auto manager = connection.get_weak_manipulator_manager().lock()) {
+        manager->stop_action_timers_for_device(device);
+      }
+    }
+  }
+
   std::vector<connection> connections_;
   mutable std::mutex connections_mutex_;
 };

@@ -470,7 +470,7 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_2_result.json"
     },
     {
-        "description": "disconnecting the source device discards a pending delayed action after key_up",
+        "description": "disconnecting the source device stops the timer while earlier input can still cancel the delayed action",
         "input_event_queue": "json/test_cases/to_delayed_action_device_ungrabbed_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_device_ungrabbed_result.json"
     },

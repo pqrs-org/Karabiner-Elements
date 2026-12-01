@@ -851,11 +851,10 @@ private:
   }
 
   void post_device_ungrabbed_event(device_id device_id) {
-    auto event = event_queue::event::make_device_ungrabbed_event();
     event_queue::entry entry({
         .device_id = device_id,
         .event_time_stamp = event_queue::event_time_stamp(pqrs::osx::chrono::mach_absolute_time_point()),
-        .event = event,
+        .event = manipulator_managers_connector_.prepare_device_ungrabbed(device_id),
         .event_type = event_type::single,
         .state = event_queue::state::virtual_event,
     });

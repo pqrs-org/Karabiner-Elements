@@ -213,6 +213,7 @@ public:
             auto parameters = event_queue::entry::make_parameters_from_json(j);
             if (parameters.event.get_type() == event_queue::event::type::device_ungrabbed) {
               input_presses.erase_device(parameters.device_id);
+              parameters.event = connector->prepare_device_ungrabbed(parameters.device_id);
             }
             if (auto press = input_presses.track(parameters.device_id,
                                                  parameters.event,
