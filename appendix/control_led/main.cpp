@@ -1,5 +1,5 @@
 #include "dispatcher_utility.hpp"
-#include "hid_keyboard_caps_lock_led_state_manager.hpp"
+#include "hid_keyboard_led_state_manager.hpp"
 #include "iokit_utility.hpp"
 #include "run_loop_thread_utility.hpp"
 #include "termination_signal_monitor.hpp"
@@ -36,11 +36,11 @@ public:
           return;
         }
 
-        pqrs::not_null_shared_ptr_t<krbn::hid_keyboard_caps_lock_led_state_manager> manager =
-            std::make_shared<krbn::hid_keyboard_caps_lock_led_state_manager>(*device_ptr);
-        caps_lock_led_state_managers_.insert_or_assign(registry_entry_id, manager);
+        pqrs::not_null_shared_ptr_t<krbn::hid_keyboard_led_state_manager> manager =
+            std::make_shared<krbn::hid_keyboard_led_state_manager>(*device_ptr);
+        led_state_managers_.insert_or_assign(registry_entry_id, manager);
 
-        manager->set_state(led_state);
+        manager->set_state(krbn::led_type::caps_lock, led_state);
 
         manager->async_start();
       }
@@ -50,7 +50,7 @@ public:
       krbn::logger::get_logger()->info("registry_entry_id:{0} is terminated.",
                                        type_safe::get(registry_entry_id));
 
-      caps_lock_led_state_managers_.erase(registry_entry_id);
+      led_state_managers_.erase(registry_entry_id);
     });
 
     hid_manager_->async_start();
@@ -64,7 +64,7 @@ public:
 
 private:
   std::unique_ptr<pqrs::osx::iokit_hid_manager> hid_manager_;
-  std::unordered_map<pqrs::osx::iokit_registry_entry_id::value_t, pqrs::not_null_shared_ptr_t<krbn::hid_keyboard_caps_lock_led_state_manager>> caps_lock_led_state_managers_;
+  std::unordered_map<pqrs::osx::iokit_registry_entry_id::value_t, pqrs::not_null_shared_ptr_t<krbn::hid_keyboard_led_state_manager>> led_state_managers_;
 };
 
 auto global_wait = pqrs::make_thread_wait();

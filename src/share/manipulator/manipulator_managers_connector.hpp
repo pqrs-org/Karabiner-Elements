@@ -90,9 +90,9 @@ public:
       return false;
     }
 
-    [[nodiscard]] bool uses_caps_lock_led_override() const {
+    [[nodiscard]] bool uses_led_override(led_type type) const {
       if (auto manipulator_manager = weak_manipulator_manager_.lock()) {
-        return manipulator_manager->uses_caps_lock_led_override();
+        return manipulator_manager->uses_led_override(type);
       }
       return false;
     }
@@ -202,13 +202,13 @@ public:
                        });
   }
 
-  [[nodiscard]] bool uses_caps_lock_led_override() const {
+  [[nodiscard]] bool uses_led_override(led_type type) const {
     std::lock_guard<std::mutex> lock(connections_mutex_);
 
     return std::any_of(std::begin(connections_),
                        std::end(connections_),
-                       [](auto& c) {
-                         return c.uses_caps_lock_led_override();
+                       [type](auto& c) {
+                         return c.uses_led_override(type);
                        });
   }
 

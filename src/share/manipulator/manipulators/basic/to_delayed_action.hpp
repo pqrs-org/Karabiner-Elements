@@ -137,10 +137,10 @@ public:
         to_if_canceled_);
   }
 
-  [[nodiscard]] bool uses_caps_lock_led_override() const {
+  [[nodiscard]] bool uses_led_override(led_type type) const {
     return manipulator::any_event_definition_matches(
-        [](const auto& definition) {
-          return definition.uses_caps_lock_led_override();
+        [type](const auto& definition) {
+          return definition.uses_led_override(type);
         },
         to_if_invoked_,
         to_if_canceled_);

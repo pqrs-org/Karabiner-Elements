@@ -582,7 +582,7 @@ void run_manipulator_manager_test() {
         std::make_shared<manipulator::manipulators::post_event_to_virtual_devices::post_event_to_virtual_devices>(
             std::weak_ptr<console_user_server_peer>(),
             std::weak_ptr<notification_message_manager>(),
-            std::weak_ptr<caps_lock_led_override_manager>()));
+            std::weak_ptr<led_override_manager>()));
     queues.push_back(std::make_shared<queue>());
     connector.emplace_back_connection(virtual_devices_manager, queues.back());
 
@@ -1465,17 +1465,19 @@ void run_manipulator_manager_test() {
     }
   };
 
-  "uses_caps_lock_led_override"_test = [] {
+  "uses_led_override"_test = [] {
     for (const auto& test : krbn::unit_testing::json_helper::load_jsonc("json/uses_caps_lock_led_override.jsonc")) {
       auto parameters = std::make_shared<krbn::core_configuration::details::complex_modifications_parameters>();
       auto m = krbn::manipulator::manipulator_factory::make_manipulator(test.at("input"), parameters);
       krbn::manipulator::manipulator_manager manager;
       manager.push_back_manipulator(m);
 
-      expect(manager.uses_caps_lock_led_override() == test.at("expected").get<bool>()) << test;
+      expect(manager.uses_led_override(krbn::led_type::caps_lock) == test.at("expected").get<bool>()) << test;
+      expect(!manager.uses_led_override(krbn::led_type::num_lock));
+      expect(!manager.uses_led_override(krbn::led_type::scroll_lock));
 
       manager.invalidate_manipulators();
-      expect(!manager.uses_caps_lock_led_override());
+      expect(!manager.uses_led_override(krbn::led_type::caps_lock));
     }
   };
 }

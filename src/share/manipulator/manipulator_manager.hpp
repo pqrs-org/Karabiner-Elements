@@ -252,16 +252,16 @@ public:
                        });
   }
 
-  [[nodiscard]] bool uses_caps_lock_led_override() const {
+  [[nodiscard]] bool uses_led_override(led_type type) const {
     std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 
     // Unlike `needs_virtual_hid_pointing`, only the current configuration may control the LED.
     // Exclude invalid manipulators so that their delayed actions cannot keep an old override active.
     return std::any_of(std::begin(manipulator_store_->manipulators),
                        std::end(manipulator_store_->manipulators),
-                       [](auto& m) {
+                       [type](auto& m) {
                          return m->get_validity() == validity::valid &&
-                                m->uses_caps_lock_led_override();
+                                m->uses_led_override(type);
                        });
   }
 
