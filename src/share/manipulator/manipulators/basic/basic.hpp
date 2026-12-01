@@ -252,23 +252,28 @@ private:
       absolute_time_point now,
       pipeline_output_state& output_state,
       const std::shared_ptr<const pipeline_output_state::session>& session) {
-    const auto condition_context = conditions::make_device_and_state_condition_context(input);
+    const bool matches_from = validity_ == validity::valid && from_event_definition::test_event(input.get_event(), from_);
+    const auto replacement_owner = to_if_other_key_pressed_
+                                       ? output_state.find_replacement_owner(*this)
+                                       : std::nullopt;
+    if (!matches_from && !replacement_owner) {
+      return manipulate_result::passed;
+    }
+
     auto modifier_flags = output->make_input_modifier_flags(input);
     auto modifier_snapshot =
-        !to_if_alone_.empty() || to_delayed_action_
+        matches_from && (!to_if_alone_.empty() || to_delayed_action_)
             ? pipeline_output_state::capture_modifier_snapshot(*output, modifier_flags.for_matching, &input)
             : pipeline_output_state::modifier_snapshot{};
 
-    if (to_if_other_key_pressed_) {
-      if (auto owner = output_state.find_replacement_owner(*this)) {
-        const auto cancellation = to_if_other_key_pressed_->handle_other_key_pressed(*owner, input, modifier_flags, *output, session);
-        if (cancellation == pipeline_output_state::to_if_alone_cancellation::required && session) {
-          session->cancel_to_if_alone(input);
-        }
+    if (replacement_owner) {
+      const auto cancellation = to_if_other_key_pressed_->handle_other_key_pressed(*replacement_owner, input, modifier_flags, *output, session);
+      if (cancellation == pipeline_output_state::to_if_alone_cancellation::required && session) {
+        session->cancel_to_if_alone(input);
       }
     }
 
-    if (validity_ == validity::invalid || !from_event_definition::test_event(input.get_event(), from_)) {
+    if (!matches_from) {
       return manipulate_result::passed;
     }
 
@@ -279,6 +284,7 @@ private:
     if (auto value = from_.get_event_integer_value(); value && value != input.get_event_integer_value()) {
       return manipulate_result::passed;
     }
+    const auto condition_context = conditions::make_device_and_state_condition_context(input);
     if (!condition_manager_.is_fulfilled(condition_context, output->get_manipulator_environment())) {
       return manipulate_result::passed;
     }
