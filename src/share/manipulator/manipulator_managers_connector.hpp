@@ -7,6 +7,7 @@
 #include "manipulator/manipulator_manager.hpp"
 #include <mutex>
 #include <pqrs/gsl.hpp>
+#include <unordered_set>
 
 namespace krbn::manipulator {
 class manipulator_managers_connector final {
@@ -33,7 +34,8 @@ public:
 
     void manipulate(absolute_time_point now,
                     pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration,
-                    std::shared_ptr<const pipeline_output_state::session> output_session) const {
+                    std::shared_ptr<const pipeline_output_state::session> output_session,
+                    std::unordered_set<device_id>& queued_interruptions) const {
       if (auto manipulator_manager = weak_manipulator_manager_.lock()) {
         while (true) {
           auto processed = manipulator_manager->manipulate(weak_input_event_queue_,
@@ -44,6 +46,24 @@ public:
           if (!processed) {
             break;
           }
+        }
+
+        if (auto queue = weak_input_event_queue_.lock()) {
+          using event = event_queue::event;
+          for (const auto& entry : queue->get_entries()) {
+            const auto type = entry.get_event().get_type();
+            if ((type == event::type::device_ungrabbed ||
+                 type == event::type::cgeventtap_fallback_secure_input_started) &&
+                entry.get_validity() == validity::valid) {
+              queued_interruptions.insert(entry.get_device_id());
+            }
+          }
+        }
+        // A queued press can start an action timer after the interruption was
+        // prepared. Stop timers in this stage and downstream while the
+        // interruption waits behind earlier input.
+        for (auto device : queued_interruptions) {
+          manipulator_manager->stop_action_timers_for_device(device);
         }
       }
     }
@@ -138,6 +158,7 @@ public:
 
     std::vector<pipeline_output_state::session::stage> stages;
     stages.reserve(connections_.size());
+    std::unordered_set<device_id> queued_interruptions;
     for (const auto& connection : connections_) {
       pipeline_output_state::session::stage stage{
           .output_queue = connection.get_weak_output_event_queue(),
@@ -149,7 +170,8 @@ public:
 
       connection.manipulate(now,
                             core_configuration,
-                            std::make_shared<pipeline_output_state::session>(stages));
+                            std::make_shared<pipeline_output_state::session>(stages),
+                            queued_interruptions);
     }
   }
 

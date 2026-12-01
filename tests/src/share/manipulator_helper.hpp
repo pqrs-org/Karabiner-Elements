@@ -65,6 +65,9 @@ public:
 
         for (const auto& j : stage.get_ref<const nlohmann::json::array_t&>()) {
           auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+          if (auto values = pqrs::json::find_json(j, "parameters")) {
+            parameters->update(values->value(), core_configuration::error_handling::loose);
+          }
           auto m = manipulator::manipulator_factory::make_manipulator(j,
                                                                       parameters);
 

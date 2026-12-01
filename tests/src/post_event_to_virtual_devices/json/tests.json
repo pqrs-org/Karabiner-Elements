@@ -475,6 +475,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_device_ungrabbed_result.json"
     },
     {
+        "description": "a queued disconnect stops timers started by an earlier queued press",
+        "input_event_queue": "json/test_cases/action_timers_queued_device_ungrabbed_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/action_timers_queued_device_ungrabbed_result.json"
+    },
+    {
         "description": "Secure Event Input cancels pending remapped CGEventTap actions and preserves HID actions",
         "input_event_queue": "json/test_cases/to_delayed_action_secure_input_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_secure_input_result.json"
