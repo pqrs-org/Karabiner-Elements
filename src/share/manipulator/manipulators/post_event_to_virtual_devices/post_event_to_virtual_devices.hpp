@@ -260,8 +260,8 @@ public:
     return false;
   }
 
-  [[nodiscard]] bool has_input_to_interrupt(device_id device) const override {
-    return key_event_dispatcher_.has_lazy_modifier_release_for_device(device);
+  [[nodiscard]] bool has_input_to_interrupt(device_id device, const event_queue::queue& output) const override {
+    return key_event_dispatcher_.has_lazy_modifier_release_for_device(device, output.get_output_modifier_flag_manager());
   }
 
   void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& input,

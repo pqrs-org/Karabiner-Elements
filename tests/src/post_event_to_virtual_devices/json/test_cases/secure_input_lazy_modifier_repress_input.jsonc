@@ -1,0 +1,205 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "left_shift", "lazy": true }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "s", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "left_shift", "lazy": true }]
+            },
+            {
+                "type": "basic",
+                "from": {
+                    "simultaneous": [{ "key_code": "x" }, { "key_code": "y" }],
+                    "modifiers": { "optional": ["any"] }
+                },
+                "to": [{ "key_code": "z", "repeat": false }]
+            }
+        ]
+    ],
+    "001-events": [
+        // The HID device's lazy Shift press and release never reach HID.
+        // Secure Event Input still has to release the CGEventTap Shift report.
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 10},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 20},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 40},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "s"}},
+            "event_time_stamp": {"time_stamp": 50},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "s"}},
+            "event_time_stamp": {"time_stamp": 60},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 70},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 80},
+            "event_type": "key_up"
+        },
+        // D synchronizes Shift while the HID device holds it. Its later lazy release
+        // is independent of CGEventTap and waits for the HID device's all-released event.
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 100},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 120},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 140},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "s"}},
+            "event_time_stamp": {"time_stamp": 150},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 160},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "d"}},
+            "event_time_stamp": {"time_stamp": 170},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "s"}},
+            "event_time_stamp": {"time_stamp": 180},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 190},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 200},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "device_keys_and_pointing_buttons_are_released"},
+            "event_time_stamp": {"time_stamp": 210},
+            "event_type": "single"
+        },
+        // A live HID Shift press also keeps Secure Event Input from ending the X+Y wait.
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 240},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 250},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "b"}},
+            "event_time_stamp": {"time_stamp": 260},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
+            "event_time_stamp": {"time_stamp": 270},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "s"}},
+            "event_time_stamp": {"time_stamp": 280},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
+            "event_time_stamp": {"time_stamp": 290},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": {"type": "cgeventtap_fallback_secure_input_started"},
+            "event_time_stamp": {"time_stamp": 300},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "y"}},
+            "event_time_stamp": {"time_stamp": 310},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "s"}},
+            "event_time_stamp": {"time_stamp": 320},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "x"}},
+            "event_time_stamp": {"time_stamp": 330},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "y"}},
+            "event_time_stamp": {"time_stamp": 340},
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "device_keys_and_pointing_buttons_are_released"},
+            "event_time_stamp": {"time_stamp": 350},
+            "event_type": "single"
+        }
+    ]
+}

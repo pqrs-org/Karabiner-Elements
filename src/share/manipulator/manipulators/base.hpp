@@ -40,7 +40,7 @@ public:
   virtual void stop_action_timers_for_device(device_id) {
   }
 
-  [[nodiscard]] virtual bool has_input_to_interrupt(device_id) const {
+  [[nodiscard]] virtual bool has_input_to_interrupt(device_id, const event_queue::queue&) const {
     return false;
   }
 

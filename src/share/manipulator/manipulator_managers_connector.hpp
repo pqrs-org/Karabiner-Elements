@@ -107,7 +107,8 @@ public:
     }
 
     [[nodiscard]] bool has_input_to_interrupt(device_id device) const {
-      if (auto manager = weak_manipulator_manager_.lock(); manager && manager->has_input_to_interrupt(device)) {
+      const auto output = weak_output_event_queue_.lock();
+      if (auto manager = weak_manipulator_manager_.lock(); manager && manager->has_input_to_interrupt(device, output.get())) {
         return true;
       }
       if (auto queue = weak_input_event_queue_.lock()) {

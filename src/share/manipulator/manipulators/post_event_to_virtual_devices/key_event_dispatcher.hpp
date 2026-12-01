@@ -30,7 +30,8 @@ public:
   void dispatch_key_up_event(const event_queue::entry& entry,
                              queue& queue,
                              absolute_time_point time_stamp) {
-    if (std::erase(pressed_keys_, from_event(entry)) && !key_event_exists(entry.get_event())) {
+    if (std::erase(pressed_keys_, from_event(entry)) &&
+        !key_event_exists(entry.get_event())) {
       enqueue_key_event(entry.get_event().get_if<momentary_switch_event>()->get_usage_pair(),
                         event_type::key_up,
                         queue,
@@ -69,6 +70,8 @@ public:
          }) {
       const bool pressed = modifier_flag_manager.is_pressed(modifier);
       if (pressed == pressed_modifier_flags_.contains(modifier)) {
+        // A sync also acknowledges the current modifier when no report is needed.
+        lazy_modifier_releases_.erase(modifier);
         continue;
       }
       dispatch_regular_modifier(modifier, pressed, queue, time_stamp);
@@ -80,7 +83,8 @@ public:
                                              const modifier_flag_manager& modifier_flags,
                                              queue& queue,
                                              absolute_time_point time_stamp) {
-    if (pressed_modifier_flags_.contains(modifier) && !modifier_flags.is_pressed(modifier)) {
+    if (pressed_modifier_flags_.contains(modifier) &&
+        !modifier_flags.is_pressed(modifier)) {
       dispatch_regular_modifier(modifier, false, queue, time_stamp);
     }
   }
@@ -88,11 +92,13 @@ public:
   void update_lazy_modifier_release(modifier_flag modifier,
                                     const modifier_flag_manager& modifier_flags,
                                     const event_queue::entry& entry) {
-    if (modifier_flags.is_pressed(modifier)) {
-      lazy_modifier_releases_.erase(modifier);
-    } else if (entry.get_lazy() && entry.get_event_type() == event_type::key_up &&
-               entry.get_output_press_id() && !entry.get_modifier_suppression() &&
-               pressed_modifier_flags_.contains(modifier)) {
+    // Keep pending releases through a lazy re-press which may end before HID sync.
+    if (!modifier_flags.is_pressed(modifier) &&
+        entry.get_lazy() &&
+        entry.get_event_type() == event_type::key_up &&
+        entry.get_output_press_id() &&
+        !entry.get_modifier_suppression() &&
+        pressed_modifier_flags_.contains(modifier)) {
       // A temporary suppression can make the logical modifier inactive
       // before its source key is released.
       auto& devices = lazy_modifier_releases_[modifier];
@@ -104,9 +110,11 @@ public:
     }
   }
 
-  [[nodiscard]] bool has_lazy_modifier_release_for_device(device_id device) const {
-    return std::ranges::any_of(lazy_modifier_releases_, [device](const auto& release) {
-      return release.second.contains(device);
+  [[nodiscard]] bool has_lazy_modifier_release_for_device(device_id device,
+                                                          const modifier_flag_manager& modifier_flags) const {
+    return std::ranges::any_of(lazy_modifier_releases_, [&](const auto& release) {
+      return release.second.contains(device) &&
+             !modifier_flags.is_pressed(release.first);
     });
   }
 
@@ -115,8 +123,13 @@ public:
                                                   queue& queue,
                                                   absolute_time_point time_stamp) {
     for (auto it = lazy_modifier_releases_.begin(); it != lazy_modifier_releases_.end();) {
-      const auto& [modifier, devices] = *it++;
-      if (devices.contains(device)) {
+      auto current = it++;
+      const auto modifier = current->first;
+      auto& devices = current->second;
+      if (devices.erase(device)) {
+        if (devices.empty()) {
+          lazy_modifier_releases_.erase(current);
+        }
         dispatch_interrupted_modifier_release(modifier, modifier_flags, queue, time_stamp);
       }
     }

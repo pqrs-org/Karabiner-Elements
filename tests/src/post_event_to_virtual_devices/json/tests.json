@@ -20,6 +20,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/secure_input_lazy_modifier_release_result.json"
     },
     {
+        "description": "an unsynchronized modifier re-press preserves the pending CGEventTap release",
+        "input_event_queue": "json/test_cases/secure_input_lazy_modifier_repress_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/secure_input_lazy_modifier_repress_result.json"
+    },
+    {
         "description": "restoring a mandatory modifier does not start a second downstream remap",
         "input_event_queue": "json/test_cases/regular_modifier_suppression_remap_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/regular_modifier_suppression_remap_result.json"

@@ -197,12 +197,12 @@ public:
     return manipulator_store_->manipulators.size();
   }
 
-  [[nodiscard]] bool has_input_to_interrupt(device_id device) const {
+  [[nodiscard]] bool has_input_to_interrupt(device_id device, const event_queue::queue* output) const {
     std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
     return manipulator_store_->output_state.has_active_sources_from_device(device) ||
-           std::ranges::any_of(manipulator_store_->manipulators, [device](const auto& manipulator) {
-             return manipulator->has_input_to_interrupt(device);
-           });
+           (output && std::ranges::any_of(manipulator_store_->manipulators, [&](const auto& manipulator) {
+              return manipulator->has_input_to_interrupt(device, *output);
+            }));
   }
 
   void stop_action_timers_for_device(device_id device) {
