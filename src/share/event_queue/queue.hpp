@@ -214,10 +214,10 @@ public:
   }
 
   [[nodiscard]] bool is_deferred_modifier_release_suspended(
-      const output_press_origin& origin,
+      device_id device,
       const output_press_id& id,
       const modifier_suppression_id& suppression_id) const {
-    return modifier_state_manager_.is_deferred_modifier_release_suspended(origin,
+    return modifier_state_manager_.is_deferred_modifier_release_suspended(device,
                                                                           id,
                                                                           suppression_id);
   }

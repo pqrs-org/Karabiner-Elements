@@ -234,8 +234,14 @@ public:
 
 private:
   struct regular_modifier_suppression final {
+    modifier_flag modifier;
     krbn::device_id device_id;
     event_queue::modifier_suppression_event event;
+
+    void post(event_type type, modifier_output_context context) const {
+      context.device_id = device_id;
+      post_modifier(momentary_switch_event(modifier), type, context, event);
+    }
   };
 
   [[nodiscard]] static std::optional<regular_modifier_suppression> make_regular_modifier_suppression(
@@ -247,6 +253,7 @@ private:
 
     const auto press = context.queue.find_regular_modifier_press(modifier, context.device_id);
     return regular_modifier_suppression{
+        .modifier = modifier,
         .device_id = press ? press->origin.device_id : context.device_id,
         .event = {
             .output_press_id = press ? press->origin.output_press_id : nullptr,
@@ -255,21 +262,12 @@ private:
     };
   }
 
-  static void post_regular_modifier_change(modifier_flag modifier,
-                                           event_type type,
-                                           const modifier_output_context& context,
-                                           const regular_modifier_suppression& suppression) {
-    auto source_context = context;
-    source_context.device_id = suppression.device_id;
-    post_modifier(momentary_switch_event(modifier), type, source_context, suppression.event);
-  }
-
 public:
   template <typename Post>
   static void with_suppressed_regular_modifiers(const std::unordered_set<modifier_flag>& modifiers,
                                                 const modifier_output_context& context,
                                                 Post post) {
-    std::vector<std::pair<modifier_flag, regular_modifier_suppression>> suppressed;
+    std::vector<regular_modifier_suppression> suppressed;
     const auto& effective = context.queue.get_output_modifier_flag_manager();
 
     for (auto modifier : modifiers) {
@@ -277,13 +275,13 @@ public:
         continue;
       }
       if (auto suppression = make_regular_modifier_suppression(modifier, context)) {
-        post_regular_modifier_change(modifier, event_type::key_up, context, *suppression);
-        suppressed.emplace_back(modifier, std::move(*suppression));
+        suppression->post(event_type::key_up, context);
+        suppressed.push_back(std::move(*suppression));
       }
     }
     post();
-    for (const auto& [modifier, suppression] : suppressed) {
-      post_regular_modifier_change(modifier, event_type::key_down, context, suppression);
+    for (const auto& suppression : suppressed) {
+      suppression.post(event_type::key_down, context);
     }
   }
 
@@ -325,6 +323,20 @@ private:
       std::optional<regular_modifier_suppression> regular;
       std::unordered_map<event_queue::output_press_id, event_queue::modifier_suppression_id> releases;
       std::vector<event_queue::press_tracking_data> untracked_presses;
+
+      [[nodiscard]] bool empty() const {
+        return !regular && releases.empty() && untracked_presses.empty();
+      }
+
+      void erase_device(device_id device) {
+        if (origin.device_id == device) {
+          releases.clear();
+          untracked_presses.clear();
+        }
+        if (regular && regular->device_id == device) {
+          regular.reset();
+        }
+      }
     };
     std::unordered_map<modifier_flag, mandatory_modifier_key_up> suppressed_mandatory_modifiers;
 
@@ -746,14 +758,14 @@ private:
     if (change.regular) {
       // Suppress and restore one regular press. If multiple devices hold the
       // same modifier, the remaining presses keep it active during suppression.
-      post_regular_modifier_change(modifier, type, context, *change.regular);
+      change.regular->post(type, context);
     }
     for (const auto& press : change.untracked_presses) {
       post_modifier(momentary_switch_event(modifier), type, source_context, press);
     }
     for (const auto& [release_id, suppression_id] : change.releases) {
       if (type == event_type::key_up ||
-          context.queue.is_deferred_modifier_release_suspended(change.origin, release_id, suppression_id)) {
+          context.queue.is_deferred_modifier_release_suspended(change.origin.device_id, release_id, suppression_id)) {
         post_modifier(momentary_switch_event(modifier), type, source_context,
                       event_queue::modifier_suppression_event{
                           .output_press_id = release_id,
@@ -792,7 +804,7 @@ public:
           }
         }
       }
-      if (!change.regular && change.releases.empty() && change.untracked_presses.empty()) {
+      if (change.empty()) {
         continue;
       }
       output.suppressed_mandatory_modifiers.emplace(modifier, change);
@@ -1163,8 +1175,7 @@ public:
                                           const event_queue::queue& queue) {
     // Regular suppressions change modifier state without creating rule input.
     // A generated modifier can be remapped, so its effective transitions still run rules.
-    return !input.get_modifier_suppression() ||
-           (!input.is_regular_modifier_suppression() && queue.modifier_suppression_changes_press(input));
+    return !input.is_regular_modifier_suppression() && queue.modifier_suppression_changes_press(input);
   }
 
   [[nodiscard]] static bool cancels_to_if_alone(const event_queue::event& event) {
@@ -1324,20 +1335,15 @@ private:
     absolute_time_duration delay(0);
     auto end_output = [&](match& value, bool source_output_ended) {
       auto& output = value.output_;
-      for (auto& [modifier, suppression] : output.suppressed_mandatory_modifiers) {
-        if (suppression.origin.device_id == device) {
-          suppression.releases.clear();
-          suppression.untracked_presses.clear();
-        }
-        if (suppression.regular && suppression.regular->device_id == device) {
-          suppression.regular.reset();
+      auto& suppressions = output.suppressed_mandatory_modifiers;
+      for (auto it = suppressions.begin(); it != suppressions.end();) {
+        it->second.erase_device(device);
+        if (it->second.empty()) {
+          it = suppressions.erase(it);
+        } else {
+          ++it;
         }
       }
-      std::erase_if(output.suppressed_mandatory_modifiers,
-                    [](const auto& suppression) {
-                      const auto& change = suppression.second;
-                      return !change.regular && change.releases.empty() && change.untracked_presses.empty();
-                    });
 
       const auto owner = value.get_output_device_id();
       if (!owner || (!source_output_ended && *owner != device)) {
