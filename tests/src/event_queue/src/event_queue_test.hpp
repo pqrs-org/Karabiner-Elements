@@ -741,6 +741,13 @@ void run_event_queue_test() {
       expect(json.contains("preserve_held_output") == (policy == output::preserve));
       expect(event::make_from_json(json) == notification);
     }
+
+    for (const bool pending : {false, true}) {
+      const auto notification = event::make_cgeventtap_fallback_secure_input_started_event(pending);
+      const auto json = notification.to_json();
+      expect(json.contains("has_pending_input") == pending);
+      expect(event::make_from_json(json) == notification);
+    }
   };
 
   "event tap notifications carry passive pointing input"_test = [] {

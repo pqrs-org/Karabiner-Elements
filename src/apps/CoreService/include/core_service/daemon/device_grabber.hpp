@@ -866,12 +866,14 @@ private:
   }
 
   void post_cgeventtap_fallback_secure_input_started_event() {
+    const auto device = device_id(0);
     input_press_tracker_.push_cgeventtap_fallback_secure_input_started(
         *merged_input_event_queue_,
         {
-            .device_id = device_id(0),
+            .device_id = device,
             .event_time_stamp = event_queue::event_time_stamp(pqrs::osx::chrono::mach_absolute_time_point()),
-            .event = event_queue::event::make_cgeventtap_fallback_secure_input_started_event(),
+            .event = event_queue::event::make_cgeventtap_fallback_secure_input_started_event(
+                manipulator_managers_connector_.has_input_to_interrupt(device)),
             .event_type = event_type::single,
             .state = event_queue::state::virtual_event,
         });

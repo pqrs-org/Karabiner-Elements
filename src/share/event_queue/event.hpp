@@ -53,7 +53,7 @@ public:
 
   using value_t = std::variant<momentary_switch_event,                                   // For type::momentary_switch_event
                                pointing_motion,                                          // For type::pointing_motion
-                               bool,                                                     // For Caps Lock modifier changes
+                               bool,                                                     // For Caps Lock modifier changes and Secure Event Input cleanup
                                int64_t,                                                  // For type::caps_lock_state_changed
                                std::string,                                              // For shell_command
                                nlohmann::json,                                           // For send_user_command
@@ -124,6 +124,9 @@ public:
           result.value_ = pqrs::json::find<bool>(json, "preserve_held_output").value_or(false)
                               ? released_device_output::preserve
                               : released_device_output::release;
+        }
+        if (result.type_ == type::cgeventtap_fallback_secure_input_started) {
+          result.value_ = pqrs::json::find<bool>(json, "has_pending_input").value_or(false);
         }
       }
     } catch (...) {
@@ -259,6 +262,12 @@ public:
         }
         break;
 
+      case type::cgeventtap_fallback_secure_input_started:
+        if (secure_input_has_pending_input()) {
+          json["has_pending_input"] = true;
+        }
+        break;
+
       case type::pointing_device_event_from_event_tap:
         if (const auto* button = get_pointing_button_from_event_tap()) {
           json["momentary_switch_event"] = *button;
@@ -267,7 +276,6 @@ public:
 
       case type::scroll_event_from_event_tap:
       case type::stop_keyboard_repeat:
-      case type::cgeventtap_fallback_secure_input_started:
       case type::device_grabbed:
       case type::device_ungrabbed:
         break;
@@ -375,8 +383,15 @@ public:
     return output && *output == released_device_output::preserve;
   }
 
-  static event make_cgeventtap_fallback_secure_input_started_event() {
-    return make_virtual_event(type::cgeventtap_fallback_secure_input_started);
+  static event make_cgeventtap_fallback_secure_input_started_event(bool has_pending_input = false) {
+    auto e = make_virtual_event(type::cgeventtap_fallback_secure_input_started);
+    e.value_ = has_pending_input;
+    return e;
+  }
+
+  [[nodiscard]] bool secure_input_has_pending_input() const {
+    const auto* pending = get_if<bool>();
+    return type_ == type::cgeventtap_fallback_secure_input_started && pending && *pending;
   }
 
   static event make_device_grabbed_event(pqrs::not_null_shared_ptr_t<device_properties> device_properties) {

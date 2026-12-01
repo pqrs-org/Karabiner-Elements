@@ -197,6 +197,10 @@ public:
     cancel_pending_actions_for_device(front_input_event.get_device_id());
   }
 
+  [[nodiscard]] bool has_pending_actions_for_device(device_id device) const override {
+    return to_delayed_action_ && to_delayed_action_->has_pending_action_for_device(device);
+  }
+
   void handle_device_ungrabbed_event(device_id device_id,
                                      const event_queue::queue& output_event_queue,
                                      absolute_time_point time_stamp) override {
@@ -375,11 +379,12 @@ private:
         return false;
       }
       const auto type = entry.get_event().get_type();
-      if (type == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
-        // Even an unrelated match can block the queued CGEventTap releases.
+      if (entry.get_event().secure_input_has_pending_input()) {
+        // Even an unrelated match can block CGEventTap cleanup.
         return true;
       }
-      if (type == event_queue::event::type::device_ungrabbed) {
+      if (type == event_queue::event::type::device_ungrabbed ||
+          type == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
         return std::ranges::any_of(from_events, [&](const auto& source) {
           return source.has_source_device(entry.get_device_id());
         });

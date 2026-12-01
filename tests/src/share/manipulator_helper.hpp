@@ -225,6 +225,8 @@ public:
             }
 
             if (parameters.event.get_type() == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
+              parameters.event = event_queue::event::make_cgeventtap_fallback_secure_input_started_event(
+                  connector->has_input_to_interrupt(parameters.device_id));
               input_presses.push_cgeventtap_fallback_secure_input_started(*event_queues->front(), parameters);
             } else {
               // Some fixtures deliberately inject an unmatched release.

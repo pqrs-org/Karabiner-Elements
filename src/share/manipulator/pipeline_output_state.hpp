@@ -1256,6 +1256,19 @@ public:
     return it != rules_.end() && !it->second.matches.empty();
   }
 
+  [[nodiscard]] bool has_active_sources_from_device(device_id device) const {
+    for (const auto& [order, state] : active_rules_) {
+      for (const auto& value : state->matches) {
+        if (std::ranges::any_of(value->get_from_events(), [&](const auto& source) {
+              return source.has_source_device(device);
+            })) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   std::shared_ptr<match> release_source(const manipulators::base& rule, const event_queue::entry& input) {
     const manipulators::from_event source(input);
     auto& state = rules_.at(&rule);

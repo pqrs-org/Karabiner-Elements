@@ -115,8 +115,12 @@ public:
     post_events(to_if_canceled_);
   }
 
+  [[nodiscard]] bool has_pending_action_for_device(device_id device) const {
+    return pending_action_ && pending_action_->match->has_source_device(device);
+  }
+
   void cancel_for_device(device_id device) {
-    if (pending_action_ && pending_action_->match->has_source_device(device)) {
+    if (has_pending_action_for_device(device)) {
       delayed_action_task_.cancel();
       pending_action_.reset();
     }

@@ -86,6 +86,24 @@ public:
       return std::nullopt;
     }
 
+    [[nodiscard]] bool has_input_to_interrupt(device_id device) const {
+      if (auto manager = weak_manipulator_manager_.lock(); manager && manager->has_input_to_interrupt(device)) {
+        return true;
+      }
+      if (auto queue = weak_input_event_queue_.lock()) {
+        return std::ranges::any_of(queue->get_entries(), [device](const event_queue::entry& entry) {
+          if (entry.get_validity() == validity::invalid ||
+              !entry.get_event().get_if<momentary_switch_event>() ||
+              entry.get_event_type() == event_type::single) {
+            return false;
+          }
+          const auto sources = entry.get_press_tracking().get_source_devices();
+          return sources ? sources->contains(device) : entry.get_device_id() == device;
+        });
+      }
+      return false;
+    }
+
     std::weak_ptr<manipulator_manager> weak_manipulator_manager_;
     std::weak_ptr<event_queue::queue> weak_input_event_queue_;
     std::weak_ptr<event_queue::queue> weak_output_event_queue_;
@@ -169,6 +187,14 @@ public:
                        [](auto& c) {
                          return c.uses_caps_lock_led_override();
                        });
+  }
+
+  // Query on the pipeline dispatcher, which owns the queues and delayed actions.
+  [[nodiscard]] bool has_input_to_interrupt(device_id device) const {
+    std::lock_guard<std::mutex> lock(connections_mutex_);
+    return std::ranges::any_of(connections_, [device](const auto& connection) {
+      return connection.has_input_to_interrupt(device);
+    });
   }
 
   [[nodiscard]] std::optional<absolute_time_point> min_input_event_time_stamp() const {

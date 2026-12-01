@@ -42,9 +42,10 @@ public:
   }
 
   void push_cgeventtap_fallback_secure_input_started(queue& output,
-                                                     const entry::parameters& boundary) {
+                                                     entry::parameters boundary) {
     auto device_presses = presses_.extract(boundary.device_id);
     if (device_presses) {
+      boundary.event = event::make_cgeventtap_fallback_secure_input_started_event(true);
       // Use a stable order when several releases have the same timestamp.
       std::vector<std::pair<momentary_switch_event, output_press_id>> releases(
           device_presses.mapped().begin(), device_presses.mapped().end());
@@ -60,7 +61,7 @@ public:
         });
       }
     }
-    output.emplace_back_entry(boundary);
+    output.emplace_back_entry(std::move(boundary));
   }
 
   void erase_device(device_id device) {
