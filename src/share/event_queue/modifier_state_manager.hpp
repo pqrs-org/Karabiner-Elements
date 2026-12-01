@@ -355,8 +355,10 @@ private:
   // leaves the counts unchanged, even if the press's suppressions changed.
   [[nodiscard]] std::optional<device_id> update_regular_press(const entry& entry) {
     const output_press_origin origin{entry.get_device_id(), entry.get_output_press_id()};
-    const auto modifier = get_modifier_flag(entry.get_event());
-    if (!origin.output_press_id || !modifier || entry.get_event_type() == event_type::single) {
+    const auto& event = entry.get_event();
+    const auto modifier = get_modifier_flag(event);
+    if (!origin.output_press_id || !modifier ||
+        (entry.get_event_type() == event_type::single && !event.get_caps_lock_matching_modifier())) {
       return origin.device_id;
     }
 
@@ -371,16 +373,19 @@ private:
 
     const auto it = find_regular_press(*modifier, origin.output_press_id);
     if (pressed) {
-      if (it == regular_presses_.end()) {
-        regular_presses_.push_back({origin, {*modifier, entry.get_press_tracking().get_source_devices()}});
+      if (it != regular_presses_.end()) {
+        return std::nullopt;
       }
-    } else if (it != regular_presses_.end()) {
-      const auto device = it->origin.device_id;
-      const auto was_pressed = it->state.is_pressed();
-      regular_presses_.erase(it);
-      return was_pressed ? std::optional(device) : std::nullopt;
+      regular_presses_.push_back({origin, {*modifier, entry.get_press_tracking().get_source_devices()}});
+      return origin.device_id;
     }
-    return origin.device_id;
+    if (it == regular_presses_.end()) {
+      return std::nullopt;
+    }
+    const auto device = it->origin.device_id;
+    const auto was_pressed = it->state.is_pressed();
+    regular_presses_.erase(it);
+    return was_pressed ? std::optional(device) : std::nullopt;
   }
 
   bool update_output_only_state(const entry& entry) {
@@ -401,7 +406,7 @@ private:
         update_modifiers = release->second.update_suppression(suppression->suppression_id, pressed);
       } else if (pressed && (!suppression || suppression->changes_press)) {
         if (auto modifier = get_modifier_flag(entry.get_event())) {
-          state.presses.emplace(press_id, tracked_modifier_press{*modifier, entry.get_press_tracking().get_source_devices()});
+          update_modifiers = state.presses.emplace(press_id, tracked_modifier_press{*modifier, entry.get_press_tracking().get_source_devices()}).second;
         }
       } else if (release != state.presses.end()) {
         // A real key_up during a tagged suspension needs no second decrement.
@@ -477,6 +482,7 @@ private:
 
       if (event_type == event_type::key_down &&
           entry.get_validity() == validity::valid &&
+          e->valid() &&
           !e->modifier_flag()) {
         state.erase_all_sticky_modifier_flags();
       }

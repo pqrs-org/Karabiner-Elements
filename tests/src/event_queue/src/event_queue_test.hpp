@@ -695,6 +695,71 @@ void run_event_queue_test() {
     expect(matching.active_modifier_flags_size() == 1_u);
   };
 
+  "tracked modifier transitions balance only their own press"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    const auto test_press = [](bool output_only,
+                               modifier_flag modifier,
+                               entry::parameters down,
+                               entry::parameters up) {
+      queue stage;
+      const auto associated = std::make_shared<const output_press>();
+      const auto active = make_accompanying_modifier_press(associated, output_only);
+      const auto inactive = make_accompanying_modifier_press(associated, output_only);
+      const auto& hid = stage.get_output_modifier_flag_manager();
+      const auto& matching = stage.get_regular_matching_modifier_flag_manager();
+      down.press_tracking = active;
+      stage.emplace_back_entry(down);
+
+      up.press_tracking = inactive;
+      stage.emplace_back_entry(up);
+      expect(hid.is_pressed(modifier));
+      expect(matching.is_pressed(modifier) == !output_only);
+
+      stage.emplace_back_entry(down);
+      expect(hid.active_modifier_flags_size() == 1_u);
+      up.press_tracking = active;
+      stage.emplace_back_entry(up);
+      expect(hid.active_modifier_flags_size() == 0_u);
+      expect(matching.active_modifier_flags_size() == 0_u);
+    };
+    for (const bool output_only : {false, true}) {
+      test_press(output_only,
+                 modifier_flag::left_shift,
+                 {.event = left_shift_event},
+                 {.event = left_shift_event, .event_type = event_type::key_up});
+      test_press(output_only,
+                 modifier_flag::caps_lock,
+                 {.event = event::make_caps_lock_matching_modifier_event(true), .event_type = event_type::single},
+                 {.event = event::make_caps_lock_matching_modifier_event(false), .event_type = event_type::single});
+    }
+  };
+
+  "vk_none leaves sticky modifiers ready for the next key"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    queue stage;
+    stage.emplace_back_entry({
+        .event = event::make_sticky_modifier_event(modifier_flag::left_shift, sticky_modifier_type::on),
+        .event_type = event_type::single,
+    });
+    const auto& hid = stage.get_output_modifier_flag_manager();
+    const auto& matching = stage.get_regular_matching_modifier_flag_manager();
+
+    stage.emplace_back_entry({.event = event(momentary_switch_event())});
+    expect(hid.is_sticky_active(modifier_flag::left_shift));
+    expect(matching.is_sticky_active(modifier_flag::left_shift));
+
+    stage.emplace_back_entry({
+        .event = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                              pqrs::hid::usage::keyboard_or_keypad::keyboard_a)),
+    });
+    expect(!hid.is_sticky_active(modifier_flag::left_shift));
+    expect(!matching.is_sticky_active(modifier_flag::left_shift));
+  };
+
   "input modifiers distinguish previously held flags from the current generated modifier"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;
