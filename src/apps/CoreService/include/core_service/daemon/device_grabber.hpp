@@ -536,11 +536,7 @@ public:
                                                         system_preferences_properties_);
           update_complex_modifications_manipulators();
 
-          for (const auto& type : all_led_types) {
-            if (!manipulator_managers_connector_.uses_led_override(type)) {
-              led_override_manager_->async_clear_override(type);
-            }
-          }
+          update_led_overrides_in_use();
 
           update_virtual_hid_keyboard();
           update_virtual_hid_pointing();
@@ -968,6 +964,30 @@ private:
     return grabbable_state::state::grabbable;
   }
 
+  // Call this after the manipulators are updated.
+  void update_led_overrides_in_use() {
+    for (const auto& type : all_led_types) {
+      auto in_use = manipulator_managers_connector_.uses_led_override(type);
+      auto& last_in_use = led_overrides_in_use_[static_cast<std::size_t>(type)];
+
+      if (!in_use) {
+        led_override_manager_->async_clear_override(type);
+
+        // Turn the num lock and scroll lock LEDs off once when the last rule using them is removed.
+        if (last_in_use &&
+            type != led_type::caps_lock) {
+          for (auto&& entry : entries_ | std::views::values) {
+            entry->set_led_state(type, led_state::off);
+          }
+        }
+      }
+
+      last_in_use = in_use;
+    }
+
+    update_leds();
+  }
+
   void update_leds() {
     for (const auto& type : all_led_types) {
       auto state = make_led_state(type);
@@ -982,17 +1002,24 @@ private:
     // `set_*_led` in complex modifications takes precedence over the default state.
     // Ignore overrides from invalid manipulators that remain active after a configuration reload
     // in order to finish delayed actions or release events.
-    if (led_override_manager_ &&
-        manipulator_managers_connector_.uses_led_override(type)) {
+    auto in_use = manipulator_managers_connector_.uses_led_override(type);
+
+    if (led_override_manager_ && in_use) {
       if (auto state = led_override_manager_->get_override(type)) {
         return state;
       }
     }
 
-    // The caps lock LED follows the caps lock state. The other LEDs are left untouched.
+    // The caps lock LED follows the caps lock state.
     if (type == led_type::caps_lock &&
         last_caps_lock_state_) {
       return *last_caps_lock_state_ ? led_state::on : led_state::off;
+    }
+
+    // macOS has no num lock or scroll lock state, so keep these LEDs off while a rule uses them.
+    if (type != led_type::caps_lock &&
+        in_use) {
+      return led_state::off;
     }
 
     return std::nullopt;
@@ -1275,6 +1302,7 @@ private:
 
   std::shared_ptr<notification_message_manager> notification_message_manager_;
   std::shared_ptr<led_override_manager> led_override_manager_;
+  std::array<bool, all_led_types.size()> led_overrides_in_use_{};
 
   std::shared_ptr<event_queue::queue> merged_input_event_queue_;
 

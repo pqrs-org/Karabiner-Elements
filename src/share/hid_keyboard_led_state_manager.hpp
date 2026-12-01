@@ -62,8 +62,9 @@ public:
 
     state = value;
 
-    enqueue_to_dispatcher([this, type] {
-      update_led(type);
+    // Pass the value so that a transient state (e.g., `off` followed by std::nullopt) is still written.
+    enqueue_to_dispatcher([this, type, value] {
+      update_led(type, value);
     });
   }
 
@@ -111,11 +112,18 @@ private:
 
   void update_leds() const {
     for (const auto& type : all_led_types) {
-      update_led(type);
+      std::optional<led_state> state;
+      {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        state = entries_[index(type)].state;
+      }
+
+      update_led(type, state);
     }
   }
 
-  void update_led(led_type type) const {
+  void update_led(led_type type,
+                  std::optional<led_state> state) const {
     if (!started_) {
       return;
     }
@@ -127,7 +135,7 @@ private:
 
     const auto& element = entries_[index(type)].element;
 
-    if (auto integer_value = make_integer_value(type)) {
+    if (auto integer_value = make_integer_value(element, state)) {
       if (device_ && element) {
         if (auto value = pqrs::cf::adopt_cf_ptr(IOHIDValueCreateWithIntegerValue(kCFAllocatorDefault,
                                                                                  element.get_raw_ptr(),
@@ -151,16 +159,13 @@ private:
     }
   }
 
-  [[nodiscard]] std::optional<CFIndex> make_integer_value(led_type type) const {
-    std::lock_guard<std::mutex> lock(state_mutex_);
-
-    const auto& e = entries_[index(type)];
-
-    if (e.state && e.element) {
-      if (*e.state == led_state::on) {
-        return e.element.get_logical_max();
+  [[nodiscard]] static std::optional<CFIndex> make_integer_value(const pqrs::osx::iokit_hid_element& element,
+                                                                 std::optional<led_state> state) {
+    if (state && element) {
+      if (*state == led_state::on) {
+        return element.get_logical_max();
       } else {
-        return e.element.get_logical_min();
+        return element.get_logical_min();
       }
     }
 

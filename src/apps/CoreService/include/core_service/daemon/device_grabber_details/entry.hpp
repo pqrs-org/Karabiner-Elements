@@ -427,6 +427,7 @@ private:
 
     if (led_state_manager_) {
       auto d = core_configuration_->get_selected_profile().get_device(device_properties_->get_device_identifiers());
+      // `manipulate_caps_lock_led` controls the num lock and scroll lock LEDs as well.
       if (d->get_manipulate_caps_lock_led()) {
         if (seized()) {
           led_state_manager_->async_start();

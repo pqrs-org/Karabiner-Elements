@@ -167,10 +167,14 @@ public:
           break;
 
         case event_queue::event::type::set_caps_lock_led:
-          if (auto value = front_input_event.get_event().get_if<set_led_value>()) {
-            if (front_input_event.get_event_type() == event_type::key_down) {
-              if (auto m = weak_led_override_manager_.lock()) {
-                m->async_set_override(led_type::caps_lock, *value);
+        case event_queue::event::type::set_num_lock_led:
+        case event_queue::event::type::set_scroll_lock_led:
+          if (auto type = front_input_event.get_event().get_set_led_type()) {
+            if (auto value = front_input_event.get_event().get_if<set_led_value>()) {
+              if (front_input_event.get_event_type() == event_type::key_down) {
+                if (auto m = weak_led_override_manager_.lock()) {
+                  m->async_set_override(*type, *value);
+                }
               }
             }
           }

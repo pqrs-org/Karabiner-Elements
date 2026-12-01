@@ -27,6 +27,8 @@ public:
     set_variable,
     set_notification_message,
     set_caps_lock_led,
+    set_num_lock_led,
+    set_scroll_lock_led,
     mouse_key,
     sticky_modifier,
     caps_lock_matching_modifier,
@@ -60,7 +62,7 @@ public:
                                std::vector<pqrs::osx::input_source_selector::specifier>, // For select_input_source
                                manipulator_environment_variable_set_variable,            // For set_variable
                                notification_message,                                     // For set_notification_message
-                               set_led_value,                                            // For set_caps_lock_led
+                               set_led_value,                                            // For set_*_led
                                mouse_key,                                                // For mouse_key
                                std::pair<modifier_flag, sticky_modifier_type>,           // For sticky_modifier
                                software_function,                                        // For software_function
@@ -102,7 +104,9 @@ public:
             result.value_ = value.get<manipulator_environment_variable_set_variable>();
           } else if (key == "set_notification_message") {
             result.value_ = value.get<notification_message>();
-          } else if (key == "set_caps_lock_led") {
+          } else if (key == "set_caps_lock_led" ||
+                     key == "set_num_lock_led" ||
+                     key == "set_scroll_lock_led") {
             result.value_ = value.get<set_led_value>();
           } else if (key == "mouse_key") {
             result.value_ = value.get<mouse_key>();
@@ -203,8 +207,10 @@ public:
         break;
 
       case type::set_caps_lock_led:
+      case type::set_num_lock_led:
+      case type::set_scroll_lock_led:
         if (auto v = get_if<set_led_value>()) {
-          json["set_caps_lock_led"] = *v;
+          json[to_c_string(type_)] = *v;
         }
         break;
 
@@ -327,9 +333,20 @@ public:
     return e;
   }
 
-  static event make_set_caps_lock_led_event(set_led_value value) {
+  static event make_set_led_event(led_type led_type,
+                                  set_led_value value) {
     event e;
-    e.type_ = type::set_caps_lock_led;
+    switch (led_type) {
+      case led_type::caps_lock:
+        e.type_ = type::set_caps_lock_led;
+        break;
+      case led_type::num_lock:
+        e.type_ = type::set_num_lock_led;
+        break;
+      case led_type::scroll_lock:
+        e.type_ = type::set_scroll_lock_led;
+        break;
+    }
     e.value_ = value;
     return e;
   }
@@ -461,6 +478,20 @@ public:
 
   [[nodiscard]] type get_type() const {
     return type_;
+  }
+
+  // Returns the LED controlled by this event if the type is set_*_led.
+  [[nodiscard]] std::optional<led_type> get_set_led_type() const {
+    switch (type_) {
+      case type::set_caps_lock_led:
+        return led_type::caps_lock;
+      case type::set_num_lock_led:
+        return led_type::num_lock;
+      case type::set_scroll_lock_led:
+        return led_type::scroll_lock;
+      default:
+        return std::nullopt;
+    }
   }
 
   [[nodiscard]] const value_t& get_value() const {
@@ -609,6 +640,8 @@ private:
       TO_C_STRING(set_variable);
       TO_C_STRING(set_notification_message);
       TO_C_STRING(set_caps_lock_led);
+      TO_C_STRING(set_num_lock_led);
+      TO_C_STRING(set_scroll_lock_led);
       TO_C_STRING(mouse_key);
       TO_C_STRING(sticky_modifier);
       TO_C_STRING(caps_lock_matching_modifier);
@@ -648,6 +681,8 @@ private:
     TO_TYPE(set_variable);
     TO_TYPE(set_notification_message);
     TO_TYPE(set_caps_lock_led);
+    TO_TYPE(set_num_lock_led);
+    TO_TYPE(set_scroll_lock_led);
     TO_TYPE(mouse_key);
     TO_TYPE(sticky_modifier);
     TO_TYPE(caps_lock_matching_modifier);

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <boost/ut.hpp>
+#include <map>
 #include <numeric>
 #include <pqrs/gsl.hpp>
 #include <tuple>
@@ -1466,18 +1467,26 @@ void run_manipulator_manager_test() {
   };
 
   "uses_led_override"_test = [] {
-    for (const auto& test : krbn::unit_testing::json_helper::load_jsonc("json/uses_caps_lock_led_override.jsonc")) {
+    const std::map<std::string, krbn::led_type> led_types{
+        {"caps_lock", krbn::led_type::caps_lock},
+        {"num_lock", krbn::led_type::num_lock},
+        {"scroll_lock", krbn::led_type::scroll_lock},
+    };
+
+    for (const auto& test : krbn::unit_testing::json_helper::load_jsonc("json/uses_led_override.jsonc")) {
       auto parameters = std::make_shared<krbn::core_configuration::details::complex_modifications_parameters>();
       auto m = krbn::manipulator::manipulator_factory::make_manipulator(test.at("input"), parameters);
       krbn::manipulator::manipulator_manager manager;
       manager.push_back_manipulator(m);
 
-      expect(manager.uses_led_override(krbn::led_type::caps_lock) == test.at("expected").get<bool>()) << test;
-      expect(!manager.uses_led_override(krbn::led_type::num_lock));
-      expect(!manager.uses_led_override(krbn::led_type::scroll_lock));
+      // `led_type` defaults to caps_lock. The other LEDs must not be in use.
+      auto led_type = led_types.at(test.value("led_type", "caps_lock"));
+      for (const auto& type : krbn::all_led_types) {
+        expect(manager.uses_led_override(type) == (type == led_type && test.at("expected").get<bool>())) << test;
+      }
 
       manager.invalidate_manipulators();
-      expect(!manager.uses_led_override(krbn::led_type::caps_lock));
+      expect(!manager.uses_led_override(led_type));
     }
   };
 }

@@ -218,8 +218,8 @@ int main() {
     auto output_event_queue = std::make_shared<krbn::event_queue::queue>();
 
     krbn::manipulator::pipeline_output_state output_state;
-    auto manipulate = [&](krbn::set_led_value value, krbn::event_type event_type) {
-      auto e = krbn::event_queue::event::make_set_caps_lock_led_event(value);
+    auto manipulate = [&](krbn::set_led_value value, krbn::event_type event_type, krbn::led_type type = krbn::led_type::caps_lock) {
+      auto e = krbn::event_queue::event::make_set_led_event(type, value);
       krbn::event_queue::entry entry({
           .device_id = krbn::device_id(1),
           .event_time_stamp = krbn::event_queue::event_time_stamp(krbn::absolute_time_point(0)),
@@ -263,6 +263,13 @@ int main() {
     for (const auto& e : output_event_queue->get_entries()) {
       expect(e.get_event().get_type() == krbn::event_queue::event::type::set_caps_lock_led);
     }
+
+    // Each LED is overridden independently.
+    manipulate(krbn::set_led_value::on, krbn::event_type::key_down, krbn::led_type::num_lock);
+    manipulate(krbn::set_led_value::off, krbn::event_type::key_down, krbn::led_type::scroll_lock);
+    expect(led_override_manager->get_override(krbn::led_type::caps_lock) == std::nullopt);
+    expect(led_override_manager->get_override(krbn::led_type::num_lock) == krbn::led_state::on);
+    expect(led_override_manager->get_override(krbn::led_type::scroll_lock) == krbn::led_state::off);
 
     manipulator = nullptr;
   };

@@ -15,9 +15,9 @@
         ,"zh-Hans": "不支持 Apple 指针设备"
     },
     "settings.devices.caps_lock_led": {
-        "en": "Manipulate caps lock LED"
-        ,"ja": "caps lock LEDを制御"
-        ,"zh-Hans": "控制大写锁定（Caps Lock）指示灯"
+        "en": "Manipulate caps lock, num lock, and scroll lock LEDs"
+        ,"ja": "caps lock・num lock・scroll lock LEDを制御"
+        ,"zh-Hans": "控制大写锁定（Caps Lock）、数字锁定（Num Lock）和滚动锁定（Scroll Lock）指示灯"
     },
     "settings.devices.disable_built_in": {
         "en": "Disable the built-in keyboard while this device is connected"
