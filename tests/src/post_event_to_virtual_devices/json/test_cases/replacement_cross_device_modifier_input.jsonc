@@ -1,0 +1,56 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "b" },
+                "to": [{ "key_code": "b", "modifiers": ["left_shift"] }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to": [{ "key_code": "vk_none" }],
+                "to_if_other_key_pressed": [{
+                    "other_keys": [{ "key_code": "b", "modifiers": { "optional": ["shift"] } }],
+                    "to": [{ "key_code": "c" }]
+                }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "c", "modifiers": { "mandatory": ["shift"] } },
+                "to": [{ "key_code": "d" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // The replacement belongs to device 1. Its trigger's Shift belongs to device 2.
+        {
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 100 },
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event_time_stamp": { "time_stamp": 200 },
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event_time_stamp": { "time_stamp": 300 },
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event_time_stamp": { "time_stamp": 400 },
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_type": "key_up"
+        }
+    ]
+}

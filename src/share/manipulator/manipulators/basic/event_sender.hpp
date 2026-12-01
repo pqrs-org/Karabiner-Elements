@@ -98,6 +98,9 @@ struct pending_action_context final {
     return pipeline_output_state::with_key_down_output_modifiers(match, definitions, context, [&] {
       auto output_context = context;
       output_context.device_id = output_device_id;
+      if (output_device_id != context.device_id) {
+        output_context.source_press_device_id = context.device_id;
+      }
       output_context.source_devices = match.get_source_devices();
       return match.get_halted() ? pipeline_output_state::key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
     });

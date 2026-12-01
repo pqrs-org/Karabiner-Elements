@@ -2,6 +2,7 @@
 
 #include "types/device_id.hpp"
 #include <memory>
+#include <optional>
 #include <unordered_set>
 #include <utility>
 #include <variant>
@@ -15,6 +16,8 @@ struct output_press final {
   std::shared_ptr<const output_press> associated_output;
   bool output_only_modifier{false};
   bool deferred_modifier_release{false};
+  // A replacement can emit on a different device from its trigger.
+  std::optional<device_id> parent_device_id;
 };
 using output_press_id = std::shared_ptr<const output_press>;
 using output_press_ids = std::unordered_set<output_press_id>;
@@ -39,12 +42,14 @@ using press_source_devices = std::shared_ptr<const std::unordered_set<device_id>
     const output_press_id& associated_output,
     bool output_only_modifier,
     bool deferred_modifier_release = false,
-    const output_press_id& source_press = {}) {
+    const output_press_id& source_press = {},
+    std::optional<device_id> source_device_id = std::nullopt) {
   return std::make_shared<const output_press>(output_press{
       .parent = source_press,
       .associated_output = associated_output,
       .output_only_modifier = output_only_modifier,
       .deferred_modifier_release = deferred_modifier_release,
+      .parent_device_id = source_device_id,
   });
 }
 

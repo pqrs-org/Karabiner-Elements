@@ -1165,6 +1165,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/vk_none_overlapping_presses_result.json"
     },
     {
+        "description": "a replacement inherits a generated modifier from a trigger on another device",
+        "input_event_queue": "json/test_cases/replacement_cross_device_modifier_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/replacement_cross_device_modifier_result.json"
+    },
+    {
         "description": "A replacement modifier belongs only to the key press it accompanies",
         "input_event_queue": "json/test_cases/replacement_modifier_ownership_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/replacement_modifier_ownership_result.json"

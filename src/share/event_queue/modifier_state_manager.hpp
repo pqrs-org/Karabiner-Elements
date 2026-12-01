@@ -296,7 +296,11 @@ private:
       if (auto it = output_only_states_.find(origin); it != output_only_states_.end()) {
         visit(it->first, it->second);
       }
-      auto previous = previous_associated_output(*origin.output_press_id);
+      const auto& press = *origin.output_press_id;
+      if (press.parent && press.parent_device_id) {
+        origin.device_id = *press.parent_device_id;
+      }
+      auto previous = previous_associated_output(press);
       origin.output_press_id = std::move(previous);
     }
   }
