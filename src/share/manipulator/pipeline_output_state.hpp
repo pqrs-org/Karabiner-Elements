@@ -62,8 +62,9 @@ public:
       std::optional<device_id> source_device_id = std::nullopt) {
     event_queue::output_press_id press;
     // vk_none can match an explicit downstream rule even without a HID report.
-    if (auto key = event.get_if<momentary_switch_event>(); key && !key->logitech_hidpp_button()) {
-      if (policy.output_only_modifier && key->modifier_flag()) {
+    const auto* key = event.get_if<momentary_switch_event>();
+    if ((key && !key->logitech_hidpp_button()) || event.get_if<mouse_key>()) {
+      if (policy.output_only_modifier && key && key->modifier_flag()) {
         const auto associated_press = associated_output ? associated_output : std::make_shared<const event_queue::output_press>();
         press = event_queue::make_accompanying_modifier_press(associated_press, true, policy.defers_modifier_release, source_press, source_device_id);
       } else {
@@ -578,6 +579,14 @@ public:
       return flags_.contains(modifier);
     }
 
+    [[nodiscard]] bool is_generated(modifier_flag modifier) const {
+      return generated_flags_.contains(modifier);
+    }
+
+    [[nodiscard]] event_queue::output_press_origin get_origin() const {
+      return {context_.device_id, context_.associated_output_id};
+    }
+
   private:
     [[nodiscard]] event_queue::press_tracking_data make_snapshot_tracking(
         const modifier_flag_manager::active_modifier_flag& flag) const {
@@ -600,7 +609,7 @@ public:
                      const event_queue::press_tracking_data& tracking) {
       auto context = context_;
       context.device_id = tracking.is_output_only_modifier()
-                              ? replay_released_generated_modifiers_on_.value_or(flag.get_device_id())
+                              ? replay_released_generated_modifiers_on_.value_or(context_.device_id)
                               : flag.get_device_id();
       post_modifier(momentary_switch_event(flag.get_modifier_flag()),
                     flag.get_count() > 0 ? event_type::key_down : event_type::key_up,
@@ -725,25 +734,35 @@ public:
   }
 
 private:
-  static void post_snapshot_mandatory_modifiers(const output& output,
-                                                event_type type,
-                                                const modifier_output_context& context,
-                                                const scoped_modifier_snapshot& snapshot) {
-    // Balance the replayed state without starting or ending a modifier press.
-    for (auto modifier : output.mandatory_modifiers) {
-      if (snapshot.contains(modifier)) {
-        post_modifier(momentary_switch_event(modifier),
-                      type,
-                      context,
-                      output.generated_modifiers.contains(modifier)
-                          ? event_queue::press_tracking_data::make_output_only_modifier_adjustment(
-                                context.associated_output_id, context.source_devices)
-                          : event_queue::press_tracking_data::make_regular_modifier_adjustment());
+  static void collect_generated_modifier_suppressions(
+      modifier_flag modifier,
+      const event_queue::output_press_origin& origin,
+      const event_queue::queue& queue,
+      bool state_only,
+      output::mandatory_modifier_key_up& change) {
+    for (const auto& press : queue.capture_output_only_modifier_presses({modifier}, origin)) {
+      if (press.press_id) {
+        if (auto id = press.press_id->lock()) {
+          change.generated_suppressions.push_back({
+              .device_id = press.origin.device_id,
+              .event = {
+                  .output_press_id = std::move(id),
+                  .suppression_id = std::make_shared<const event_queue::modifier_suppression>(press.source_devices),
+                  .state_only = state_only,
+              },
+          });
+        }
+      } else {
+        change.adjustments.push_back({
+            .device_id = press.origin.device_id,
+            .tracking = event_queue::press_tracking_data::make_output_only_modifier_adjustment(
+                press.origin.output_press_id, press.source_devices),
+        });
       }
     }
   }
 
-  static void post_live_mandatory_modifier_change(
+  static void post_mandatory_modifier_change(
       modifier_flag modifier,
       event_type type,
       const modifier_output_context& context,
@@ -787,31 +806,13 @@ public:
       };
       if (output.generated_modifiers.contains(modifier)) {
         const event_queue::output_press_origin origin{context.device_id, context.associated_output_id};
-        for (const auto& press : context.queue.capture_output_only_modifier_presses({modifier}, origin)) {
-          if (press.press_id) {
-            if (auto release = press.press_id->lock()) {
-              change.generated_suppressions.push_back({
-                  .device_id = press.origin.device_id,
-                  .event = {
-                      .output_press_id = std::move(release),
-                      .suppression_id = std::make_shared<const event_queue::modifier_suppression>(press.source_devices),
-                  },
-              });
-            }
-          } else {
-            change.adjustments.push_back({
-                .device_id = press.origin.device_id,
-                .tracking = event_queue::press_tracking_data::make_output_only_modifier_adjustment(
-                    press.origin.output_press_id, press.source_devices),
-            });
-          }
-        }
+        collect_generated_modifier_suppressions(modifier, origin, context.queue, false, change);
       }
       if (change.empty()) {
         continue;
       }
       output.suppressed_mandatory_modifiers.emplace(modifier, change);
-      post_live_mandatory_modifier_change(modifier, event_type::key_up, context, change);
+      post_mandatory_modifier_change(modifier, event_type::key_up, context, change);
     }
   }
 
@@ -826,7 +827,7 @@ public:
 
     for (auto modifier : modifiers) {
       auto change = output.suppressed_mandatory_modifiers.extract(modifier);
-      post_live_mandatory_modifier_change(modifier, event_type::key_down, context, change.mapped());
+      post_mandatory_modifier_change(modifier, event_type::key_down, context, change.mapped());
     }
   }
 
@@ -893,6 +894,9 @@ public:
 
     // Early release during posting only sees outputs already registered with the pipeline.
     auto result = post(*replacement, delay);
+    // Keep the next operation's modifier changes after the replacement, even
+    // when the queue reorders modifier events with the same timestamp.
+    queue.advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::next_output);
     replacement->replacement_trigger_pending_ = true;
     owner.value->replacement_ = std::move(replacement);
     return result;
@@ -1033,9 +1037,29 @@ public:
                                       context,
                                       replay_released_generated_modifiers_on);
     if (modifiers == extra_output_modifiers::key_down_snapshot) {
-      post_snapshot_mandatory_modifiers(value.output_, event_type::key_up, context, snapshot);
+      // Apply the snapshot's mandatory suppression at the origin of each
+      // generated press so downstream matching can see the temporary change.
+      std::vector<std::pair<modifier_flag, output::mandatory_modifier_key_up>> changes;
+      for (auto modifier : value.output_.mandatory_modifiers) {
+        if (!snapshot.contains(modifier)) {
+          continue;
+        }
+        output::mandatory_modifier_key_up change{.input_device_id = context.device_id};
+        if (snapshot.is_generated(modifier)) {
+          collect_generated_modifier_suppressions(modifier, snapshot.get_origin(), context.queue, true, change);
+        } else {
+          change.adjustments.push_back({
+              .device_id = context.device_id,
+              .tracking = event_queue::press_tracking_data::make_regular_modifier_adjustment(),
+          });
+        }
+        post_mandatory_modifier_change(modifier, event_type::key_up, context, change);
+        changes.emplace_back(modifier, std::move(change));
+      }
       post_events();
-      post_snapshot_mandatory_modifiers(value.output_, event_type::key_down, context, snapshot);
+      for (const auto& [modifier, change] : changes) {
+        post_mandatory_modifier_change(modifier, event_type::key_down, context, change);
+      }
     } else {
       post_with_live_modifiers();
     }

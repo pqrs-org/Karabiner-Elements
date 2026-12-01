@@ -252,7 +252,10 @@ private:
       absolute_time_point now,
       pipeline_output_state& output_state,
       const std::shared_ptr<const pipeline_output_state::session>& session) {
-    const bool matches_from = validity_ == validity::valid && from_event_definition::test_event(input.get_event(), from_);
+    if (validity_ == validity::invalid) {
+      return manipulate_result::passed;
+    }
+    const bool matches_from = from_event_definition::test_event(input.get_event(), from_);
     const auto replacement_owner = to_if_other_key_pressed_
                                        ? output_state.find_replacement_owner(*this)
                                        : std::nullopt;
@@ -281,7 +284,7 @@ private:
     if (!mandatory_modifiers) {
       return manipulate_result::passed;
     }
-    if (auto value = from_.get_event_integer_value(); value && value != input.get_event_integer_value()) {
+    if (!from_.test_integer_value(input.get_event_integer_value())) {
       return manipulate_result::passed;
     }
     const auto condition_context = conditions::make_device_and_state_condition_context(input);
@@ -289,7 +292,7 @@ private:
       return manipulate_result::passed;
     }
 
-    auto result = find_input_match(input, input_queue, *output, now);
+    auto result = find_input_match(input, input_queue, *output, output_state, now);
     switch (result.status) {
       case input_match_status::unmatched:
         return manipulate_result::passed;
@@ -375,6 +378,7 @@ private:
   [[nodiscard]] input_match_result find_input_match(event_queue::entry& input,
                                                     const event_queue::queue& input_queue,
                                                     const event_queue::queue& output_queue,
+                                                    const pipeline_output_state& output_state,
                                                     absolute_time_point now) const {
     const auto& options = *from_.get_simultaneous_options();
     const auto& definitions = from_.get_event_definitions();
@@ -419,6 +423,11 @@ private:
         // Once a device stops delivering input, its presses cannot complete a pending match.
         wait_interrupted = true;
         break;
+      }
+      // A previous simultaneous match can own a key_down that has not reached
+      // the front of the queue yet.
+      if (&entry != &input && output_state.already_manipulated(entry)) {
+        continue;
       }
       // The manager already checked the front entry. Replay it so the
       // following entries see this stage's modifier state in queue order.

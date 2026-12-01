@@ -33,7 +33,7 @@ However, key events generated with `CGEventCreateKeyboardEvent` and posted via `
 
 Because of this, using a virtual device is still necessary in order to generate key events that behave naturally.
 
-## Releasing CGEventTap presses when Secure Event Input starts
+## Releasing interrupted CGEventTap presses
 
 Secure Event Input prevents CGEventTap from receiving keyboard events, for example while Terminal prompts for a password.
 If a key is held when Secure Event Input starts, Karabiner-Elements can miss its key-up and the virtual keyboard can continue repeating the key.
@@ -41,6 +41,7 @@ If a key is held when Secure Event Input starts, Karabiner-Elements can miss its
 When Karabiner-Elements detects this transition, it sends interrupted key-up events for the active CGEventTap presses through the manipulator pipeline.
 It also sends any pending lazy modifier releases from CGEventTap presses that already ended.
 Input handled through `IOHIDDeviceOpen` continues, and a virtual key or button stays down while an independent press still holds it.
+Disabling the CGEventTap fallback in the configuration releases its presses the same way.
 
 ## Potential approaches for handling pointing events
 

@@ -3,7 +3,6 @@
 #include "../../types.hpp"
 #include "event_sender.hpp"
 #include "from_event_definition.hpp"
-#include <algorithm>
 #include <pqrs/json.hpp>
 #include <vector>
 
@@ -75,40 +74,38 @@ public:
       const std::shared_ptr<const pipeline_output_state::session>& output_session) {
     using to_if_alone_cancellation = pipeline_output_state::to_if_alone_cancellation;
     for (const auto& entry : entries_) {
-      auto other_key = std::ranges::find_if(entry->get_other_keys(),
-                                            [&](const auto& definition) {
-                                              return from_event_definition::test_event(input.get_event(), *definition);
-                                            });
-      if (other_key == entry->get_other_keys().end()) {
-        continue;
-      }
+      for (const auto& other_key : entry->get_other_keys()) {
+        if (!from_event_definition::test_event(input.get_event(), *other_key) ||
+            !other_key->test_integer_value(input.get_event_integer_value())) {
+          continue;
+        }
+        auto mandatory_modifiers = other_key->get_from_modifiers_definition().test_modifiers(modifier_flags.for_matching);
+        if (!mandatory_modifiers) {
+          continue;
+        }
 
-      auto mandatory_modifiers = (*other_key)->get_from_modifiers_definition().test_modifiers(modifier_flags.for_matching);
-      if (!mandatory_modifiers) {
-        continue;
+        const conditions::condition_context condition_context{
+            .device_id = owner.device_id,
+            .state = input.get_state(),
+        };
+        return pipeline_output_state::start_replacement(
+            owner,
+            input,
+            *mandatory_modifiers,
+            modifier_flags.output_only_for_manipulation,
+            queue,
+            [&](pipeline_output_state::match& replacement, absolute_time_duration& delay) {
+              return event_sender::post_key_down_output(
+                  entry->get_to(),
+                  condition_context,
+                  replacement,
+                  output_session,
+                  input,
+                  owner.device_id,
+                  delay,
+                  queue);
+            });
       }
-
-      const conditions::condition_context condition_context{
-          .device_id = owner.device_id,
-          .state = input.get_state(),
-      };
-      return pipeline_output_state::start_replacement(
-          owner,
-          input,
-          *mandatory_modifiers,
-          modifier_flags.output_only_for_manipulation,
-          queue,
-          [&](pipeline_output_state::match& replacement, absolute_time_duration& delay) {
-            return event_sender::post_key_down_output(
-                entry->get_to(),
-                condition_context,
-                replacement,
-                output_session,
-                input,
-                owner.device_id,
-                delay,
-                queue);
-          });
     }
     return to_if_alone_cancellation::not_required;
   }

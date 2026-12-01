@@ -22,6 +22,107 @@ int main() {
     helper = nullptr;
   };
 
+  "scroll conditions are evaluated for the device that started scrolling"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+    namespace dispatcher = pqrs::dispatcher;
+
+    auto time_source = std::make_shared<dispatcher::pseudo_time_source>();
+    auto shared_dispatcher = dispatcher::extra::get_shared_dispatcher();
+    auto previous_time_source = shared_dispatcher->lock_weak_time_source();
+    shared_dispatcher->set_weak_time_source(time_source);
+    dispatcher::extra::dispatcher_client client(shared_dispatcher);
+    const auto run_on_dispatcher = [&](std::function<void()> function) {
+      auto wait = pqrs::make_thread_wait();
+      client.enqueue_to_dispatcher([function = std::move(function), wait] {
+        function();
+        wait->notify();
+      });
+      wait->wait_notice();
+    };
+    const auto advance = [&](int milliseconds) {
+      time_source->set_now(dispatcher::time_point(std::chrono::milliseconds(milliseconds)));
+      for (int i = 0; i < 4; ++i) {
+        run_on_dispatcher([] {});
+      }
+    };
+
+    auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    auto rule = manipulator::manipulator_factory::make_manipulator(nlohmann::json::parse(R"({
+      "type": "mouse_motion_to_scroll",
+      "from": { "modifiers": { "mandatory": ["left_shift"] } },
+      "options": { "momentum_scroll_enabled": false }
+    })"),
+                                                                   parameters);
+    rule->push_back_condition(manipulator::condition_factory::make_condition(nlohmann::json::parse(R"({
+      "type": "device_if",
+      "identifiers": [{ "vendor_id": 1 }]
+    })")));
+    const auto allowed = device_id(1);
+    const auto other = device_id(2);
+    auto output = std::make_shared<queue>();
+    queue input;
+    manipulator::pipeline_output_state output_state;
+    const auto move = [&](device_id device) {
+      entry motion({
+          .device_id = device,
+          .event = event(pointing_motion(0, 400, 0, 0)),
+          .event_type = event_type::single,
+      });
+      return rule->manipulate(motion, input, output, absolute_time_point(0), output_state);
+    };
+    const auto set_shift = [&](event_type type) {
+      output->emplace_back_entry({
+          .device_id = other,
+          .event = event(momentary_switch_event(modifier_flag::left_shift)),
+          .event_type = type,
+      });
+    };
+    const auto has_scroll_from_allowed = [&] {
+      return std::ranges::any_of(output->get_entries(), [&](const auto& entry) {
+        const auto motion = entry.get_event().get_pointing_motion();
+        return entry.get_device_id() == allowed && motion && motion->get_vertical_wheel() != 0;
+      });
+    };
+
+    run_on_dispatcher([&] {
+      for (const auto& [device, vendor] : {std::pair{allowed, 1}, std::pair{other, 2}}) {
+        output->emplace_back_entry({
+            .device_id = device,
+            .event = event::make_device_grabbed_event(std::make_shared<device_properties>(device_properties::initialization_parameters{
+                .device_id = device,
+                .vendor_id = pqrs::hid::vendor_id::value_t(vendor),
+                .is_pointing_device = true,
+            })),
+            .event_type = event_type::single,
+        });
+      }
+      set_shift(event_type::key_down);
+      expect(move(allowed) == manipulator::manipulate_result::manipulated);
+      expect(move(other) == manipulator::manipulate_result::passed);
+    });
+    advance(200);
+    run_on_dispatcher([&] {
+      expect(has_scroll_from_allowed());
+      output->clear_events();
+      expect(move(allowed) == manipulator::manipulate_result::manipulated);
+      set_shift(event_type::key_up);
+    });
+    advance(400);
+    run_on_dispatcher([&] {
+      expect(!has_scroll_from_allowed());
+      set_shift(event_type::key_down);
+      expect(move(allowed) == manipulator::manipulate_result::manipulated);
+    });
+    advance(600);
+    run_on_dispatcher([&] {
+      expect(has_scroll_from_allowed());
+      rule->stop_action_timers_for_device(allowed);
+    });
+    client.detach_from_dispatcher();
+    shared_dispatcher->set_weak_time_source(previous_time_source);
+  };
+
   "secure input releases CGEventTap output across pipeline stages"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;

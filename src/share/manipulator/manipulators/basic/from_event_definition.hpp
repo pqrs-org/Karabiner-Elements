@@ -34,8 +34,9 @@ public:
     from_modifiers_definition_ = value;
   }
 
-  [[nodiscard]] const std::optional<event_integer_value::value_t>& get_event_integer_value() const {
-    return event_integer_value_;
+  [[nodiscard]] bool test_integer_value(std::optional<event_integer_value::value_t> value) const {
+    return !event_integer_value_ ||
+           event_integer_value_ == value;
   }
 
   void set_event_integer_value(const std::optional<event_integer_value::value_t>& value) {

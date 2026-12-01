@@ -1,6 +1,8 @@
 #pragma once
 
+#include "event_queue/output_press.hpp"
 #include "queue.hpp"
+#include <algorithm>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/osx/system_preferences.hpp>
 
@@ -60,12 +62,17 @@ public:
 
   void push_back_mouse_key(device_id device_id,
                            const mouse_key& mouse_key,
+                           const event_queue::output_press_id& press_id,
                            const std::weak_ptr<event_queue::queue>& weak_output_event_queue,
                            absolute_time_point time_stamp) {
-    erase_entry(device_id, mouse_key);
-
-    entries_.emplace_back(device_id, mouse_key);
-    active_ = !entries_.empty();
+    const auto entry = find_entry(device_id, mouse_key);
+    // Equal actions on the same device contribute once while any press holds them.
+    if (entry == entries_.end()) {
+      entries_.push_back({device_id, mouse_key, {press_id}});
+    } else if (!entry->presses.insert(press_id).second) {
+      return;
+    }
+    active_ = true;
 
     weak_output_event_queue_ = weak_output_event_queue;
 
@@ -74,9 +81,17 @@ public:
 
   void erase_mouse_key(device_id device_id,
                        const mouse_key& mouse_key,
+                       const event_queue::output_press_id& press_id,
                        const std::weak_ptr<event_queue::queue>& weak_output_event_queue,
                        absolute_time_point time_stamp) {
-    erase_entry(device_id, mouse_key);
+    const auto entry = find_entry(device_id, mouse_key);
+    if (entry == entries_.end() || entry->presses.erase(press_id) == 0) {
+      return;
+    }
+    if (entry->presses.empty()) {
+      entries_.erase(entry);
+    }
+    active_ = !entries_.empty();
 
     weak_output_event_queue_ = weak_output_event_queue;
 
@@ -85,12 +100,12 @@ public:
 
   void erase_mouse_keys_by_device_id(device_id device_id,
                                      absolute_time_point time_stamp) {
-    entries_.erase(std::remove_if(std::begin(entries_),
-                                  std::end(entries_),
-                                  [&](const auto& pair) {
-                                    return pair.first == device_id;
-                                  }),
-                   std::end(entries_));
+    const auto removed = std::erase_if(entries_, [device_id](const auto& entry) {
+      return entry.device_id == device_id;
+    });
+    if (removed == 0) {
+      return;
+    }
     active_ = !entries_.empty();
 
     start_timer(time_stamp);
@@ -101,16 +116,16 @@ public:
   }
 
 private:
-  void erase_entry(device_id device_id,
-                   const mouse_key& mouse_key) {
-    entries_.erase(std::remove_if(std::begin(entries_),
-                                  std::end(entries_),
-                                  [&](const auto& pair) {
-                                    return pair.first == device_id &&
-                                           pair.second == mouse_key;
-                                  }),
-                   std::end(entries_));
-    active_ = !entries_.empty();
+  struct held_mouse_key final {
+    krbn::device_id device_id;
+    krbn::mouse_key action;
+    event_queue::output_press_ids presses;
+  };
+
+  std::vector<held_mouse_key>::iterator find_entry(device_id device_id, const mouse_key& mouse_key) {
+    return std::ranges::find_if(entries_, [&](const auto& entry) {
+      return entry.device_id == device_id && entry.action == mouse_key;
+    });
   }
 
   void start_timer(absolute_time_point time_stamp) {
@@ -131,8 +146,8 @@ private:
   [[nodiscard]] bool post_event(absolute_time_point time_stamp) {
     if (auto oeq = weak_output_event_queue_.lock()) {
       mouse_key total;
-      for (const auto& pair : entries_) {
-        total += pair.second;
+      for (const auto& entry : entries_) {
+        total += entry.action;
       }
 
       if (!system_preferences_properties_.get_scroll_direction_is_natural()) {
@@ -177,7 +192,7 @@ private:
 
   queue& queue_;
   pqrs::osx::system_preferences::properties system_preferences_properties_;
-  std::vector<std::pair<device_id, mouse_key>> entries_;
+  std::vector<held_mouse_key> entries_;
   std::atomic<bool> active_{false};
   std::weak_ptr<event_queue::queue> weak_output_event_queue_;
   std::optional<mouse_key> last_mouse_key_total_;

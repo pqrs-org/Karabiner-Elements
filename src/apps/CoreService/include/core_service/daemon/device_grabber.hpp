@@ -422,7 +422,7 @@ public:
             }
 
             logger::get_logger()->info("secure event input is enabled: release pressed CGEventTap keys");
-            post_cgeventtap_fallback_secure_input_started_event();
+            interrupt_cgeventtap_fallback_input();
           });
         },
         [this] {
@@ -864,7 +864,9 @@ private:
     krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
   }
 
-  void post_cgeventtap_fallback_secure_input_started_event() {
+  void interrupt_cgeventtap_fallback_input() {
+    // Both Secure Event Input and disabling the fallback can swallow key-up
+    // events. Use the same pipeline boundary to release only CGEventTap input.
     const auto device = device_id(0);
     input_press_tracker_.push_cgeventtap_fallback_secure_input_started(
         *merged_input_event_queue_,
@@ -1116,6 +1118,10 @@ private:
     }
 
     setup_event_tap_monitor(cgeventtap_fallback_enabled_);
+
+    if (!value) {
+      interrupt_cgeventtap_fallback_input();
+    }
 
     async_grab_devices();
   }

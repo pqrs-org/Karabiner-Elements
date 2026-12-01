@@ -27,12 +27,29 @@
                     "to_if_invoked": [{ "key_code": "b" }],
                     "to_if_canceled": [{ "key_code": "c" }]
                 }
+            },
+            {
+                "type": "mouse_motion_to_scroll",
+                "conditions": [{ "type": "variable_if", "name": "scroll_mode", "value": 1 }],
+                "options": { "momentum_scroll_enabled": false }
+            },
+            {
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": { "source": "xy" },
+                "to": { "right": [{ "key_code": "right_arrow" }] }
+            }
+        ],
+        [
+            {
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": { "source": "horizontal_wheel" },
+                "to": {}
             }
         ]
     ],
     "001-events": [
-        // P holds the queue until after the disconnect. A then starts both
-        // timers while X still holds the disconnect behind its own wait.
+        // P holds the queue until after the disconnect. A and the mouse
+        // motion then start timers while X still waits.
         {
             "device_id": 3,
             "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "p"}},
@@ -44,6 +61,32 @@
             "event": {"type": "momentary_switch_event", "momentary_switch_event": {"key_code": "a"}},
             "event_time_stamp": {"time_stamp": 110},
             "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "pointing_motion", "pointing_motion": {"x": 20, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0}},
+            "event_time_stamp": {"time_stamp": 115},
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "set_variable", "set_variable": {"name": "scroll_mode", "value": 1}},
+            "event_time_stamp": {"time_stamp": 116},
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": {"type": "pointing_motion", "pointing_motion": {"x": 0, "y": 400, "vertical_wheel": 0, "horizontal_wheel": 0}},
+            "event_time_stamp": {"time_stamp": 117},
+            "event_type": "single"
+        },
+        // The downstream rule discards mouse 2's horizontal scroll.
+        // A vertical scroll here would come from mouse 1's queued motion.
+        {
+            "device_id": 2,
+            "event": {"type": "pointing_motion", "pointing_motion": {"x": 1, "y": 0, "vertical_wheel": 0, "horizontal_wheel": 0}},
+            "event_time_stamp": {"time_stamp": 118},
+            "event_type": "single"
         },
         {
             "device_id": 2,

@@ -197,8 +197,8 @@ public:
     if (!suppression) {
       return true;
     }
-    // Regular suppressions affect modifier state without producing rule input.
-    return !entry.is_regular_modifier_suppression() &&
+    // Regular suppressions and snapshot suppressions only change modifier state.
+    return !suppression->state_only && !entry.is_regular_modifier_suppression() &&
            suppression_changes_press(*suppression, is_modifier_press(entry),
                                      find_output_only_press(entry.get_device_id(), suppression->output_press_id));
   }
@@ -207,6 +207,9 @@ public:
   // applying a suppression or restoration.
   bool apply(const entry& entry) {
     if (entry.get_output_only_modifier()) {
+      if (const auto* suppression = entry.get_modifier_suppression(); suppression && suppression->state_only) {
+        return apply_snapshot_suppression(entry, *suppression);
+      }
       if (!update_output_only_state(entry)) {
         return false;
       }
@@ -393,6 +396,20 @@ private:
     const auto was_pressed = it->state.is_pressed();
     regular_presses_.erase(it);
     return was_pressed ? std::optional(device) : std::nullopt;
+  }
+
+  bool apply_snapshot_suppression(const entry& entry,
+                                  const modifier_suppression_event& suppression) {
+    const snapshot_suppression change{get_modifier_flag(entry.get_event()), suppression, is_modifier_press(entry)};
+    bool changed = false;
+    change.for_each_target(output_only_states_, [&](const auto& origin, const auto&, auto& state, auto& press) {
+      if (change.apply_to(press)) {
+        update_state(state.modifiers, entry, origin.device_id);
+        update_state(output_state_, entry, origin.device_id);
+        changed = true;
+      }
+    });
+    return changed;
   }
 
   bool update_output_only_state(const entry& entry) {
@@ -634,6 +651,32 @@ private:
     }
   };
 
+  struct snapshot_suppression final {
+    std::optional<modifier_flag> modifier;
+    const modifier_suppression_event& event;
+    bool restoring;
+
+    [[nodiscard]] bool matches(const output_press_id& id, const tracked_modifier_press& press) const {
+      // A stage may have remapped the source to another press of the same modifier.
+      return press.modifier == modifier && has_output_press_origin(id, event.output_press_id);
+    }
+
+    bool apply_to(tracked_modifier_press& press) const {
+      return press.update_suppression(event.suppression_id, restoring);
+    }
+
+    template <typename States, typename Visit>
+    void for_each_target(States& states, Visit visit) const {
+      for (auto& [origin, state] : states) {
+        for (auto& [id, press] : state.presses) {
+          if (matches(id, press)) {
+            visit(origin, id, state, press);
+          }
+        }
+      }
+    }
+  };
+
   [[nodiscard]] static bool suppression_changes_press(const modifier_suppression_event& suppression,
                                                       bool restored,
                                                       const tracked_modifier_press* press) {
@@ -746,8 +789,13 @@ public:
       if (!id || !id->output_only_modifier) {
         return current_.allows_rule_matching(entry);
       }
-      if (!get_modifier_flag(entry.get_event())) {
+      const auto modifier = get_modifier_flag(entry.get_event());
+      if (!modifier) {
         return true;
+      }
+      if (const auto* suppression = entry.get_modifier_suppression(); suppression && suppression->state_only) {
+        replay_snapshot_suppression({modifier, *suppression, is_modifier_press(entry)});
+        return false;
       }
 
       const auto device = entry.get_device_id();
@@ -768,6 +816,18 @@ public:
     }
 
   private:
+    void replay_snapshot_suppression(const snapshot_suppression& change) {
+      change.for_each_target(current_.output_only_states_, [&](const auto& origin, const auto& id, const auto&, const auto& press) {
+        presses_.try_emplace(output_press_origin{origin.device_id, id}, press);
+      });
+      // Include remapped presses already seen in the queued preview.
+      for (auto& [source, press] : presses_) {
+        if (press && change.matches(source.output_press_id, *press)) {
+          change.apply_to(*press);
+        }
+      }
+    }
+
     const modifier_state_manager& current_;
     std::unordered_map<output_press_origin,
                        std::optional<tracked_modifier_press>,

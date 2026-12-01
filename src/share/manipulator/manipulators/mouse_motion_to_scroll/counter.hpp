@@ -67,23 +67,6 @@ public:
     });
   }
 
-  void async_reset() {
-    enqueue_to_dispatcher([this] {
-      entries_.clear();
-      last_entry_time_point_ = std::nullopt;
-      last_scroll_time_point_ = std::nullopt;
-      counter_direction_ = counter_direction::none;
-      chunk_accumulated_values_x_.clear();
-      chunk_accumulated_values_y_.clear();
-      total_x_ = 0;
-      total_y_ = 0;
-      momentum_x_ = 0;
-      momentum_y_ = 0;
-      momentum_count_ = 0;
-      momentum_wait_ = 0;
-    });
-  }
-
 private:
   [[nodiscard]] bool process_entries() {
     if (entries_.empty()) {

@@ -75,6 +75,8 @@ struct modifier_suppression_event final {
   modifier_suppression_id suppression_id;
   // Whether this transition changed the press in the queue that received it.
   bool changes_press{true};
+  // Snapshot changes affect existing presses without becoming rule input.
+  bool state_only{false};
 };
 
 class press_tracking_data final {

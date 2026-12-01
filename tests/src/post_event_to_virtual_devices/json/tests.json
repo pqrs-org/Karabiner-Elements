@@ -480,7 +480,7 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_device_ungrabbed_result.json"
     },
     {
-        "description": "a queued disconnect stops timers started by an earlier queued press",
+        "description": "a queued disconnect stops timers started by earlier key presses and mouse motion",
         "input_event_queue": "json/test_cases/action_timers_queued_device_ungrabbed_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/action_timers_queued_device_ungrabbed_result.json"
     },
@@ -885,6 +885,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/mouse_key_4_result.json"
     },
     {
+        "description": "overlapping mouse keys continue until the last release without changing speed",
+        "input_event_queue": "json/test_cases/mouse_key_overlapping_presses_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/mouse_key_overlapping_presses_result.json"
+    },
+    {
         "description": "end cross-device simultaneous output according to key_up_when and suppress replacements after Secure Event Input starts",
         "input_event_queue": "json/test_cases/simultaneous_secure_input_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_secure_input_result.json"
@@ -1188,6 +1193,11 @@
         "description": "replacement and ordinary output hold the same key through a downstream remap",
         "input_event_queue": "json/test_cases/to_if_other_key_pressed_overlapping_output_chained_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_other_key_pressed_overlapping_output_chained_result.json"
+    },
+    {
+        "description": "an invalidated rule can release its existing output without starting a replacement",
+        "input_event_queue": "json/test_cases/to_if_other_key_pressed_invalidated_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_other_key_pressed_invalidated_result.json"
     },
     {
         "description": "match overlapping vk_none outputs as separate presses",

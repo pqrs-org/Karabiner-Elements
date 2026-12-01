@@ -9,6 +9,7 @@
 #include <limits>
 #include <pqrs/dispatcher.hpp>
 #include <unordered_map>
+#include <utility>
 
 namespace krbn::manipulator::manipulators::mouse_motion_and_wheel_to_key {
 // Manipulation, environment updates and timer callbacks run on the shared dispatcher.
@@ -192,6 +193,7 @@ public:
         it = windows_.emplace(front_input_event.get_device_id(),
                               pending_window{
                                   .deadline = when_now() + sampling_interval_,
+                                  .start_order = next_window_order_++,
                                   .condition_context = condition_context,
                                   .front_input_event = front_input_event,
                                   .output_session = output_session,
@@ -263,9 +265,14 @@ public:
   void handle_device_ungrabbed_event(device_id device_id,
                                      const event_queue::queue&,
                                      absolute_time_point) override {
-    windows_.erase(device_id);
+    stop_action_timers_for_device(device_id);
     cooldowns_.erase(device_id);
-    schedule();
+  }
+
+  void stop_action_timers_for_device(device_id device) override {
+    if (windows_.erase(device) != 0) {
+      schedule();
+    }
   }
 
   void handle_pointing_device_event_from_event_tap(const event_queue::entry&,
@@ -310,6 +317,7 @@ private:
   };
   struct pending_window {
     pqrs::dispatcher::time_point deadline;
+    uint64_t start_order;
     conditions::condition_context condition_context;
     event_queue::entry front_input_event;
     std::shared_ptr<const pipeline_output_state::session> output_session;
@@ -351,8 +359,10 @@ private:
                             return false;
                           });
 
-            // A delayed callback can expire several windows at once.
-            std::ranges::sort(expired, {}, &pending_window::deadline);
+            // Preserve input order when several windows have the same deadline.
+            std::ranges::sort(expired, {}, [](const auto& window) {
+              return std::pair{window.deadline, window.start_order};
+            });
             for (const auto& window : expired) {
               if (post_window(window) && cooldown_ > std::chrono::milliseconds::zero()) {
                 cooldowns_[window.condition_context.device_id] = when_now() + cooldown_;
@@ -456,6 +466,7 @@ private:
   from_modifiers_definition from_modifiers_definition_;
   std::array<to_event_definitions, 4> to_;
   std::unordered_map<device_id, pending_window> windows_;
+  uint64_t next_window_order_ = 0;
   std::unordered_map<device_id, pqrs::dispatcher::time_point> cooldowns_;
   std::optional<pqrs::dispatcher::time_point> scheduled_at_;
 

@@ -285,6 +285,73 @@ void run_manipulator_manager_test() {
     }
   };
 
+  "overlapping simultaneous rules cannot share a queued press"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    manipulator::manipulator_manager manager;
+    auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    manager.push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": {
+        "simultaneous": [{ "key_code": "a" }, { "key_code": "c" }],
+        "simultaneous_options": { "detect_key_down_uninterruptedly": true }
+      },
+      "to": [{ "key_code": "x" }]
+    })"),
+                                  parameters);
+    manager.push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": {
+        "simultaneous": [{ "key_code": "b" }, { "key_code": "c" }],
+        "simultaneous_options": { "key_up_when": "all" }
+      },
+      "to": [{ "key_code": "y" }]
+    })"),
+                                  parameters);
+    const auto key = [](auto usage) {
+      return event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad, usage));
+    };
+    const auto a = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_a);
+    const auto b = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_b);
+    const auto c = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_c);
+    const auto x = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_x);
+    auto input = std::make_shared<queue>();
+    auto output = std::make_shared<queue>();
+    const auto configuration = std::make_shared<core_configuration::core_configuration>();
+    input_press_tracker input_presses;
+    absolute_time_point time_stamp(100);
+    const auto enqueue = [&](const event& key, event_type type) {
+      input->emplace_back_entry({
+          .device_id = device_id(1),
+          .event_time_stamp = event_time_stamp(time_stamp),
+          .event = key,
+          .event_type = type,
+          .press_tracking = *input_presses.track(device_id(1), key, type),
+      });
+      time_stamp += absolute_time_duration(10);
+    };
+    enqueue(a, event_type::key_down);
+    enqueue(b, event_type::key_down);
+    enqueue(c, event_type::key_down);
+    enqueue(c, event_type::key_up);
+    enqueue(a, event_type::key_up);
+    enqueue(b, event_type::key_up);
+    const auto after_deadline = time_stamp + pqrs::osx::chrono::make_absolute_time_duration(std::chrono::seconds(1));
+    while (manager.manipulate(input, output, after_deadline, configuration)) {
+    }
+
+    const std::vector expected{
+        std::pair{x, event_type::key_down},
+        std::pair{b, event_type::key_down},
+        std::pair{x, event_type::key_up},
+        std::pair{b, event_type::key_up},
+    };
+    expect(std::ranges::equal(output->get_entries(), expected, {}, [](const auto& entry) {
+      return std::pair{entry.get_event(), entry.get_event_type()};
+    }));
+  };
+
   "basic output can share its last time stamp with the next input"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;
@@ -325,6 +392,69 @@ void run_manipulator_manager_test() {
     };
     expect(std::ranges::equal(output->get_entries(), expected, {}, [](const auto& entry) {
       return std::tuple{entry.get_event(), entry.get_event_type(), entry.get_event_time_stamp().get_time_stamp()};
+    }));
+  };
+
+  "replacement matches the integer value and preserves output time order"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    manipulator::manipulator_manager manager;
+    const auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
+    manager.push_back_manipulator(nlohmann::json::parse(R"({
+      "type": "basic",
+      "from": { "key_code": "a" },
+      "to": [{ "key_code": "a" }],
+      "to_if_other_key_pressed": [
+        {
+          "other_keys": [{ "pointing_button": "button3", "integer_value": 2 }],
+          "to": [{ "key_code": "y", "repeat": false, "hold_down_milliseconds": 10 }]
+        },
+        {
+          "other_keys": [{ "pointing_button": "button3", "integer_value": 1 }],
+          "to": [{ "key_code": "x", "repeat": false, "hold_down_milliseconds": 10 }]
+        }
+      ]
+    })"),
+                                  parameters);
+    const auto key = [](auto usage) {
+      return event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad, usage));
+    };
+    const auto a = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_a);
+    const auto x = key(pqrs::hid::usage::keyboard_or_keypad::keyboard_x);
+    const auto button = event(momentary_switch_event(pqrs::hid::usage_page::button, pqrs::hid::usage::button::button_3));
+    const auto time_stamp = absolute_time_point(100);
+    const auto input = std::make_shared<queue>();
+    const auto output = std::make_shared<queue>();
+    const auto configuration = std::make_shared<core_configuration::core_configuration>();
+    input->emplace_back_entry({
+        .device_id = device_id(1),
+        .event_time_stamp = event_time_stamp(time_stamp),
+        .event = a,
+        .press_tracking = std::make_shared<const output_press>(),
+    });
+    input->emplace_back_entry({
+        .device_id = device_id(1),
+        .event_time_stamp = event_time_stamp(time_stamp),
+        .event = button,
+        .event_integer_value = event_integer_value::value_t(1),
+        .press_tracking = std::make_shared<const output_press>(),
+    });
+    while (manager.manipulate(input, output, time_stamp, configuration)) {
+    }
+
+    const std::vector expected{
+        std::pair{a, event_type::key_down},
+        std::pair{a, event_type::key_up},
+        std::pair{x, event_type::key_down},
+        std::pair{x, event_type::key_up},
+        std::pair{button, event_type::key_down},
+    };
+    expect(std::ranges::equal(output->get_entries(), expected, {}, [](const auto& entry) {
+      return std::pair{entry.get_event(), entry.get_event_type()};
+    }));
+    expect(std::ranges::is_sorted(output->get_entries(), {}, [](const auto& entry) {
+      return entry.get_event_time_stamp().get_time_stamp();
     }));
   };
 
@@ -818,7 +948,10 @@ void run_manipulator_manager_test() {
       "from": { "key_code": "a" },
       "to": [{ "key_code": "a" }],
       "to_if_other_key_pressed": [{
-        "other_keys": [{ "key_code": "b" }],
+        "other_keys": [
+          { "key_code": "b", "modifiers": { "mandatory": ["left_control"] } },
+          { "key_code": "b" }
+        ],
         "to": [{ "key_code": "c", "modifiers": ["left_shift"] }]
       }]
     })"),
@@ -1258,6 +1391,8 @@ void run_manipulator_manager_test() {
                                                               .queue = output,
                                                               .associated_output_id = press});
       expect(output.get_output_modifier_flag_manager().is_pressed(modifier));
+      const entry associated_output({.device_id = owner, .press_tracking = press});
+      expect(output.make_modifier_flags_for_matching(associated_output).contains(modifier));
       if (!output.empty()) {
         replay = output.get_entries().back().get_output_press_id();
         expect(replay && replay != press && replay != release);
@@ -1267,6 +1402,155 @@ void run_manipulator_manager_test() {
     expect(!output.get_output_modifier_flag_manager().is_pressed(modifier));
     expect(replay && !output.empty() && output.get_entries().back().get_output_press_id() == replay);
     expect(output.find_deferred_modifier_releases(output_press_origin{owner, parent}, {modifier}).contains(release));
+  };
+
+  "delayed output suppresses a regular modifier captured alongside a generated press"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+    using manipulator::pipeline_output_state;
+
+    const auto modifier = modifier_flag::left_shift;
+    const auto shift = event(momentary_switch_event(modifier));
+    const auto device = device_id(1);
+    const auto source_press = std::make_shared<const output_press>();
+    const auto generated_press = make_accompanying_modifier_press(source_press, true, true);
+    queue output;
+    output.emplace_back_entry({.device_id = device, .event = shift});
+    output.emplace_back_entry({.device_id = device, .event = shift, .press_tracking = generated_press});
+
+    const entry input({
+        .device_id = device,
+        .event = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                              pqrs::hid::usage::keyboard_or_keypad::keyboard_a)),
+        .press_tracking = source_press,
+    });
+    const auto modifiers = output.make_input_modifier_flags(input);
+    expect(modifiers.output_only_for_manipulation.contains(modifier));
+    pipeline_output_state::match match(
+        {manipulator::manipulators::from_event(input)},
+        {modifier},
+        absolute_time_point(0),
+        device,
+        pipeline_output_state::capture_modifier_snapshot(output, modifiers.for_matching, &input),
+        modifiers.output_only_for_manipulation);
+
+    // A new output operation can release the generated modifier before replay.
+    output.emplace_back_entry({
+        .device_id = device,
+        .event = shift,
+        .event_type = event_type::key_up,
+        .press_tracking = generated_press,
+    });
+    absolute_time_duration delay(0);
+    pipeline_output_state::with_extra_output_modifiers(
+        match,
+        pipeline_output_state::modifier_output_context::from_entry(input, delay, output),
+        pipeline_output_state::extra_output_modifiers::key_down_snapshot,
+        [&] {
+          expect(!output.make_modifier_flags_for_matching(input).contains(modifier));
+          expect(!output.get_output_modifier_flag_manager().is_pressed(modifier));
+        });
+
+    expect(output.get_regular_matching_modifier_flag_manager().is_pressed(modifier));
+    expect(output.capture_output_only_modifier_presses({modifier}, &input).empty());
+  };
+
+  "delayed output suppresses generated modifiers on an upstream press"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+    using manipulator::pipeline_output_state;
+
+    const auto modifier = modifier_flag::left_shift;
+    const auto shift = event(momentary_switch_event(modifier));
+    const auto upstream_device = device_id(1);
+    const auto device = device_id(2);
+    const auto upstream_press = std::make_shared<const output_press>();
+    const auto generated_press = make_accompanying_modifier_press(upstream_press, true, true);
+    const auto input_press = std::make_shared<const output_press>(output_press{
+        .parent = upstream_press,
+        .parent_device_id = upstream_device,
+    });
+    queue output;
+    output.emplace_back_entry({.device_id = upstream_device, .event = shift, .press_tracking = generated_press});
+    output.clear_events();
+
+    const entry input({
+        .device_id = device,
+        .event = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                              pqrs::hid::usage::keyboard_or_keypad::keyboard_a)),
+        .press_tracking = input_press,
+    });
+    const auto modifiers = output.make_input_modifier_flags(input);
+    expect(modifiers.for_matching.contains(modifier));
+    pipeline_output_state::match match(
+        {manipulator::manipulators::from_event(input)},
+        {modifier},
+        absolute_time_point(0),
+        device,
+        pipeline_output_state::capture_modifier_snapshot(output, modifiers.for_matching, &input),
+        modifiers.output_only_for_manipulation);
+    absolute_time_duration delay(0);
+    pipeline_output_state::with_extra_output_modifiers(
+        match,
+        pipeline_output_state::modifier_output_context::from_entry(input, delay, output),
+        pipeline_output_state::extra_output_modifiers::key_down_snapshot,
+        [&] {
+          expect(!output.make_modifier_flags_for_matching(input).contains(modifier));
+          expect(!output.get_output_modifier_flag_manager().is_pressed(modifier));
+        });
+
+    const auto restored = output.capture_output_only_modifier_presses({modifier}, &input);
+    expect(restored.size() == 1_u);
+    expect(std::ranges::any_of(restored, [&](const auto& press) {
+      return press.press_id && press.press_id->lock() == generated_press;
+    }));
+    expect(output.get_output_modifier_flag_manager().is_pressed(modifier));
+
+    queue downstream;
+    auto preview = downstream.preview_generated_modifiers();
+    for (const auto& change : output.get_entries()) {
+      // The downstream stage did not forward the original modifier press.
+      expect(!downstream.allows_rule_matching(change));
+      expect(!preview.apply(change));
+      downstream.push_back_entry(change);
+    }
+    expect(!downstream.make_modifier_flags_for_matching(input).contains(modifier));
+    expect(!downstream.get_output_modifier_flag_manager().is_pressed(modifier));
+
+    queue remapped_output;
+    const auto remapped_press = make_accompanying_modifier_press(input_press, true, false, generated_press, upstream_device);
+    remapped_output.emplace_back_entry({.device_id = device, .event = shift, .press_tracking = remapped_press});
+    expect(remapped_output.make_modifier_flags_for_matching(input).contains(modifier));
+    auto remapped_preview = remapped_output.preview_generated_modifiers();
+    entry::parameters probe{
+        .device_id = device,
+        .event = shift,
+        .press_tracking = modifier_suppression_event{
+            .output_press_id = remapped_press,
+            .suppression_id = std::make_shared<const modifier_suppression>(),
+        },
+    };
+    for (const auto& change : output.get_entries()) {
+      const bool restoring = change.get_event_type() == event_type::key_down;
+      expect(!remapped_preview.apply(change));
+      // A normal suppression only changes the preview while the modifier is active.
+      probe.event_type = event_type::key_up;
+      expect(remapped_preview.apply(entry(probe)) == restoring);
+      probe.event_type = event_type::key_down;
+      expect(remapped_preview.apply(entry(probe)) == restoring);
+
+      expect(!remapped_output.allows_rule_matching(change));
+      remapped_output.push_back_entry(change);
+      expect(remapped_output.make_modifier_flags_for_matching(input).contains(modifier) == restoring);
+      expect(remapped_output.get_output_modifier_flag_manager().is_pressed(modifier) == restoring);
+    }
+    remapped_output.emplace_back_entry({
+        .device_id = device,
+        .event = shift,
+        .event_type = event_type::key_up,
+        .press_tracking = remapped_press,
+    });
+    expect(remapped_output.get_output_modifier_flag_manager().active_modifier_flags_size() == 0_u);
   };
 
   "scroll restores only regular modifiers that it suppressed"_test = [] {

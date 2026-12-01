@@ -59,7 +59,7 @@ public:
             }
           }
         }
-        // A queued press can start an action timer after the interruption was
+        // Queued input can start an action timer after the interruption was
         // prepared. Stop timers in this stage and downstream while the
         // interruption waits behind earlier input.
         for (auto device : queued_interruptions) {
