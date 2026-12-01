@@ -475,6 +475,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_secure_input_result.json"
     },
     {
+        "description": "input queued before Secure Event Input can still run to_if_canceled",
+        "input_event_queue": "json/test_cases/to_delayed_action_secure_input_queued_cancel_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_secure_input_queued_cancel_result.json"
+    },
+    {
         "description": "cancel a simultaneous delayed action when any source device ends input",
         "input_event_queue": "json/test_cases/to_delayed_action_simultaneous_device_input_ended_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_simultaneous_device_input_ended_result.json"

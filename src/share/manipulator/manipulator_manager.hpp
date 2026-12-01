@@ -202,10 +202,10 @@ public:
     return manipulator_store_->output_state.has_active_sources_from_device(device);
   }
 
-  void cancel_delayed_actions_for_device(device_id device) {
+  void stop_delayed_action_timers_for_device(device_id device) {
     std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
     for (const auto& manipulator : manipulator_store_->manipulators) {
-      manipulator->cancel_delayed_actions_for_device(device);
+      manipulator->stop_delayed_action_timers_for_device(device);
     }
   }
 

@@ -115,8 +115,14 @@ public:
     post_events(to_if_canceled_);
   }
 
+  void stop_timer_for_device(device_id device) {
+    if (has_pending_action_for_device(device)) {
+      delayed_action_task_.cancel();
+    }
+  }
+
   void cancel_for_device(device_id device) {
-    if (pending_action_ && pending_action_->match->has_source_device(device)) {
+    if (has_pending_action_for_device(device)) {
       delayed_action_task_.cancel();
       pending_action_.reset();
     }
@@ -141,6 +147,10 @@ public:
   }
 
 private:
+  [[nodiscard]] bool has_pending_action_for_device(device_id device) const {
+    return pending_action_ && pending_action_->match->has_source_device(device);
+  }
+
   void post_events(const to_event_definitions& events) {
     auto action = std::exchange(pending_action_, std::nullopt);
     if (!action || !action->match || !action->match->get_output_device_id() || action->match->has_interrupted_source()) {

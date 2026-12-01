@@ -197,9 +197,9 @@ public:
     cancel_pending_actions_for_device(front_input_event.get_device_id());
   }
 
-  void cancel_delayed_actions_for_device(device_id device) override {
+  void stop_delayed_action_timers_for_device(device_id device) override {
     if (to_delayed_action_) {
-      to_delayed_action_->cancel_for_device(device);
+      to_delayed_action_->stop_timer_for_device(device);
     }
   }
 
@@ -548,7 +548,9 @@ private:
     if (to_if_held_down_) {
       to_if_held_down_->cancel_for_device(device_id);
     }
-    cancel_delayed_actions_for_device(device_id);
+    if (to_delayed_action_) {
+      to_delayed_action_->cancel_for_device(device_id);
+    }
   }
 
   template <typename Predicate>

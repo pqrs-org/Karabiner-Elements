@@ -37,7 +37,7 @@ public:
                                                                      event_queue::queue&) {
   }
 
-  virtual void cancel_delayed_actions_for_device(device_id) {
+  virtual void stop_delayed_action_timers_for_device(device_id) {
   }
 
   virtual void handle_device_ungrabbed_event(device_id device_id,

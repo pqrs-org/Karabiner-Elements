@@ -1,0 +1,54 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "simultaneous": [{ "key_code": "b" }, { "key_code": "c" }] },
+                "to": [{ "key_code": "d" }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to_delayed_action": {
+                    "to_if_invoked": [{ "key_code": "x" }],
+                    "to_if_canceled": [{ "key_code": "y" }]
+                }
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 0,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 130 },
+            "event_type": "key_up"
+        },
+        // The simultaneous rule holds B ahead of the notification.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_time_stamp": { "time_stamp": 150 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": { "type": "cgeventtap_fallback_secure_input_started" },
+            "event_time_stamp": { "time_stamp": 160 },
+            "event_type": "single"
+        },
+        // The deadline passes while B still holds the queue. Only B can cancel A.
+        { "action": "invoke_dispatcher", "time_stamp": 700 },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_time_stamp": { "time_stamp": 190 },
+            "event_type": "key_up"
+        }
+    ]
+}

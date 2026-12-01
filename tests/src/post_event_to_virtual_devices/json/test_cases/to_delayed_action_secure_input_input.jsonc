@@ -61,6 +61,19 @@
             "event_type": "single"
         },
         { "action": "invoke_dispatcher", "time_stamp": 1500 },
-        { "pause_manipulation": false }
+        { "pause_manipulation": false },
+        // A key after the notification cannot run the discarded action's cancellation.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "k" } },
+            "event_time_stamp": { "time_stamp": 1550 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "k" } },
+            "event_time_stamp": { "time_stamp": 1580 },
+            "event_type": "key_up"
+        }
     ]
 }
