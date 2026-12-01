@@ -525,6 +525,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_6_result.json"
     },
     {
+        "description": "restoring modifier counts after asynchronous output does not start a second downstream remap",
+        "input_event_queue": "json/test_cases/modifier_snapshot_restore_remap_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/modifier_snapshot_restore_remap_result.json"
+    },
+    {
         "description": "to_delayed_action cx",
         "input_event_queue": "json/test_cases/to_delayed_action_cx_1_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_delayed_action_cx_1_result.json"

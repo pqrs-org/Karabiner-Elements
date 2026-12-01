@@ -593,7 +593,7 @@ public:
         return event_queue::press_tracking_data::make_output_only_modifier_adjustment(
             context_.associated_output_id, context_.source_devices);
       }
-      return {};
+      return event_queue::press_tracking_data::make_regular_modifier_adjustment();
     }
 
     void post_change(const modifier_flag_manager::active_modifier_flag& flag,
@@ -729,7 +729,7 @@ private:
                                                 event_type type,
                                                 const modifier_output_context& context,
                                                 const scoped_modifier_snapshot& snapshot) {
-    // Balance the replayed modifier state without updating live suppressions.
+    // Balance the replayed state without starting or ending a modifier press.
     for (auto modifier : output.mandatory_modifiers) {
       if (snapshot.contains(modifier)) {
         post_modifier(momentary_switch_event(modifier),
@@ -738,7 +738,7 @@ private:
                       output.generated_modifiers.contains(modifier)
                           ? event_queue::press_tracking_data::make_output_only_modifier_adjustment(
                                 context.associated_output_id, context.source_devices)
-                          : event_queue::press_tracking_data{});
+                          : event_queue::press_tracking_data::make_regular_modifier_adjustment());
       }
     }
   }

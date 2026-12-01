@@ -1,0 +1,16 @@
+[
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_control"] }, "time_stamp": 100,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "b" }], "modifiers": ["left_control"] }, "time_stamp": 200,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_control"] }, "time_stamp": 205,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": [] },               "time_stamp": 900,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "c" }], "modifiers": [] },               "time_stamp": 1000, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": [] },               "time_stamp": 1050, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_control"] }, "time_stamp": 1220, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "d" }], "modifiers": ["left_control"] }, "time_stamp": 1300, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_control"] }, "time_stamp": 1305, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": [] },               "time_stamp": 1470, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_control"] }, "time_stamp": 1600, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": [] },               "time_stamp": 1605, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_control"] }, "time_stamp": 1610, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": [] },               "time_stamp": 2300, "type": "keyboard_input" }
+]

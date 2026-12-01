@@ -1,0 +1,109 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "e" },
+                "to": [{ "key_code": "f", "modifiers": ["left_shift"] }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a", "modifiers": { "mandatory": ["left_shift"] } },
+                "to_delayed_action": { "to_if_invoked": [{ "key_code": "b" }] }
+            },
+            {
+                "type": "mouse_motion_and_wheel_to_key",
+                "from": { "source": "xy" },
+                "to": { "up": [{ "key_code": "d" }] }
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "f", "modifiers": { "mandatory": ["left_shift"] } },
+                "to_delayed_action": { "to_if_invoked": [{ "set_variable": { "name": "invoked", "value": 1 } }] }
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "left_shift", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "left_control" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // A's delayed output temporarily suppresses the mandatory Shift.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 200 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 250 },
+            "event_type": "key_up"
+        },
+        { "action": "invoke_dispatcher", "time_stamp": 800 },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 900 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "c" } },
+            "event_time_stamp": { "time_stamp": 1000 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "c" } },
+            "event_time_stamp": { "time_stamp": 1050 },
+            "event_type": "key_up"
+        },
+        // Motion captures the modifiers before Shift is pressed.
+        {
+            "device_id": 2,
+            "event": { "type": "pointing_motion", "pointing_motion": { "x": 0, "y": -20, "vertical_wheel": 0, "horizontal_wheel": 0 } },
+            "event_time_stamp": { "time_stamp": 1200 },
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 1220 },
+            "event_type": "key_down"
+        },
+        { "action": "invoke_dispatcher", "time_stamp": 1400 },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 1470 },
+            "event_type": "key_up"
+        },
+        // F's delayed output restores the generated Shift count.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "e" } },
+            "event_time_stamp": { "time_stamp": 1600 },
+            "event_type": "key_down"
+        },
+        { "action": "invoke_dispatcher", "time_stamp": 2200 },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "e" } },
+            "event_time_stamp": { "time_stamp": 2300 },
+            "event_type": "key_up"
+        }
+    ]
+}

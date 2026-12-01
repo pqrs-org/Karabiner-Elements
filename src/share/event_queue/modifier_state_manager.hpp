@@ -189,6 +189,10 @@ public:
   }
 
   [[nodiscard]] bool allows_rule_matching(const entry& entry) const {
+    // Count adjustments do not start or end a modifier press.
+    if (entry.get_press_tracking().is_modifier_adjustment()) {
+      return false;
+    }
     const auto* suppression = entry.get_modifier_suppression();
     if (!suppression) {
       return true;

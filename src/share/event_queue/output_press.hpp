@@ -87,6 +87,7 @@ private:
   struct modifier_adjustment final {
     output_press_id associated_output;
     press_source_devices source_devices;
+    bool output_only;
   };
 
 public:
@@ -103,7 +104,21 @@ public:
   [[nodiscard]] static press_tracking_data make_output_only_modifier_adjustment(
       output_press_id associated_output = {},
       press_source_devices source_devices = {}) {
-    return press_tracking_data(modifier_adjustment{std::move(associated_output), std::move(source_devices)});
+    return press_tracking_data(modifier_adjustment{
+        .associated_output = std::move(associated_output),
+        .source_devices = std::move(source_devices),
+        .output_only = true,
+    });
+  }
+
+  [[nodiscard]] static press_tracking_data make_regular_modifier_adjustment() {
+    return press_tracking_data(modifier_adjustment{
+        .output_only = false,
+    });
+  }
+
+  [[nodiscard]] bool is_modifier_adjustment() const {
+    return std::holds_alternative<modifier_adjustment>(transition_);
   }
 
   [[nodiscard]] const output_press_id& get_output_press_id() const {
@@ -137,8 +152,8 @@ public:
   }
 
   [[nodiscard]] bool is_output_only_modifier() const {
-    if (std::holds_alternative<modifier_adjustment>(transition_)) {
-      return true;
+    if (const auto* adjustment = std::get_if<modifier_adjustment>(&transition_)) {
+      return adjustment->output_only;
     }
     const auto& id = get_output_press_id();
     return id && id->output_only_modifier;
