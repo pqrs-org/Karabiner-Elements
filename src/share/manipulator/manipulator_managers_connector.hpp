@@ -189,12 +189,20 @@ public:
                        });
   }
 
-  // Query on the pipeline dispatcher, which owns the queues and delayed actions.
-  [[nodiscard]] bool has_input_to_interrupt(device_id device) const {
+  // Call on the pipeline dispatcher, which owns the queues and delayed actions.
+  [[nodiscard]] event_queue::event prepare_cgeventtap_fallback_secure_input_started(device_id device) const {
     std::lock_guard<std::mutex> lock(connections_mutex_);
-    return std::ranges::any_of(connections_, [device](const auto& connection) {
+    // An armed timer can be canceled immediately even if an unrelated match
+    // is holding the notification in an input queue.
+    for (const auto& connection : connections_) {
+      if (auto manager = connection.get_weak_manipulator_manager().lock()) {
+        manager->cancel_delayed_actions_for_device(device);
+      }
+    }
+    const bool has_pending_input = std::ranges::any_of(connections_, [device](const auto& connection) {
       return connection.has_input_to_interrupt(device);
     });
+    return event_queue::event::make_cgeventtap_fallback_secure_input_started_event(has_pending_input);
   }
 
   [[nodiscard]] std::optional<absolute_time_point> min_input_event_time_stamp() const {

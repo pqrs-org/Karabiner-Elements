@@ -37,8 +37,7 @@ public:
                                                                      event_queue::queue&) {
   }
 
-  [[nodiscard]] virtual bool has_pending_actions_for_device(device_id) const {
-    return false;
+  virtual void cancel_delayed_actions_for_device(device_id) {
   }
 
   virtual void handle_device_ungrabbed_event(device_id device_id,

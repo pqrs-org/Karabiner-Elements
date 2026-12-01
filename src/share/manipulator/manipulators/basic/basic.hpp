@@ -197,8 +197,10 @@ public:
     cancel_pending_actions_for_device(front_input_event.get_device_id());
   }
 
-  [[nodiscard]] bool has_pending_actions_for_device(device_id device) const override {
-    return to_delayed_action_ && to_delayed_action_->has_pending_action_for_device(device);
+  void cancel_delayed_actions_for_device(device_id device) override {
+    if (to_delayed_action_) {
+      to_delayed_action_->cancel_for_device(device);
+    }
   }
 
   void handle_device_ungrabbed_event(device_id device_id,
@@ -546,9 +548,7 @@ private:
     if (to_if_held_down_) {
       to_if_held_down_->cancel_for_device(device_id);
     }
-    if (to_delayed_action_) {
-      to_delayed_action_->cancel_for_device(device_id);
-    }
+    cancel_delayed_actions_for_device(device_id);
   }
 
   template <typename Predicate>

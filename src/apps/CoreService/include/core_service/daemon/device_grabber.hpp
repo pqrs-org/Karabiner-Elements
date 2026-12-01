@@ -872,8 +872,7 @@ private:
         {
             .device_id = device,
             .event_time_stamp = event_queue::event_time_stamp(pqrs::osx::chrono::mach_absolute_time_point()),
-            .event = event_queue::event::make_cgeventtap_fallback_secure_input_started_event(
-                manipulator_managers_connector_.has_input_to_interrupt(device)),
+            .event = manipulator_managers_connector_.prepare_cgeventtap_fallback_secure_input_started(device),
             .event_type = event_type::single,
             .state = event_queue::state::virtual_event,
         });

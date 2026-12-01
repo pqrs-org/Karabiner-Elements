@@ -870,7 +870,7 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_secure_input_unrelated_wait_result.json"
     },
     {
-        "description": "Secure Event Input preserves a simultaneous wait when the fallback has no pending input",
+        "description": "Secure Event Input preserves a simultaneous wait with no fallback presses or only a delayed action",
         "input_event_queue": "json/test_cases/simultaneous_secure_input_idle_fallback_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_secure_input_idle_fallback_result.json"
     },

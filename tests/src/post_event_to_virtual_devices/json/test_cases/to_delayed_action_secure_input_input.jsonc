@@ -52,12 +52,15 @@
             "event_time_stamp": { "time_stamp": 930 },
             "event_type": "key_up"
         },
+        // Keep the notification queued until after the delayed action's deadline.
+        { "pause_manipulation": true },
         {
             "device_id": 0,
             "event": { "type": "cgeventtap_fallback_secure_input_started" },
             "event_time_stamp": { "time_stamp": 1000 },
             "event_type": "single"
         },
-        { "action": "invoke_dispatcher", "time_stamp": 1500 }
+        { "action": "invoke_dispatcher", "time_stamp": 1500 },
+        { "pause_manipulation": false }
     ]
 }

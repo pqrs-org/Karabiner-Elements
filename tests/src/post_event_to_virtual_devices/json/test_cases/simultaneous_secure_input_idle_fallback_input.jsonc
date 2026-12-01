@@ -47,7 +47,7 @@
             "event_time_stamp": { "time_stamp": 50 },
             "event_type": "key_up"
         },
-        // Although the fallback key is up, its delayed action still needs cleanup.
+        // A pending fallback action is canceled while B can still match C.
         {
             "device_id": 0,
             "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
@@ -72,12 +72,24 @@
             "event_time_stamp": { "time_stamp": 160 },
             "event_type": "single"
         },
-        { "action": "invoke_dispatcher", "time_stamp": 700 },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "c" } },
+            "event_time_stamp": { "time_stamp": 170 },
+            "event_type": "key_down"
+        },
         {
             "device_id": 1,
             "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
             "event_time_stamp": { "time_stamp": 190 },
             "event_type": "key_up"
-        }
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "c" } },
+            "event_time_stamp": { "time_stamp": 200 },
+            "event_type": "key_up"
+        },
+        { "action": "invoke_dispatcher", "time_stamp": 700 }
     ]
 }

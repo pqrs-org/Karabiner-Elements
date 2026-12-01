@@ -199,10 +199,14 @@ public:
 
   [[nodiscard]] bool has_input_to_interrupt(device_id device) const {
     std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-    return manipulator_store_->output_state.has_active_sources_from_device(device) ||
-           std::ranges::any_of(manipulator_store_->manipulators, [&](const auto& manipulator) {
-             return manipulator->has_pending_actions_for_device(device);
-           });
+    return manipulator_store_->output_state.has_active_sources_from_device(device);
+  }
+
+  void cancel_delayed_actions_for_device(device_id device) {
+    std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
+    for (const auto& manipulator : manipulator_store_->manipulators) {
+      manipulator->cancel_delayed_actions_for_device(device);
+    }
   }
 
   [[nodiscard]] pipeline_output_state::session::callbacks make_output_session_callbacks() const {
