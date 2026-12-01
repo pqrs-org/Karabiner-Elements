@@ -199,8 +199,8 @@ public:
     }
     // Regular suppressions and snapshot suppressions only change modifier state.
     return !suppression->state_only && !entry.is_regular_modifier_suppression() &&
-           suppression_changes_press(*suppression, is_modifier_press(entry),
-                                     find_output_only_press(entry.get_device_id(), suppression->output_press_id));
+           generated_suppression_changes_press(*suppression, is_modifier_press(entry),
+                                               find_output_only_press(entry.get_device_id(), suppression->output_press_id));
   }
 
   // Returns whether the entry changed a tracked press in this queue when
@@ -677,9 +677,9 @@ private:
     }
   };
 
-  [[nodiscard]] static bool suppression_changes_press(const modifier_suppression_event& suppression,
-                                                      bool restored,
-                                                      const tracked_modifier_press* press) {
+  [[nodiscard]] static bool generated_suppression_changes_press(const modifier_suppression_event& suppression,
+                                                                bool restored,
+                                                                const tracked_modifier_press* press) {
     // If a previous rule remapped the press, the upstream transition
     // determines whether that mapping can begin or end.
     return press ? press->suppression_changes_press(suppression.suppression_id, restored) : suppression.changes_press;
@@ -698,7 +698,7 @@ private:
       Finish finish) {
     const bool pressed = is_modifier_press(entry);
     if (const auto* suppression = entry.get_modifier_suppression()) {
-      const bool changed = suppression_changes_press(*suppression, pressed, press);
+      const bool changed = generated_suppression_changes_press(*suppression, pressed, press);
       if (press) {
         press->set_suppression(suppression->suppression_id, pressed);
         return {.applies_rules = changed, .updates_modifiers = changed};
@@ -784,7 +784,7 @@ public:
         : current_(current) {
     }
 
-    [[nodiscard]] bool apply(const entry& entry) {
+    [[nodiscard]] bool replay(const entry& entry) {
       const auto& id = entry.get_output_press_id();
       if (!id || !id->output_only_modifier) {
         return current_.allows_rule_matching(entry);

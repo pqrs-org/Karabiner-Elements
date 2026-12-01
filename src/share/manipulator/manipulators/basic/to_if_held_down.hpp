@@ -94,21 +94,16 @@ public:
         pqrs::osx::chrono::make_milliseconds(duration));
   }
 
-  void cancel(const event_queue::entry& front_input_event) {
-    if (front_input_event.get_event_type() == event_type::key_down) {
+  void cancel_on_key_down(event_type type) {
+    if (type == event_type::key_down) {
       cancel();
     }
   }
 
-  void cancel(const pipeline_output_state::match& match) {
+  void cancel_for_match(const pipeline_output_state::match& match) {
     if (pending_action_ && pending_action_->match.lock().get() == &match) {
       cancel();
     }
-  }
-
-  void cancel() {
-    held_down_task_.cancel();
-    pending_action_.reset();
   }
 
   void cancel_for_device(device_id device) {
@@ -137,6 +132,11 @@ public:
   }
 
 private:
+  void cancel() {
+    held_down_task_.cancel();
+    pending_action_.reset();
+  }
+
   to_event_definitions to_;
   std::optional<event_sender::pending_action_context<std::weak_ptr<pipeline_output_state::match>>> pending_action_;
 

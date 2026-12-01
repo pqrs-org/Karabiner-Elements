@@ -128,7 +128,7 @@ public:
     emplace_back_entry(entry.make_parameters());
   }
 
-  void push_back_entry(const entry& entry, const event& event) {
+  void push_back_entry_with_event(const entry& entry, const event& event) {
     auto parameters = entry.make_parameters();
     parameters.event = event;
     emplace_back_entry(std::move(parameters));

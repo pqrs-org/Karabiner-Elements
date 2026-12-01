@@ -325,7 +325,7 @@ private:
         return !regular && generated_suppressions.empty() && adjustments.empty();
       }
 
-      void handle_device_ungrabbed(const modifier_output_context& context) {
+      void remove_device_suppressions(const modifier_output_context& context) {
         const auto device = context.device_id;
         std::erase_if(generated_suppressions, [device](const auto& value) { return value.device_id == device; });
         std::erase_if(adjustments, [device](const auto& value) { return value.device_id == device; });
@@ -341,10 +341,10 @@ private:
     std::unordered_map<modifier_flag, mandatory_modifier_key_up> suppressed_mandatory_modifiers;
 
     template <typename Predicate>
-    void post_early_key_ups(const event_queue::event_time_stamp& time_stamp,
-                            absolute_time_duration& delay,
-                            event_queue::queue& queue,
-                            Predicate select) {
+    void post_selected_early_key_ups(const event_queue::event_time_stamp& time_stamp,
+                                     absolute_time_duration& delay,
+                                     event_queue::queue& queue,
+                                     Predicate select) {
       std::erase_if(pending_key_ups_,
                     [&](const auto& key_up) {
                       if (key_up.timing != release_timing::before_unrelated_output || !select(key_up)) {
@@ -1374,7 +1374,7 @@ private:
       auto& output = value.output_;
       auto& suppressions = output.suppressed_mandatory_modifiers;
       for (auto it = suppressions.begin(); it != suppressions.end();) {
-        it->second.handle_device_ungrabbed(context);
+        it->second.remove_device_suppressions(context);
         if (it->second.empty()) {
           it = suppressions.erase(it);
         } else {
@@ -1506,7 +1506,7 @@ public:
     for (const auto& [order, state] : active_rules_) {
       absolute_time_duration delay(0);
       auto post_output_releases = [&](output& output, bool is_replacement_trigger = false) {
-        output.post_early_key_ups(
+        output.post_selected_early_key_ups(
             input.get_event_time_stamp(),
             delay,
             queue,

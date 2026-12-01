@@ -1511,7 +1511,7 @@ void run_manipulator_manager_test() {
     for (const auto& change : output.get_entries()) {
       // The downstream stage did not forward the original modifier press.
       expect(!downstream.allows_rule_matching(change));
-      expect(!preview.apply(change));
+      expect(!preview.replay(change));
       downstream.push_back_entry(change);
     }
     expect(!downstream.make_modifier_flags_for_matching(input).contains(modifier));
@@ -1532,12 +1532,12 @@ void run_manipulator_manager_test() {
     };
     for (const auto& change : output.get_entries()) {
       const bool restoring = change.get_event_type() == event_type::key_down;
-      expect(!remapped_preview.apply(change));
+      expect(!remapped_preview.replay(change));
       // A normal suppression only changes the preview while the modifier is active.
       probe.event_type = event_type::key_up;
-      expect(remapped_preview.apply(entry(probe)) == restoring);
+      expect(remapped_preview.replay(entry(probe)) == restoring);
       probe.event_type = event_type::key_down;
-      expect(remapped_preview.apply(entry(probe)) == restoring);
+      expect(remapped_preview.replay(entry(probe)) == restoring);
 
       expect(!remapped_output.allows_rule_matching(change));
       remapped_output.push_back_entry(change);

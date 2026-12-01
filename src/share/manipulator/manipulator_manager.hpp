@@ -151,7 +151,7 @@ public:
             if (forwards_input) {
               if (preserve_held_output) {
                 using event = event_queue::event;
-                output_event_queue->push_back_entry(
+                output_event_queue->push_back_entry_with_event(
                     front_input_event,
                     event::make_device_keys_and_pointing_buttons_are_released_event(event::released_device_output::preserve));
               } else {

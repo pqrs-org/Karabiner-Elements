@@ -155,7 +155,7 @@ public:
     }
 
     if (to_if_held_down_) {
-      to_if_held_down_->cancel(front_input_event);
+      to_if_held_down_->cancel_on_key_down(front_input_event.get_event_type());
     }
     if (to_delayed_action_) {
       to_delayed_action_->cancel(front_input_event);
@@ -355,7 +355,7 @@ private:
     post_key_up_output(input, input_queue, condition_context, match, session, delay, output, output_state);
     if (to_if_held_down_ &&
         (match->releases_output_when_source_ends() || match->has_interrupted_source())) {
-      to_if_held_down_->cancel(*match);
+      to_if_held_down_->cancel_for_match(*match);
     }
     if (to_if_other_key_pressed_ && match->releases_output_when_source_ends()) {
       output_state.finish_replacement(*this, *match, input, delay, output);
@@ -431,7 +431,7 @@ private:
       }
       // The manager already checked the front entry. Replay it so the
       // following entries see this stage's modifier state in queue order.
-      if (!modifier_preview.apply(entry) && &entry != &input) {
+      if (!modifier_preview.replay(entry) && &entry != &input) {
         continue;
       }
 

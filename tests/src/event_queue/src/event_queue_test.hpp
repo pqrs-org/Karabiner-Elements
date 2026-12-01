@@ -98,7 +98,7 @@ void run_event_queue_test() {
     expect(entry1 == entry2);
 
     krbn::event_queue::queue forwarded;
-    forwarded.push_back_entry(entry1, b_event);
+    forwarded.push_back_entry_with_event(entry1, b_event);
     const auto& replacement = forwarded.get_entries().back();
     expect(replacement.get_event() == b_event);
     expect(replacement.get_output_press_id() == press);
