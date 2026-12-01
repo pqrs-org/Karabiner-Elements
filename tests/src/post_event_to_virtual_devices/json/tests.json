@@ -895,6 +895,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_device_ungrabbed_after_match_result.json"
     },
     {
+        "description": "keep a simultaneous held-down action pending until all inputs are released",
+        "input_event_queue": "json/test_cases/simultaneous_held_down_key_up_all_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_held_down_key_up_all_result.json"
+    },
+    {
         "description": "cancel a simultaneous held-down action when a source device stops delivering input",
         "input_event_queue": "json/test_cases/simultaneous_interrupted_held_down_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_interrupted_held_down_result.json"

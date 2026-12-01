@@ -344,7 +344,8 @@ private:
 
     absolute_time_duration delay(0);
     post_key_up_output(input, input_queue, condition_context, match, session, delay, output, output_state);
-    if (to_if_held_down_) {
+    if (to_if_held_down_ &&
+        (match->releases_output_when_source_ends() || match->has_interrupted_source())) {
       to_if_held_down_->cancel(*match);
     }
     if (to_if_other_key_pressed_ && match->releases_output_when_source_ends()) {
