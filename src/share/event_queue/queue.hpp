@@ -222,8 +222,12 @@ public:
                                                                      suppression_id);
   }
 
-  [[nodiscard]] bool modifier_suppression_changes_press(const entry& entry) const {
-    return modifier_state_manager_.modifier_suppression_changes_press(entry);
+  [[nodiscard]] bool allows_rule_matching(const entry& entry) const {
+    return modifier_state_manager_.allows_rule_matching(entry);
+  }
+
+  [[nodiscard]] auto preview_generated_modifiers() const {
+    return modifier_state_manager::generated_modifier_preview(modifier_state_manager_);
   }
 
   // Apply the modifier portion of an entry without enqueueing it.

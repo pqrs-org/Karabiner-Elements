@@ -2,6 +2,8 @@
 
 #include "../../types.hpp"
 #include "simultaneous_options.hpp"
+#include <algorithm>
+#include <functional>
 #include <pqrs/json.hpp>
 #include <set>
 #include <vector>
@@ -112,37 +114,22 @@ public:
     return false;
   }
 
-  static bool test_key_order(const std::vector<event_queue::event>& events,
+  template <typename Event, typename Projection = std::identity>
+  static bool test_key_order(const std::vector<Event>& events,
                              simultaneous_options::key_order key_order,
-                             const std::vector<event_definition>& event_definitions) {
-    switch (key_order) {
-      case simultaneous_options::key_order::insensitive:
-        // Do nothing
-        break;
-
-      case simultaneous_options::key_order::strict:
-        for (auto events_it = std::begin(events); events_it != std::end(events); std::advance(events_it, 1)) {
-          auto event_definitions_index = static_cast<size_t>(std::distance(std::begin(events), events_it));
-          if (event_definitions_index < event_definitions.size()) {
-            if (!test_event(*events_it, event_definitions[event_definitions_index])) {
-              return false;
-            }
-          }
-        }
-        break;
-
-      case simultaneous_options::key_order::strict_inverse:
-        for (auto events_it = std::begin(events); events_it != std::end(events); std::advance(events_it, 1)) {
-          auto event_definitions_index = static_cast<size_t>(std::distance(std::begin(events), events_it));
-          if (event_definitions_index < event_definitions.size()) {
-            if (!test_event(*events_it, event_definitions[event_definitions.size() - 1 - event_definitions_index])) {
-              return false;
-            }
-          }
-        }
-        break;
+                             const std::vector<event_definition>& event_definitions,
+                             Projection projection = {}) {
+    const bool inverse = key_order == simultaneous_options::key_order::strict_inverse;
+    if (!inverse && key_order != simultaneous_options::key_order::strict) {
+      return true;
     }
-
+    const auto count = std::min(events.size(), event_definitions.size());
+    for (size_t index = 0; index < count; ++index) {
+      const auto definition_index = inverse ? event_definitions.size() - 1 - index : index;
+      if (!test_event(std::invoke(projection, events[index]), event_definitions[definition_index])) {
+        return false;
+      }
+    }
     return true;
   }
 

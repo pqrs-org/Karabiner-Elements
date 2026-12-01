@@ -1201,13 +1201,6 @@ public:
            starts_new_output(resolve_definitions());
   }
 
-  [[nodiscard]] static bool applies_rules(const event_queue::entry& input,
-                                          const event_queue::queue& queue) {
-    // Regular suppressions change modifier state without creating rule input.
-    // A generated modifier can be remapped, so its effective transitions still run rules.
-    return !input.is_regular_modifier_suppression() && queue.modifier_suppression_changes_press(input);
-  }
-
   [[nodiscard]] static bool cancels_to_if_alone(const event_queue::event& event) {
     auto key = event.get_if<momentary_switch_event>();
     return !key || key->valid();

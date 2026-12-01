@@ -279,7 +279,7 @@ private:
       std::shared_ptr<const pipeline_output_state::session> session) {
     std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
     auto& output_state = manipulator_store_->output_state;
-    if (!pipeline_output_state::applies_rules(input, *output_queue)) {
+    if (!output_queue->allows_rule_matching(input)) {
       return rule_execution_result::complete;
     }
 

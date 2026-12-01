@@ -283,7 +283,7 @@ private:
       return manipulate_result::passed;
     }
 
-    auto result = find_input_match(input, input_queue, now);
+    auto result = find_input_match(input, input_queue, *output, now);
     switch (result.status) {
       case input_match_status::unmatched:
         return manipulate_result::passed;
@@ -368,6 +368,7 @@ private:
 
   [[nodiscard]] input_match_result find_input_match(event_queue::entry& input,
                                                     const event_queue::queue& input_queue,
+                                                    const event_queue::queue& output_queue,
                                                     absolute_time_point now) const {
     const auto& options = *from_.get_simultaneous_options();
     const auto& definitions = from_.get_event_definitions();
@@ -377,7 +378,6 @@ private:
     const auto end_time_stamp = time_stamp.get_time_stamp() + threshold;
 
     std::vector<manipulators::from_event> from_events;
-    std::vector<event_queue::event> ordered_key_down_events;
     std::vector<event_queue::event> ordered_key_up_events;
     bool wait_interrupted = false;
     const auto interrupts_wait = [&](const event_queue::entry& entry) {
@@ -398,11 +398,12 @@ private:
       return entry.get_interrupted() && std::ranges::contains(from_events, manipulators::from_event(entry));
     };
 
+    auto modifier_preview = output_queue.preview_generated_modifiers();
     const auto& entries = input_queue.get_entries();
     auto next = entries.begin();
     for (; next != entries.end(); ++next) {
       const auto& entry = *next;
-      if (entry.get_validity() == validity::invalid || entry.is_regular_modifier_suppression()) {
+      if (entry.get_validity() == validity::invalid) {
         continue;
       }
       if (end_time_stamp < entry.get_event_time_stamp().get_time_stamp()) {
@@ -413,15 +414,19 @@ private:
         wait_interrupted = true;
         break;
       }
+      // The manager already checked the front entry. Replay it so the
+      // following entries see this stage's modifier state in queue order.
+      if (!modifier_preview.apply(entry) && &entry != &input) {
+        continue;
+      }
 
       const auto& event = entry.get_event();
       switch (entry.get_event_type()) {
         case event_type::key_down:
           if (from_event_definition::test_event(event, from_)) {
             // Keep the first press when several devices provide the same key.
-            if (!std::ranges::contains(ordered_key_down_events, event)) {
+            if (!std::ranges::contains(from_events, event, &manipulators::from_event::get_event)) {
               from_events.emplace_back(entry);
-              ordered_key_down_events.push_back(event);
             }
           } else if (!options.get_detect_key_down_uninterruptedly() && !all_from_events_found(from_events)) {
             return {};
@@ -446,7 +451,8 @@ private:
 
     const auto key_up_order = options.get_key_up_order();
     if (from_events.empty() ||
-        !from_event_definition::test_key_order(ordered_key_down_events, options.get_key_down_order(), definitions) ||
+        !from_event_definition::test_key_order(from_events, options.get_key_down_order(), definitions,
+                                               &manipulators::from_event::get_event) ||
         !from_event_definition::test_key_order(ordered_key_up_events, key_up_order, definitions)) {
       return {};
     }

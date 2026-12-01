@@ -161,12 +161,13 @@ void run_manipulator_manager_test() {
     auto manager = std::make_shared<manipulator::manipulator_manager>();
     auto callbacks = manager->make_output_session_callbacks();
     auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
-    manager->push_back_manipulator(nlohmann::json::parse(R"({
-      "type": "basic",
-      "from": { "key_code": "a" },
-      "to": [{ "key_code": "a", "modifiers": ["left_shift"] }]
-    })"),
-                                   parameters);
+    manager->push_back_manipulator(
+        nlohmann::json::parse(R"({
+          "type": "basic",
+          "from": { "key_code": "a" },
+          "to": [{ "key_code": "a", "modifiers": ["left_shift"] }]
+        })"),
+        parameters);
 
     auto input = std::make_shared<queue>();
     auto output = std::make_shared<queue>();
@@ -290,12 +291,13 @@ void run_manipulator_manager_test() {
 
     auto manager = std::make_shared<manipulator::manipulator_manager>();
     auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
-    manager->push_back_manipulator(nlohmann::json::parse(R"({
-      "type": "basic",
-      "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
-      "to": [{ "key_code": "b", "repeat": false }]
-    })"),
-                                   parameters);
+    manager->push_back_manipulator(
+        nlohmann::json::parse(R"({
+          "type": "basic",
+          "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
+          "to": [{ "key_code": "b", "repeat": false }]
+        })"),
+        parameters);
     auto input = std::make_shared<queue>();
     auto output = std::make_shared<queue>();
     auto configuration = std::make_shared<core_configuration::core_configuration>();
@@ -649,6 +651,91 @@ void run_manipulator_manager_test() {
     post(f12, event_type::key_up);
   };
 
+  "simultaneous checks generated modifier restorations in the current stage"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    enum class suppression_location { both_queues,
+                                      input_queue,
+                                      output_queue,
+                                      pending_input };
+    for (auto location : {suppression_location::both_queues,
+                          suppression_location::input_queue,
+                          suppression_location::output_queue,
+                          suppression_location::pending_input}) {
+      manipulator::manipulator_manager manager;
+      auto configuration = std::make_shared<core_configuration::core_configuration>();
+      manager.push_back_manipulator(
+          nlohmann::json::parse(R"({
+          "type": "basic",
+          "from": {
+            "simultaneous": [{ "key_code": "a" }, { "key_code": "left_shift" }],
+            "modifiers": { "optional": ["any"] }
+          },
+          "to": [{ "key_code": "b" }]
+        })"),
+          std::make_shared<core_configuration::details::complex_modifications_parameters>());
+
+      auto input = std::make_shared<queue>();
+      auto output = std::make_shared<queue>();
+      const auto a = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                  pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
+      const auto shift = event(momentary_switch_event(modifier_flag::left_shift));
+      const auto shift_press = make_accompanying_modifier_press(std::make_shared<const output_press>(), true);
+      const auto a_press = std::make_shared<const output_press>();
+      const modifier_suppression_event first{shift_press, std::make_shared<const modifier_suppression>()};
+      const modifier_suppression_event second{shift_press, std::make_shared<const modifier_suppression>()};
+      const auto make_entry = [&](const event& key, event_type type, press_tracking_data tracking) {
+        return entry({
+            .device_id = device_id(1),
+            .event_time_stamp = event_time_stamp(absolute_time_point(100)),
+            .event = key,
+            .event_type = type,
+            .press_tracking = tracking,
+        });
+      };
+      const auto enqueue = [&](const event& key, event_type type, press_tracking_data tracking) {
+        input->push_back_entry(make_entry(key, type, tracking));
+      };
+
+      enqueue(shift, event_type::key_down, shift_press);
+      enqueue(shift, event_type::key_up, first);
+      if (location == suppression_location::both_queues) {
+        enqueue(shift, event_type::key_up, second);
+      }
+      while (manager.manipulate(input, output, absolute_time_point(100), configuration)) {
+      }
+      expect(input->empty());
+      expect(!output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+      if (location == suppression_location::input_queue) {
+        input->apply_modifier_state(make_entry(shift, event_type::key_up, second));
+      } else if (location == suppression_location::output_queue) {
+        output->apply_modifier_state(make_entry(shift, event_type::key_up, second));
+      }
+      output->clear_events();
+
+      enqueue(a, event_type::key_down, a_press);
+      if (location == suppression_location::pending_input) {
+        enqueue(shift, event_type::key_up, second);
+      }
+      enqueue(shift, event_type::key_down, first);
+      enqueue(a, event_type::key_up, a_press);
+      while (manager.manipulate(input, output, absolute_time_point(100), configuration)) {
+      }
+
+      expect(input->empty());
+      const auto& entries = output->get_entries();
+      if (location == suppression_location::input_queue) {
+        const auto b = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                    pqrs::hid::usage::keyboard_or_keypad::keyboard_b));
+        expect(std::ranges::count(entries, b, &entry::get_event) == 2);
+      } else {
+        expect(std::ranges::count(entries, a, &entry::get_event) == 2);
+      }
+      expect(!output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
+    }
+  };
+
   "generated Caps Lock survives a downstream remap until early release"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;
@@ -657,18 +744,20 @@ void run_manipulator_manager_test() {
     auto downstream = std::make_shared<manipulator::manipulator_manager>();
     auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
     auto configuration = std::make_shared<core_configuration::core_configuration>();
-    upstream->push_back_manipulator(nlohmann::json::parse(R"({
-      "type": "basic",
-      "from": { "key_code": "a" },
-      "to": [{ "key_code": "b", "modifiers": ["caps_lock"] }]
-    })"),
-                                    parameters);
-    downstream->push_back_manipulator(nlohmann::json::parse(R"({
-      "type": "basic",
-      "from": { "key_code": "b", "modifiers": { "optional": ["any"] } },
-      "to": [{ "key_code": "c" }]
-    })"),
-                                      parameters);
+    upstream->push_back_manipulator(
+        nlohmann::json::parse(R"({
+          "type": "basic",
+          "from": { "key_code": "a" },
+          "to": [{ "key_code": "b", "modifiers": ["caps_lock"] }]
+        })"),
+        parameters);
+    downstream->push_back_manipulator(
+        nlohmann::json::parse(R"({
+          "type": "basic",
+          "from": { "key_code": "b", "modifiers": { "optional": ["any"] } },
+          "to": [{ "key_code": "c" }]
+        })"),
+        parameters);
 
     auto input = std::make_shared<queue>();
     auto intermediate = std::make_shared<queue>();
@@ -906,12 +995,13 @@ void run_manipulator_manager_test() {
     expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
 
     // Consuming the next trigger press without emitting a key keeps Shift held.
-    upstream->push_back_manipulator(nlohmann::json::parse(R"({
-      "type": "basic",
-      "from": { "key_code": "b" },
-      "to": [{ "key_code": "vk_none" }]
-    })"),
-                                    parameters);
+    upstream->push_back_manipulator(
+        nlohmann::json::parse(R"({
+          "type": "basic",
+          "from": { "key_code": "b" },
+          "to": [{ "key_code": "vk_none" }]
+        })"),
+        parameters);
     output->clear_events();
     post(b, event_type::key_down, trigger);
     expect(output->get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));

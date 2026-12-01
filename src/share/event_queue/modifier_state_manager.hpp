@@ -188,16 +188,15 @@ public:
     return press && press->suppressions.contains(suppression_id);
   }
 
-  [[nodiscard]] bool modifier_suppression_changes_press(const entry& entry) const {
+  [[nodiscard]] bool allows_rule_matching(const entry& entry) const {
     const auto* suppression = entry.get_modifier_suppression();
-    if (suppression) {
-      if (const auto* press = find_output_only_press(entry.get_device_id(), suppression->output_press_id)) {
-        return press->suppression_changes_press(suppression->suppression_id, is_modifier_press(entry));
-      }
+    if (!suppression) {
+      return true;
     }
-    // A previous rule may have remapped this press. If it arrives here again,
-    // only an effective upstream transition can begin or end that mapping.
-    return !suppression || suppression->changes_press;
+    // Regular suppressions affect modifier state without producing rule input.
+    return !entry.is_regular_modifier_suppression() &&
+           suppression_changes_press(*suppression, is_modifier_press(entry),
+                                     find_output_only_press(entry.get_device_id(), suppression->output_press_id));
   }
 
   // Returns whether the entry changed a tracked press in this queue when
@@ -259,7 +258,7 @@ private:
         state.released_while_suppressed.clear();
       }
     }
-    erase_empty_output_only_states();
+    std::erase_if(output_only_states_, [](const auto& entry) { return entry.second.empty(); });
   }
 
   [[nodiscard]] std::unordered_set<modifier_flag> make_associated_modifier_flags(const entry& entry) const {
@@ -403,29 +402,23 @@ private:
     auto& state = it->second;
     bool update_modifiers = true;
     if (const auto& press_id = entry.get_output_press_id()) {
-      const bool pressed = is_modifier_press(entry);
-      const auto* suppression = entry.get_modifier_suppression();
       auto release = state.presses.find(press_id);
-      if (suppression && release != state.presses.end()) {
-        update_modifiers = release->second.update_suppression(suppression->suppression_id, pressed);
-      } else if (pressed && (!suppression || suppression->changes_press)) {
-        if (auto modifier = get_modifier_flag(entry.get_event())) {
-          update_modifiers = state.presses.emplace(press_id, tracked_modifier_press{*modifier, entry.get_press_tracking().get_source_devices()}).second;
-        }
-      } else if (release != state.presses.end()) {
-        // A real key_up during a tagged suspension needs no second decrement.
-        update_modifiers = release->second.is_pressed();
-        if (update_modifiers &&
-            entry.get_event_type() == event_type::key_up &&
-            !state.modifiers.is_pressed(release->second.modifier)) {
-          // Retain the balance for legacy temporary clears without an ID.
-          state.released_while_suppressed.insert(release->second.modifier);
-        }
-        state.presses.erase(release);
-      } else {
-        // A stage that remapped the press never received this modifier down.
-        update_modifiers = false;
-      }
+      const auto transition = apply_generated_modifier_transition(
+          entry,
+          release == state.presses.end() ? nullptr : &release->second,
+          [&](tracked_modifier_press press) {
+            state.presses.emplace(press_id, std::move(press));
+          },
+          [&](bool was_pressed) {
+            if (was_pressed &&
+                entry.get_event_type() == event_type::key_up &&
+                !state.modifiers.is_pressed(release->second.modifier)) {
+              // Retain the balance for legacy temporary clears without an ID.
+              state.released_while_suppressed.insert(release->second.modifier);
+            }
+            state.presses.erase(release);
+          });
+      update_modifiers = transition.updates_modifiers;
     } else if (const auto sources = entry.get_press_tracking().get_source_devices()) {
       if (const auto modifier = get_modifier_flag(entry.get_event())) {
         // A count adjustment carries provenance without a press ID.
@@ -448,24 +441,16 @@ private:
                                                          flag.get_type() == modifier_flag_manager::active_modifier_flag::type::decrease;
                                                 });
                   });
-    if (!state.presses.empty() &&
-        state.released_while_suppressed.empty() &&
-        state.modifiers.make_modifier_flags().empty()) {
-      // Keep release identities across a temporary modifier clear without
-      // retaining inactive modifier counts.
-      state.modifiers.reset();
+    if (state.released_while_suppressed.empty() && state.modifiers.make_modifier_flags().empty()) {
+      if (state.presses.empty()) {
+        output_only_states_.erase(it);
+      } else {
+        // Keep release identities across a temporary modifier clear without
+        // retaining inactive modifier counts.
+        state.modifiers.reset();
+      }
     }
-    erase_empty_output_only_states();
     return update_modifiers;
-  }
-
-  void erase_empty_output_only_states() {
-    std::erase_if(output_only_states_,
-                  [](const auto& pair) {
-                    return pair.second.presses.empty() &&
-                           pair.second.released_while_suppressed.empty() &&
-                           pair.second.modifiers.make_modifier_flags().empty();
-                  });
   }
 
   static void update_state(modifier_flag_manager& state,
@@ -623,20 +608,75 @@ private:
       return suppressions.empty();
     }
 
-    [[nodiscard]] bool suppression_changes_press(const modifier_suppression_id& id, bool restored) const {
+    [[nodiscard]] bool suppression_changes_press(const modifier_suppression_id& id,
+                                                 bool restored) const {
       return restored ? suppressions.size() == 1 && suppressions.contains(id) : is_pressed();
     }
 
-    bool update_suppression(const modifier_suppression_id& id, bool restored) {
+    bool update_suppression(const modifier_suppression_id& id,
+                            bool restored) {
       const bool changed = suppression_changes_press(id, restored);
+      set_suppression(id, restored);
+      return changed;
+    }
+
+    void set_suppression(const modifier_suppression_id& id,
+                         bool restored) {
       if (restored) {
         suppressions.erase(id);
       } else {
         suppressions.insert(id);
       }
-      return changed;
     }
   };
+
+  [[nodiscard]] static bool suppression_changes_press(const modifier_suppression_event& suppression,
+                                                      bool restored,
+                                                      const tracked_modifier_press* press) {
+    // If a previous rule remapped the press, the upstream transition
+    // determines whether that mapping can begin or end.
+    return press ? press->suppression_changes_press(suppression.suppression_id, restored) : suppression.changes_press;
+  }
+
+  struct generated_modifier_transition final {
+    bool applies_rules;
+    bool updates_modifiers;
+  };
+
+  template <typename Start, typename Finish>
+  [[nodiscard]] static generated_modifier_transition apply_generated_modifier_transition(
+      const entry& entry,
+      tracked_modifier_press* press,
+      Start start,
+      Finish finish) {
+    const bool pressed = is_modifier_press(entry);
+    if (const auto* suppression = entry.get_modifier_suppression()) {
+      const bool changed = suppression_changes_press(*suppression, pressed, press);
+      if (press) {
+        press->set_suppression(suppression->suppression_id, pressed);
+        return {.applies_rules = changed, .updates_modifiers = changed};
+      }
+      if (!changed) {
+        return {.applies_rules = false, .updates_modifiers = false};
+      }
+    }
+    if (pressed) {
+      if (auto modifier = get_modifier_flag(entry.get_event())) {
+        if (press) {
+          return {.applies_rules = true, .updates_modifiers = false};
+        }
+        start(tracked_modifier_press{*modifier, entry.get_press_tracking().get_source_devices()});
+      }
+      return {.applies_rules = true, .updates_modifiers = true};
+    }
+    const bool was_pressed = press && press->is_pressed();
+    if (press) {
+      finish(was_pressed);
+    }
+    // A real key_up can end a downstream mapping even when the local
+    // modifier is already suppressed or was remapped in this stage.
+    return {.applies_rules = true, .updates_modifiers = was_pressed};
+  }
 
   struct regular_press_state final {
     output_press_origin origin;
@@ -646,6 +686,12 @@ private:
 
   // State for generated modifiers associated with one output key press.
   struct output_only_state final {
+    [[nodiscard]] bool empty() const {
+      return presses.empty() &&
+             released_while_suppressed.empty() &&
+             modifiers.make_modifier_flags().empty();
+    }
+
     std::vector<std::pair<modifier_flag, press_source_devices>> adjustment_sources;
     // Modifier changes at this queue. Pressed flags contribute to matching
     // only for the associated press and its descendants.
@@ -682,6 +728,48 @@ private:
                      output_only_state,
                      output_press_origin_hash>
       output_only_states_;
+
+public:
+  // Replay queued generated modifier transitions without changing live state.
+  class generated_modifier_preview final {
+  public:
+    explicit generated_modifier_preview(const modifier_state_manager& current)
+        : current_(current) {
+    }
+
+    [[nodiscard]] bool apply(const entry& entry) {
+      const auto& id = entry.get_output_press_id();
+      if (!id || !id->output_only_modifier) {
+        return current_.allows_rule_matching(entry);
+      }
+      if (!get_modifier_flag(entry.get_event())) {
+        return true;
+      }
+
+      const auto device = entry.get_device_id();
+      auto [it, inserted] = presses_.try_emplace(output_press_origin{device, id});
+      auto& press = it->second;
+      if (inserted) {
+        if (const auto* current = current_.find_output_only_press(device, id)) {
+          press = *current;
+        }
+      }
+
+      const auto transition = apply_generated_modifier_transition(
+          entry,
+          press ? &*press : nullptr,
+          [&](tracked_modifier_press started) { press.emplace(std::move(started)); },
+          [&](bool) { press.reset(); });
+      return transition.applies_rules;
+    }
+
+  private:
+    const modifier_state_manager& current_;
+    std::unordered_map<output_press_origin,
+                       std::optional<tracked_modifier_press>,
+                       output_press_origin_hash>
+        presses_;
+  };
 };
 
 } // namespace krbn::event_queue
