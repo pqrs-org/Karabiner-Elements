@@ -900,6 +900,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_interrupted_held_down_result.json"
     },
     {
+        "description": "stop a fallback held-down timer before queued Secure Event Input releases",
+        "input_event_queue": "json/test_cases/to_if_held_down_secure_input_queued_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_held_down_secure_input_queued_result.json"
+    },
+    {
         "description": "keep replacement output until all simultaneous inputs are released",
         "input_event_queue": "json/test_cases/simultaneous_replacement_all_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/simultaneous_replacement_all_result.json"

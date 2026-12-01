@@ -723,16 +723,19 @@ void run_event_queue_test() {
     expect(flags.output_only_for_manipulation == std::unordered_set{modifier_flag::left_shift, modifier_flag::left_option});
   };
 
-  "output-only modifier and all-released policy survive JSON round trips"_test = [] {
+  "press and device lifecycle flags survive JSON round trips"_test = [] {
     using namespace krbn::event_queue;
 
     const entry modifier({
         .event = left_shift_event,
+        .event_type = krbn::event_type::key_up,
+        .interrupted = true,
         .press_tracking = make_accompanying_modifier_press(std::make_shared<const output_press>(), true),
     });
     const auto decoded = entry::make_from_json(modifier.to_json());
     expect(decoded.get_output_only_modifier());
     expect(!decoded.get_output_press_id());
+    expect(decoded == modifier);
 
     using output = event::released_device_output;
     for (const auto policy : {output::release, output::preserve}) {

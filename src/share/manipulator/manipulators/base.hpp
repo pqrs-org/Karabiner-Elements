@@ -37,7 +37,7 @@ public:
                                                                      event_queue::queue&) {
   }
 
-  virtual void stop_delayed_action_timers_for_device(device_id) {
+  virtual void stop_action_timers_for_device(device_id) {
   }
 
   [[nodiscard]] virtual bool has_input_to_interrupt(device_id) const {

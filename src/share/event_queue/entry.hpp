@@ -85,6 +85,10 @@ public:
         result.lazy = *v;
       }
 
+      if (auto v = pqrs::json::find<bool>(json, "interrupted")) {
+        result.interrupted = *v;
+      }
+
       if (auto v = pqrs::json::find<bool>(json, "sync_hid_modifiers")) {
         result.sync_hid_modifiers = *v;
       }

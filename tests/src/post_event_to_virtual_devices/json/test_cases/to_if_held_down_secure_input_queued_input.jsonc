@@ -1,0 +1,52 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to": [{ "key_code": "b" }],
+                "to_if_held_down": [{ "key_code": "x" }]
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 0,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_down"
+        },
+        // The notification arrives before its queued releases are processed.
+        { "pause_manipulation": true },
+        {
+            "device_id": 0,
+            "event": { "type": "cgeventtap_fallback_secure_input_started" },
+            "event_time_stamp": { "time_stamp": 590 },
+            "event_type": "single"
+        },
+        { "action": "invoke_dispatcher", "time_stamp": 610 },
+        { "pause_manipulation": false },
+        // A hold on an IOHID device can still reach its threshold.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 1000 },
+            "event_type": "key_down"
+        },
+        { "pause_manipulation": true },
+        {
+            "device_id": 0,
+            "event": { "type": "cgeventtap_fallback_secure_input_started" },
+            "event_time_stamp": { "time_stamp": 1490 },
+            "event_type": "single"
+        },
+        { "action": "invoke_dispatcher", "time_stamp": 1510 },
+        { "pause_manipulation": false },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 1520 },
+            "event_type": "key_up"
+        }
+    ]
+}

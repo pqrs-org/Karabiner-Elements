@@ -192,11 +192,11 @@ public:
   // Call on the pipeline dispatcher, which owns the queues and delayed actions.
   [[nodiscard]] event_queue::event prepare_cgeventtap_fallback_secure_input_started(device_id device) const {
     std::lock_guard<std::mutex> lock(connections_mutex_);
-    // Stop timers as soon as the notification arrives. Earlier queued input
-    // can still run to_if_canceled until the notification is processed.
+    // Stop timers as soon as the notification arrives. An earlier queued
+    // key_down can still run to_delayed_action.to_if_canceled.
     for (const auto& connection : connections_) {
       if (auto manager = connection.get_weak_manipulator_manager().lock()) {
-        manager->stop_delayed_action_timers_for_device(device);
+        manager->stop_action_timers_for_device(device);
       }
     }
     const bool has_pending_input = std::ranges::any_of(connections_, [device](const auto& connection) {

@@ -205,10 +205,10 @@ public:
            });
   }
 
-  void stop_delayed_action_timers_for_device(device_id device) {
+  void stop_action_timers_for_device(device_id device) {
     std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
     for (const auto& manipulator : manipulator_store_->manipulators) {
-      manipulator->stop_delayed_action_timers_for_device(device);
+      manipulator->stop_action_timers_for_device(device);
     }
   }
 
