@@ -1170,6 +1170,16 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_other_key_pressed_2_result.json"
     },
     {
+        "description": "replacement and ordinary output each hold the same key",
+        "input_event_queue": "json/test_cases/to_if_other_key_pressed_overlapping_output_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_other_key_pressed_overlapping_output_result.json"
+    },
+    {
+        "description": "replacement and ordinary output hold the same key through a downstream remap",
+        "input_event_queue": "json/test_cases/to_if_other_key_pressed_overlapping_output_chained_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_other_key_pressed_overlapping_output_chained_result.json"
+    },
+    {
         "description": "match overlapping vk_none outputs as separate presses",
         "input_event_queue": "json/test_cases/vk_none_overlapping_presses_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/vk_none_overlapping_presses_result.json"
