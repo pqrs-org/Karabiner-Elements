@@ -15,6 +15,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/secure_input_repeat_modifiers_result.json"
     },
     {
+        "description": "Secure Event Input flushes a pending lazy modifier release from CGEventTap",
+        "input_event_queue": "json/test_cases/secure_input_lazy_modifier_release_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/secure_input_lazy_modifier_release_result.json"
+    },
+    {
         "description": "restoring a mandatory modifier does not start a second downstream remap",
         "input_event_queue": "json/test_cases/regular_modifier_suppression_remap_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/regular_modifier_suppression_remap_result.json"

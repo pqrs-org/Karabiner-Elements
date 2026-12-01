@@ -199,7 +199,10 @@ public:
 
   [[nodiscard]] bool has_input_to_interrupt(device_id device) const {
     std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-    return manipulator_store_->output_state.has_active_sources_from_device(device);
+    return manipulator_store_->output_state.has_active_sources_from_device(device) ||
+           std::ranges::any_of(manipulator_store_->manipulators, [device](const auto& manipulator) {
+             return manipulator->has_input_to_interrupt(device);
+           });
   }
 
   void stop_delayed_action_timers_for_device(device_id device) {

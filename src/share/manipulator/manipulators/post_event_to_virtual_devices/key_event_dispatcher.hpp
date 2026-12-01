@@ -2,6 +2,9 @@
 
 #include "../from_event.hpp"
 #include "queue.hpp"
+#include <algorithm>
+#include <map>
+#include <unordered_set>
 
 namespace krbn::manipulator::manipulators::post_event_to_virtual_devices {
 class key_event_dispatcher final {
@@ -82,6 +85,43 @@ public:
     }
   }
 
+  void update_lazy_modifier_release(modifier_flag modifier,
+                                    const modifier_flag_manager& modifier_flags,
+                                    const event_queue::entry& entry) {
+    if (modifier_flags.is_pressed(modifier)) {
+      lazy_modifier_releases_.erase(modifier);
+    } else if (entry.get_lazy() && entry.get_event_type() == event_type::key_up &&
+               entry.get_output_press_id() && !entry.get_modifier_suppression() &&
+               pressed_modifier_flags_.contains(modifier)) {
+      // A temporary suppression can make the logical modifier inactive
+      // before its source key is released.
+      auto& devices = lazy_modifier_releases_[modifier];
+      if (const auto sources = entry.get_press_tracking().get_source_devices()) {
+        devices.insert(sources->begin(), sources->end());
+      } else {
+        devices.insert(entry.get_device_id());
+      }
+    }
+  }
+
+  [[nodiscard]] bool has_lazy_modifier_release_for_device(device_id device) const {
+    return std::ranges::any_of(lazy_modifier_releases_, [device](const auto& release) {
+      return release.second.contains(device);
+    });
+  }
+
+  void dispatch_lazy_modifier_releases_for_device(device_id device,
+                                                  const modifier_flag_manager& modifier_flags,
+                                                  queue& queue,
+                                                  absolute_time_point time_stamp) {
+    for (auto it = lazy_modifier_releases_.begin(); it != lazy_modifier_releases_.end();) {
+      const auto& [modifier, devices] = *it++;
+      if (devices.contains(device)) {
+        dispatch_interrupted_modifier_release(modifier, modifier_flags, queue, time_stamp);
+      }
+    }
+  }
+
   void dispatch_caps_lock(const modifier_flag_manager& modifier_flag_manager,
                           queue& queue,
                           absolute_time_point time_stamp) {
@@ -143,6 +183,7 @@ private:
                                  bool pressed,
                                  queue& queue,
                                  absolute_time_point time_stamp) {
+    lazy_modifier_releases_.erase(modifier);
     momentary_switch_event key(modifier);
     if (key.valid()) {
       enqueue_key_event(key.get_usage_pair(),
@@ -170,5 +211,6 @@ private:
 
   std::vector<from_event> pressed_keys_;
   std::unordered_set<modifier_flag> pressed_modifier_flags_;
+  std::map<modifier_flag, std::unordered_set<device_id>> lazy_modifier_releases_;
 };
 } // namespace krbn::manipulator::manipulators::post_event_to_virtual_devices

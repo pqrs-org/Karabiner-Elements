@@ -73,9 +73,16 @@ public:
                                                           front_input_event.get_event_time_stamp().get_time_stamp());
       }
 
+      const auto* key = front_input_event.get_event().get_if<momentary_switch_event>();
+      const auto modifier = key ? key->make_modifier_flag() : std::nullopt;
+      const auto& modifier_flags = output_event_queue->get_output_modifier_flag_manager();
+
       // Note: output_event_queue::modifier_flag_manager_ will be changed by push_back_entry.
       output_event_queue->push_back_entry(front_input_event);
       front_input_event.set_validity(validity::invalid);
+      if (modifier) {
+        key_event_dispatcher_.update_lazy_modifier_release(*modifier, modifier_flags, front_input_event);
+      }
 
       update_sticky_modifiers_notification_message(*output_event_queue);
 
@@ -227,13 +234,12 @@ public:
       }
 
       if (modifier_sync == hid_modifier_sync::interrupted_release) {
-        const auto modifier = front_input_event.get_event().get_if<momentary_switch_event>()->make_modifier_flag();
         key_event_dispatcher_.dispatch_interrupted_modifier_release(*modifier,
-                                                                    output_event_queue->get_output_modifier_flag_manager(),
+                                                                    modifier_flags,
                                                                     queue_,
                                                                     front_input_event.get_event_time_stamp().get_time_stamp());
       } else if (modifier_sync == hid_modifier_sync::after_event) {
-        key_event_dispatcher_.dispatch_modifier_key_event(output_event_queue->get_output_modifier_flag_manager(),
+        key_event_dispatcher_.dispatch_modifier_key_event(modifier_flags,
                                                           queue_,
                                                           front_input_event.get_event_time_stamp().get_time_stamp());
       }
@@ -252,6 +258,21 @@ public:
 
   [[nodiscard]] bool uses_caps_lock_led_override() const override {
     return false;
+  }
+
+  [[nodiscard]] bool has_input_to_interrupt(device_id device) const override {
+    return key_event_dispatcher_.has_lazy_modifier_release_for_device(device);
+  }
+
+  void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& input,
+                                                             event_queue::queue& output) override {
+    // A source key can be up already while its lazy modifier release still
+    // waits for a HID report. Flush that release without syncing other devices.
+    key_event_dispatcher_.dispatch_lazy_modifier_releases_for_device(
+        input.get_device_id(),
+        output.get_output_modifier_flag_manager(),
+        queue_,
+        input.get_event_time_stamp().get_time_stamp());
   }
 
   void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry& front_input_event,
@@ -532,8 +553,7 @@ private:
   //   the key_up event for the return key will not be received.
   //   In that case, when a virtual device is being operated via the CGEventTap fallback,
   //   unintended key repeat for the return key can occur.
-  //   To prevent this, all virtual-device keys must be released when secure_event_input becomes enabled,
-  //   which requires remembering which keys are currently pressed.
+  //   The pipeline releases CGEventTap output when secure_event_input becomes enabled.
   //
   // - CGEventTap also receives key-repeat events. When processing via the CGEventTap fallback,
   //   CGEventTap receives the following two kinds of key-repeat events:

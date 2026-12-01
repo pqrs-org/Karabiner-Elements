@@ -1,0 +1,157 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "left_shift", "lazy": true }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "s", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "left_option", "lazy": true }]
+            },
+            {
+                "type": "basic",
+                "from": { "simultaneous": [{ "key_code": "c" }, { "key_code": "d" }] },
+                "to": [{ "key_code": "e" }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "q", "modifiers": { "mandatory": ["left_shift"] } },
+                "to": [{ "key_code": "left_control", "lazy": true }]
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 0,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "s" } },
+            "event_time_stamp": { "time_stamp": 20 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_time_stamp": { "time_stamp": 30 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 50 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "s" } },
+            "event_time_stamp": { "time_stamp": 60 },
+            "event_type": "key_up"
+        },
+        // Both lazy modifiers are still in the HID report. Release only Shift.
+        {
+            "device_id": 0,
+            "event": { "type": "cgeventtap_fallback_secure_input_started" },
+            "event_time_stamp": { "time_stamp": 70 },
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_time_stamp": { "time_stamp": 80 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_time_stamp": { "time_stamp": 120 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_time_stamp": { "time_stamp": 140 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 150 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "c" } },
+            "event_time_stamp": { "time_stamp": 160 },
+            "event_type": "key_down"
+        },
+        // The pending Shift release makes the boundary end the unrelated wait.
+        {
+            "device_id": 0,
+            "event": { "type": "cgeventtap_fallback_secure_input_started" },
+            "event_time_stamp": { "time_stamp": 170 },
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "c" } },
+            "event_time_stamp": { "time_stamp": 180 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 200 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_time_stamp": { "time_stamp": 220 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "b" } },
+            "event_time_stamp": { "time_stamp": 240 },
+            "event_type": "key_up"
+        },
+        // Q suppresses Shift in the pipeline while its HID release stays deferred.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "q" } },
+            "event_time_stamp": { "time_stamp": 250 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 0,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 270 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 0,
+            "event": { "type": "cgeventtap_fallback_secure_input_started" },
+            "event_time_stamp": { "time_stamp": 280 },
+            "event_type": "single"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "q" } },
+            "event_time_stamp": { "time_stamp": 300 },
+            "event_type": "key_up"
+        }
+    ]
+}

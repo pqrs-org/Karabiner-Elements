@@ -1,0 +1,18 @@
+[
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_shift"] },                "time_stamp": 30,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_shift", "left_option"] }, "time_stamp": 35,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "b" }], "modifiers": ["left_shift", "left_option"] }, "time_stamp": 40,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "b" }], "modifiers": ["left_option"] },               "time_stamp": 70,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_option"] },               "time_stamp": 80,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_shift", "left_option"] }, "time_stamp": 120, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_shift"] },                "time_stamp": 125, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "b" }], "modifiers": ["left_shift"] },                "time_stamp": 130, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_shift"] },                "time_stamp": 140, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": [] },                            "time_stamp": 160, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "c" }], "modifiers": [] },                            "time_stamp": 165, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": [] },                            "time_stamp": 180, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_shift"] },                "time_stamp": 220, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "b" }], "modifiers": ["left_shift"] },                "time_stamp": 225, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": ["left_shift"] },                "time_stamp": 240, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                    "modifiers": [] },                            "time_stamp": 280, "type": "keyboard_input" }
+]

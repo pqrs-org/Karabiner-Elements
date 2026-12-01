@@ -40,6 +40,10 @@ public:
   virtual void stop_delayed_action_timers_for_device(device_id) {
   }
 
+  [[nodiscard]] virtual bool has_input_to_interrupt(device_id) const {
+    return false;
+  }
+
   virtual void handle_device_ungrabbed_event(device_id device_id,
                                              const event_queue::queue& output_event_queue,
                                              absolute_time_point time_stamp) = 0;

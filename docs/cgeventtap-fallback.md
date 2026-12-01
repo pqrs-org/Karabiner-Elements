@@ -33,22 +33,14 @@ However, key events generated with `CGEventCreateKeyboardEvent` and posted via `
 
 Because of this, using a virtual device is still necessary in order to generate key events that behave naturally.
 
-## Handling internal state before and after Secure Event Input
+## Releasing CGEventTap presses when Secure Event Input starts
 
-Another challenge with CGEventTap is how it behaves when Secure Event Input is enabled, for example while entering a password.
-In this state, no events are delivered to CGEventTap.
-While this is correct from a security perspective, it complicates things for software that relies on CGEventTap.
+Secure Event Input prevents CGEventTap from receiving keyboard events, for example while Terminal prompts for a password.
+If a key is held when Secure Event Input starts, Karabiner-Elements can miss its key-up and the virtual keyboard can continue repeating the key.
 
-Because events are suppressed during Secure Event Input, once it is disabled,
-the internal state of modifiers and pressed keys can suddenly become inconsistent.
-To avoid this, key states must be reset properly when Secure Event Input is enabled and disabled;
-otherwise, keys may be incorrectly treated as still being pressed.
-
-There is also a related issue: if Secure Event Input becomes active while a key is being held down, the corresponding key_up event is never observed.
-This can result in unintended key repeats.
-This can be easily reproduced by running a command such as sudo ls in Terminal.
-
-To mitigate this, all currently pressed keys must be forcibly released by emitting key_up events when Secure Event Input is detected.
+When Karabiner-Elements detects this transition, it sends interrupted key-up events for the active CGEventTap presses through the manipulator pipeline.
+It also sends any pending lazy modifier releases from CGEventTap presses that already ended.
+Input handled through `IOHIDDeviceOpen` continues, and a virtual key or button stays down while an independent press still holds it.
 
 ## Potential approaches for handling pointing events
 
