@@ -299,7 +299,7 @@ public:
     // (4) Another key is pressed
     //     - We need to send usage::caps_lock at here.
 
-    output_event_queue.get_output_modifier_flag_manager().erase_caps_lock_sticky_modifiers();
+    output_event_queue.consume_output_sticky_caps_lock();
 
     update_sticky_modifiers_notification_message(output_event_queue);
 

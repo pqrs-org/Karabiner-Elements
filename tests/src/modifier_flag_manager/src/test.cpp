@@ -1,5 +1,5 @@
+#include "modifier_flag_changes_test.hpp"
 #include "modifier_flag_manager.hpp"
-#include "scoped_modifier_flags_test.hpp"
 #include <boost/ut.hpp>
 
 namespace {
@@ -379,7 +379,7 @@ int main() {
     }
   };
 
-  run_scoped_modifier_flags_test();
+  run_modifier_flag_changes_test();
 
   return 0;
 }

@@ -162,8 +162,8 @@ public:
     return modifier_state_manager_.get_output_state();
   }
 
-  [[nodiscard]] modifier_flag_manager& get_output_modifier_flag_manager() {
-    return modifier_state_manager_.get_output_state();
+  void consume_output_sticky_caps_lock() {
+    modifier_state_manager_.consume_output_sticky_caps_lock();
   }
 
   [[nodiscard]] const modifier_flag_manager& get_regular_matching_modifier_flag_manager() const {

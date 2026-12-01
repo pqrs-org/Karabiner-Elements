@@ -43,8 +43,8 @@ public:
     return output_state_;
   }
 
-  [[nodiscard]] modifier_flag_manager& get_output_state() {
-    return const_cast<modifier_flag_manager&>(static_cast<const modifier_state_manager&>(*this).get_output_state());
+  void consume_output_sticky_caps_lock() {
+    output_state_.erase_caps_lock_sticky_modifiers();
   }
 
   [[nodiscard]] const modifier_flag_manager& get_regular_matching_state() const {

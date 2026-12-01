@@ -556,7 +556,7 @@ public:
         }
       }
 
-      auto& current_modifiers = context_.queue.get_output_modifier_flag_manager();
+      const auto& current_modifiers = context_.queue.get_output_modifier_flag_manager();
       const auto caps_lock = modifier_flag::caps_lock;
       const auto caps_lock_count = current_modifiers.caps_lock_matching_count();
       auto scoped_flags = flags_;
@@ -568,11 +568,7 @@ public:
         scoped_flags.erase(caps_lock);
       }
 
-      std::vector<modifier_flag_manager::active_modifier_flag> apply;
-      {
-        modifier_flag_manager::scoped_modifier_flags scoped(current_modifiers, std::move(scoped_flags));
-        apply = scoped.get_scoped_active_modifier_flags();
-      }
+      auto apply = current_modifiers.make_modifier_flag_changes(scoped_flags);
 
       const auto delta = flags_.contains(caps_lock) ? std::max(0, 1 - caps_lock_count)
                                                     : -std::max(0, caps_lock_count);

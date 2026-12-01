@@ -10,7 +10,6 @@ namespace krbn {
 class modifier_flag_manager final {
 public:
 #include "modifier_flag_manager/active_modifier_flag.hpp"
-#include "modifier_flag_manager/scoped_modifier_flags.hpp"
 
   modifier_flag_manager(const modifier_flag_manager&) = delete;
 
@@ -180,18 +179,7 @@ public:
   std::unordered_set<modifier_flag> make_modifier_flags() const {
     std::unordered_set<modifier_flag> modifier_flags;
 
-    for (const auto& m : {
-             modifier_flag::caps_lock,
-             modifier_flag::left_control,
-             modifier_flag::left_shift,
-             modifier_flag::left_option,
-             modifier_flag::left_command,
-             modifier_flag::right_control,
-             modifier_flag::right_shift,
-             modifier_flag::right_option,
-             modifier_flag::right_command,
-             modifier_flag::fn,
-         }) {
+    for (auto m : modifier_flags_in_order_) {
       if (is_pressed(m)) {
         modifier_flags.insert(m);
       }
@@ -200,7 +188,45 @@ public:
     return modifier_flags;
   }
 
+  [[nodiscard]] std::vector<active_modifier_flag> make_modifier_flag_changes(
+      const std::unordered_set<modifier_flag>& desired_flags) const {
+    modifier_flag_manager simulated;
+    simulated.active_modifier_flags_ = active_modifier_flags_;
+    std::vector<active_modifier_flag> changes;
+
+    for (auto modifier : modifier_flags_in_order_) {
+      if (desired_flags.contains(modifier)) {
+        // An increase can balance a negative count before the modifier becomes pressed.
+        while (!simulated.is_pressed(modifier)) {
+          changes.emplace_back(active_modifier_flag::type::increase, modifier, device_id(0));
+          simulated.push_back_active_modifier_flag(changes.back());
+        }
+      } else if (is_pressed(modifier)) {
+        for (const auto& flag : active_modifier_flags_) {
+          if (flag.get_modifier_flag() == modifier) {
+            changes.emplace_back(flag.get_inverse_type(), modifier, device_id(0));
+          }
+        }
+      }
+    }
+
+    return changes;
+  }
+
 private:
+  static constexpr std::array modifier_flags_in_order_{
+      modifier_flag::caps_lock,
+      modifier_flag::left_control,
+      modifier_flag::left_shift,
+      modifier_flag::left_option,
+      modifier_flag::left_command,
+      modifier_flag::right_control,
+      modifier_flag::right_shift,
+      modifier_flag::right_option,
+      modifier_flag::right_command,
+      modifier_flag::fn,
+  };
+
   [[nodiscard]] bool is_pressed_for_hid(modifier_flag modifier_flag) const {
     int count = 0;
     size_t size = 0;
