@@ -98,6 +98,51 @@ void run_manipulator_manager_test() {
     manipulator_managers.clear();
   };
 
+  "from.any matches queued key presses individually"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    manipulator::manipulator_manager manager;
+    manager.push_back_manipulator(
+        nlohmann::json::parse(R"({
+          "type": "basic",
+          "from": { "any": "key_code" },
+          "to": [{ "from_event": true }]
+        })"),
+        std::make_shared<core_configuration::details::complex_modifications_parameters>());
+    auto configuration = std::make_shared<core_configuration::core_configuration>();
+    auto input = std::make_shared<queue>();
+    auto output = std::make_shared<queue>();
+    const auto a = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
+    const auto b = event(momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                                                pqrs::hid::usage::keyboard_or_keypad::keyboard_b));
+    const std::array events{
+        std::pair{a, event_type::key_down},
+        std::pair{b, event_type::key_down},
+        std::pair{a, event_type::key_up},
+        std::pair{b, event_type::key_up},
+    };
+    for (size_t i = 0; i < events.size(); ++i) {
+      const auto& [key, type] = events[i];
+      input->emplace_back_entry({
+          .device_id = device_id(1),
+          .event_time_stamp = event_time_stamp(absolute_time_point(100 * i)),
+          .event = key,
+          .event_type = type,
+      });
+    }
+
+    while (manager.manipulate(input, output, absolute_time_point(400), configuration)) {
+    }
+
+    const auto& entries = output->get_entries();
+    expect(entries.size() == events.size());
+    expect(std::ranges::equal(entries, events, {}, [](const auto& entry) {
+      return std::pair{entry.get_event(), entry.get_event_type()};
+    }));
+  };
+
   "to_if_alone cancellation follows tracked source presses"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;

@@ -20,6 +20,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/secure_input_lazy_modifier_release_result.json"
     },
     {
+        "description": "Secure Event Input preserves a pending modifier release replayed for a HID keyboard",
+        "input_event_queue": "json/test_cases/secure_input_hid_modifier_snapshot_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/secure_input_hid_modifier_snapshot_result.json"
+    },
+    {
         "description": "an unsynchronized modifier re-press preserves the pending CGEventTap release",
         "input_event_queue": "json/test_cases/secure_input_lazy_modifier_repress_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/secure_input_lazy_modifier_repress_result.json"

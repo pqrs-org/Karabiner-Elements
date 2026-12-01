@@ -380,8 +380,20 @@ private:
                                                     const event_queue::queue& output_queue,
                                                     const pipeline_output_state& output_state,
                                                     absolute_time_point now) const {
-    const auto& options = *from_.get_simultaneous_options();
     const auto& definitions = from_.get_event_definitions();
+    // The caller already checked that the front key_down matches the rule.
+    // Both {"from": {"key_code": "a"}} and {"from": {"any": "key_code"}}
+    // match one press at a time, so return that press directly.
+    // A multi-key rule such as the following scans the queue for the other keys.
+    // {"from": {"simultaneous": [{"key_code": "a"}, {"key_code": "b"}]}}
+    if (definitions.size() == 1) {
+      return {
+          .status = input_match_status::matched,
+          .from_events = {manipulators::from_event(input)},
+      };
+    }
+
+    const auto& options = *from_.get_simultaneous_options();
     const auto threshold = pqrs::osx::chrono::make_absolute_time_duration(
         std::chrono::milliseconds(parameters_->get_basic_simultaneous_threshold_milliseconds()));
     auto& time_stamp = input.get_event_time_stamp();

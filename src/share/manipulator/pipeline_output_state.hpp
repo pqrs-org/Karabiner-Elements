@@ -592,10 +592,17 @@ public:
         const modifier_flag_manager::active_modifier_flag& flag) const {
       const bool generated = generated_flags_.contains(flag.get_modifier_flag());
       if (flag.get_count() > 0) {
+        auto source_devices = context_.source_devices;
+        if (!source_devices && !generated && flag.get_device_id() != context_.device_id) {
+          // A regular snapshot uses a synthetic device for modifier counts.
+          // Keep the input device for interruption and release handling.
+          source_devices = std::make_shared<const std::unordered_set<device_id>>(
+              std::initializer_list<device_id>{context_.device_id});
+        }
         return {
             generated ? event_queue::make_accompanying_modifier_press(context_.associated_output_id, true)
                       : std::make_shared<const event_queue::output_press>(),
-            context_.source_devices,
+            std::move(source_devices),
         };
       }
       if (generated) {
