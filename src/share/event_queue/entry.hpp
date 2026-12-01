@@ -90,7 +90,7 @@ public:
       }
 
       if (pqrs::json::find<bool>(json, "output_only_modifier").value_or(false)) {
-        result.press_tracking = press_tracking_data::make_output_only_modifier();
+        result.press_tracking = press_tracking_data::make_output_only_modifier_adjustment();
       }
 
       if (auto v = pqrs::json::find_json(json, "event")) {
@@ -184,7 +184,7 @@ public:
   }
 
   [[nodiscard]] output_press_id get_associated_output_press_id() const {
-    return associated_output_press(get_output_press_id());
+    return get_press_tracking().get_associated_output_press_id();
   }
 
   [[nodiscard]] const modifier_suppression_event* get_modifier_suppression() const {

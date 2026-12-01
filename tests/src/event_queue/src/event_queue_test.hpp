@@ -107,13 +107,15 @@ void run_event_queue_test() {
 
     const auto modifier_sources = std::make_shared<const std::unordered_set<krbn::device_id>>(
         std::unordered_set{krbn::device_id(1), krbn::device_id(3)});
+    const auto modifier_press = krbn::event_queue::make_accompanying_modifier_press(press, true);
     forwarded.emplace_back_entry({
         .device_id = krbn::device_id(1),
         .event = left_shift_event,
-        .press_tracking = krbn::event_queue::press_tracking_data::make_output_only_modifier(press, modifier_sources),
+        .press_tracking = {modifier_press, modifier_sources},
     });
     const auto& modifier = forwarded.get_entries().back();
-    expect(modifier.get_output_press_id() == press);
+    expect(modifier.get_output_press_id() == modifier_press);
+    expect(modifier.get_associated_output_press_id() == press);
     expect(modifier.get_output_only_modifier());
     expect(modifier.get_press_tracking().get_source_devices() == modifier_sources);
   };
@@ -596,7 +598,7 @@ void run_event_queue_test() {
     using namespace krbn::event_queue;
 
     const auto parent = std::make_shared<const output_press>();
-    const auto press = std::make_shared<const output_press>(parent, output_press::kind::deferred_modifier);
+    const auto press = make_accompanying_modifier_press(parent, true, true);
     const auto first = std::make_shared<const modifier_suppression>();
     const auto second = std::make_shared<const modifier_suppression>();
     entry::parameters shift{
@@ -638,6 +640,61 @@ void run_event_queue_test() {
     expect(downstream.get_output_modifier_flag_manager().is_pressed(modifier_flag::left_shift));
   };
 
+  "regular modifier suppression updates the remapped press device"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    const auto source_device = device_id(1);
+    const auto output_device = device_id(2);
+    const auto source = std::make_shared<const output_press>();
+    const auto remapped = std::make_shared<const output_press>(source);
+    const auto independent = std::make_shared<const output_press>();
+    const auto suppression = std::make_shared<const modifier_suppression>();
+    queue output;
+    output.emplace_back_entry({
+        .device_id = source_device,
+        .event = left_shift_event,
+        .press_tracking = independent,
+    });
+    entry::parameters remapped_shift{
+        .device_id = output_device,
+        .event = left_shift_event,
+        .press_tracking = remapped,
+    };
+    output.emplace_back_entry(remapped_shift);
+
+    entry::parameters change{
+        .device_id = source_device,
+        .event = left_shift_event,
+        .event_type = event_type::key_up,
+        .press_tracking = modifier_suppression_event{.output_press_id = source, .suppression_id = suppression},
+    };
+    output.emplace_back_entry(change);
+    const auto& matching = output.get_regular_matching_modifier_flag_manager();
+    const auto& hid = output.get_output_modifier_flag_manager();
+    for (const auto* manager : {&matching, &hid}) {
+      const auto& flags = manager->get_active_modifier_flags();
+      expect(flags.size() == 1_u);
+      if (flags.size() == 1) {
+        expect(flags.front().get_device_id() == source_device);
+        expect(flags.front().get_count() == 1_i);
+      }
+    }
+
+    change.event_type = event_type::key_down;
+    output.emplace_back_entry(change);
+    expect(hid.active_modifier_flags_size() == 2_u);
+    expect(matching.active_modifier_flags_size() == 2_u);
+    change.event_type = event_type::key_up;
+    output.emplace_back_entry(change);
+    remapped_shift.event_type = event_type::key_up;
+    output.emplace_back_entry(remapped_shift);
+    change.event_type = event_type::key_down;
+    output.emplace_back_entry(change);
+    expect(hid.active_modifier_flags_size() == 1_u);
+    expect(matching.active_modifier_flags_size() == 1_u);
+  };
+
   "input modifiers distinguish previously held flags from the current generated modifier"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;
@@ -653,12 +710,12 @@ void run_event_queue_test() {
     stage.emplace_back_entry({
         .device_id = device,
         .event = left_shift_event,
-        .press_tracking = press_tracking_data::make_output_only_modifier(parent),
+        .press_tracking = make_accompanying_modifier_press(parent, true),
     });
     const entry input({
         .device_id = device,
         .event = event(momentary_switch_event(modifier_flag::left_option)),
-        .press_tracking = press_tracking_data::make_output_only_modifier(child),
+        .press_tracking = make_accompanying_modifier_press(child, true),
     });
 
     const auto flags = stage.make_input_modifier_flags(input);
@@ -671,9 +728,11 @@ void run_event_queue_test() {
 
     const entry modifier({
         .event = left_shift_event,
-        .press_tracking = press_tracking_data::make_output_only_modifier(),
+        .press_tracking = make_accompanying_modifier_press(std::make_shared<const output_press>(), true),
     });
-    expect(entry::make_from_json(modifier.to_json()).get_output_only_modifier());
+    const auto decoded = entry::make_from_json(modifier.to_json());
+    expect(decoded.get_output_only_modifier());
+    expect(!decoded.get_output_press_id());
 
     using output = event::released_device_output;
     for (const auto policy : {output::release, output::preserve}) {

@@ -20,6 +20,16 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/regular_modifier_suppression_remap_result.json"
     },
     {
+        "description": "mandatory modifier suppression follows the same modifier through remapping",
+        "input_event_queue": "json/test_cases/regular_modifier_suppression_identity_remap_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/regular_modifier_suppression_identity_remap_result.json"
+    },
+    {
+        "description": "unplugging the source restores a suppressed modifier remapped to another device",
+        "input_event_queue": "json/test_cases/regular_modifier_suppression_cross_device_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/regular_modifier_suppression_cross_device_result.json"
+    },
+    {
         "description": "same_modifier_twice_from_different_devices_1",
         "input_event_queue": "json/test_cases/same_modifier_twice_from_different_devices_1_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/same_modifier_twice_from_different_devices_1_result.json"

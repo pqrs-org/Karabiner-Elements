@@ -1,0 +1,101 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "x", "modifiers": { "mandatory": ["left_shift"], "optional": ["any"] } },
+                "to": [{ "key_code": "y" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "left_shift", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "left_shift" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "left_shift", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "left_shift" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // Suppress Shift through both remaps, then restore it for Z.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+            "event_time_stamp": { "time_stamp": 20 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+            "event_time_stamp": { "time_stamp": 40 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "z" } },
+            "event_time_stamp": { "time_stamp": 50 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "z" } },
+            "event_time_stamp": { "time_stamp": 70 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 90 },
+            "event_type": "key_up"
+        },
+        // The second device holds an independent Shift press.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 110 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 120 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+            "event_time_stamp": { "time_stamp": 130 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 2,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 150 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+            "event_time_stamp": { "time_stamp": 170 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 190 },
+            "event_type": "key_up"
+        }
+    ]
+}

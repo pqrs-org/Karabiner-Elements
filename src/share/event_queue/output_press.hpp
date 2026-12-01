@@ -10,15 +10,11 @@ namespace krbn::event_queue {
 
 // A press and its matching release share this identity.
 struct output_press final {
-  enum class kind {
-    key,
-    deferred_modifier,
-  };
-
-  // A key refers to the press it was remapped from. A deferred modifier
-  // refers to the key it accompanies.
+  // A remapped key refers to the press it was remapped from.
   std::shared_ptr<const output_press> parent;
-  kind type{kind::key};
+  std::shared_ptr<const output_press> associated_output;
+  bool output_only_modifier{false};
+  bool deferred_modifier_release{false};
 };
 using output_press_id = std::shared_ptr<const output_press>;
 using output_press_ids = std::unordered_set<output_press_id>;
@@ -27,11 +23,39 @@ using output_press_ids = std::unordered_set<output_press_id>;
 using press_source_devices = std::shared_ptr<const std::unordered_set<device_id>>;
 
 [[nodiscard]] inline bool is_deferred_modifier_press(const output_press_id& press) {
-  return press && press->type == output_press::kind::deferred_modifier;
+  return press && press->deferred_modifier_release;
 }
 
 [[nodiscard]] inline output_press_id associated_output_press(const output_press_id& press) {
-  return is_deferred_modifier_press(press) ? press->parent : press;
+  return press && press->associated_output ? press->associated_output : press;
+}
+
+// Modifier lookup can continue through a remap or through the key a modifier accompanies.
+[[nodiscard]] inline const output_press_id& previous_associated_output(const output_press& press) {
+  return press.parent ? press.parent : press.associated_output;
+}
+
+[[nodiscard]] inline output_press_id make_accompanying_modifier_press(
+    const output_press_id& associated_output,
+    bool output_only_modifier,
+    bool deferred_modifier_release = false,
+    const output_press_id& source_press = {}) {
+  return std::make_shared<const output_press>(output_press{
+      .parent = source_press,
+      .associated_output = associated_output,
+      .output_only_modifier = output_only_modifier,
+      .deferred_modifier_release = deferred_modifier_release,
+  });
+}
+
+[[nodiscard]] inline bool has_output_press_origin(const output_press_id& press,
+                                                  const output_press_id& origin) {
+  for (auto current = press.get(); current; current = current->parent.get()) {
+    if (current == origin.get()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // A temporary key_up and its restoring key_down share this identity.
@@ -53,7 +77,11 @@ private:
   struct press_transition final {
     output_press_id id;
     press_source_devices source_devices;
-    bool output_only_modifier{false};
+  };
+
+  struct modifier_adjustment final {
+    output_press_id associated_output;
+    press_source_devices source_devices;
   };
 
 public:
@@ -67,17 +95,28 @@ public:
       : transition_(std::move(suppression)) {
   }
 
-  // A short output-only modifier can share its associated key's ID.
-  [[nodiscard]] static press_tracking_data make_output_only_modifier(
-      output_press_id id = {}, press_source_devices source_devices = {}) {
-    return press_tracking_data(press_transition{std::move(id), std::move(source_devices), true});
+  [[nodiscard]] static press_tracking_data make_output_only_modifier_adjustment(
+      output_press_id associated_output = {},
+      press_source_devices source_devices = {}) {
+    return press_tracking_data(modifier_adjustment{std::move(associated_output), std::move(source_devices)});
   }
 
   [[nodiscard]] const output_press_id& get_output_press_id() const {
+    if (const auto* press = std::get_if<press_transition>(&transition_)) {
+      return press->id;
+    }
     if (const auto* suppression = get_modifier_suppression()) {
       return suppression->output_press_id;
     }
-    return std::get<press_transition>(transition_).id;
+    static const output_press_id no_press;
+    return no_press;
+  }
+
+  [[nodiscard]] output_press_id get_associated_output_press_id() const {
+    if (const auto* adjustment = std::get_if<modifier_adjustment>(&transition_)) {
+      return adjustment->associated_output;
+    }
+    return associated_output_press(get_output_press_id());
   }
 
   // An empty snapshot means the event's device is its only source.
@@ -85,13 +124,19 @@ public:
     if (const auto* press = std::get_if<press_transition>(&transition_)) {
       return press->source_devices;
     }
+    if (const auto* adjustment = std::get_if<modifier_adjustment>(&transition_)) {
+      return adjustment->source_devices;
+    }
     const auto& suppression = std::get<modifier_suppression_event>(transition_).suppression_id;
     return suppression ? suppression->source_devices : press_source_devices{};
   }
 
   [[nodiscard]] bool is_output_only_modifier() const {
-    const auto* press = std::get_if<press_transition>(&transition_);
-    return (press && press->output_only_modifier) || is_deferred_modifier_press(get_output_press_id());
+    if (std::holds_alternative<modifier_adjustment>(transition_)) {
+      return true;
+    }
+    const auto& id = get_output_press_id();
+    return id && id->output_only_modifier;
   }
 
   [[nodiscard]] const modifier_suppression_event* get_modifier_suppression() const {
@@ -105,11 +150,11 @@ public:
   }
 
 private:
-  explicit press_tracking_data(press_transition transition)
-      : transition_(std::move(transition)) {
+  explicit press_tracking_data(modifier_adjustment adjustment)
+      : transition_(std::move(adjustment)) {
   }
 
-  std::variant<press_transition, modifier_suppression_event> transition_{press_transition{}};
+  std::variant<press_transition, modifier_suppression_event, modifier_adjustment> transition_{press_transition{}};
 };
 
 } // namespace krbn::event_queue

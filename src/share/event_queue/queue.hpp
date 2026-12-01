@@ -213,13 +213,13 @@ public:
                                                                    modifiers);
   }
 
-  [[nodiscard]] bool is_deferred_modifier_release_suspended(
+  [[nodiscard]] bool is_output_only_modifier_suspended(
       device_id device,
       const output_press_id& id,
       const modifier_suppression_id& suppression_id) const {
-    return modifier_state_manager_.is_deferred_modifier_release_suspended(device,
-                                                                          id,
-                                                                          suppression_id);
+    return modifier_state_manager_.is_output_only_modifier_suspended(device,
+                                                                     id,
+                                                                     suppression_id);
   }
 
   [[nodiscard]] bool modifier_suppression_changes_press(const entry& entry) const {

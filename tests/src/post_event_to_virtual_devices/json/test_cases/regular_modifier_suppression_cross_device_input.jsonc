@@ -1,0 +1,69 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "x", "modifiers": { "mandatory": ["left_shift"] } },
+                "to": [{ "key_code": "left_command" }]
+            }
+        ],
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "a" },
+                "to": [{ "key_code": "vk_none" }],
+                "to_if_other_key_pressed": [
+                    {
+                        "other_keys": [{ "key_code": "left_shift" }],
+                        "to": [{ "key_code": "left_shift" }]
+                    }
+                ]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "left_shift", "modifiers": { "optional": ["any"] } },
+                "to": [{ "key_code": "vk_none" }]
+            }
+        ]
+    ],
+    "001-events": [
+        {
+            "device_id": 2,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down"
+        },
+        // The replacement Shift is held by A on device 2.
+        {
+            "device_id": 1,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "left_shift" } },
+            "event_time_stamp": { "time_stamp": 20 },
+            "event_type": "key_down"
+        },
+        {
+            "device_id": 3,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+            "event_time_stamp": { "time_stamp": 40 },
+            "event_type": "key_down"
+        },
+        // Disconnecting the original Shift device restores the replacement.
+        {
+            "device_id": 1,
+            "event": { "type": "device_ungrabbed" },
+            "event_time_stamp": { "time_stamp": 60 },
+            "event_type": "single"
+        },
+        {
+            "device_id": 3,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "x" } },
+            "event_time_stamp": { "time_stamp": 80 },
+            "event_type": "key_up"
+        },
+        {
+            "device_id": 2,
+            "event": { "type": "momentary_switch_event", "momentary_switch_event": { "key_code": "a" } },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_up"
+        }
+    ]
+}

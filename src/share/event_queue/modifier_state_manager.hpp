@@ -32,6 +32,8 @@ struct output_press_origin final {
 // output state, the state shared by ordinary matching, and output-only state
 // associated with a generated key press.
 class modifier_state_manager final {
+  struct tracked_modifier_press;
+
 public:
   modifier_state_manager(const modifier_state_manager&) = delete;
 
@@ -78,8 +80,8 @@ public:
   struct output_only_modifier_press final {
     output_press_origin origin;
     modifier_flag modifier;
-    // A snapshot must not extend the lifetime of the pending release.
-    std::optional<std::weak_ptr<const output_press>> release_id;
+    // A snapshot must not extend the lifetime of the press.
+    std::optional<std::weak_ptr<const output_press>> press_id;
     press_source_devices source_devices;
   };
 
@@ -116,21 +118,21 @@ public:
           continue;
         }
         const auto first = result.size();
-        for (const auto& [id, release] : state.releases) {
+        for (const auto& [id, release] : state.presses) {
           if (release.modifier == modifier && release.is_pressed()) {
             result.push_back({origin, modifier, id, release.source_devices});
           }
         }
         if (result.size() == first) {
-          // A short-lived generated tap or snapshot can have no release ID.
-          // Check that its source still has an untagged press when replaying.
-          const auto untracked = std::find_if(state.untracked_sources.rbegin(),
-                                             state.untracked_sources.rend(),
-                                             [&](const auto& press) { return press.first == modifier; });
+          // Count adjustments have an associated output and can contribute
+          // modifier state without a tracked press.
+          const auto adjustment = std::find_if(state.adjustment_sources.rbegin(),
+                                               state.adjustment_sources.rend(),
+                                               [&](const auto& press) { return press.first == modifier; });
           result.push_back({origin,
                             modifier,
                             std::nullopt,
-                            untracked == state.untracked_sources.rend() ? press_source_devices{} : untracked->second});
+                            adjustment == state.adjustment_sources.rend() ? press_source_devices{} : adjustment->second});
         }
       }
     };
@@ -150,13 +152,13 @@ public:
     if (it == output_only_states_.end() || !it->second.modifiers.is_pressed(press.modifier)) {
       return false;
     }
-    const auto& releases = it->second.releases;
-    if (press.release_id) {
-      auto id = press.release_id->lock();
-      auto release = releases.find(id);
-      return release != releases.end() && release->second.is_pressed();
+    const auto& presses = it->second.presses;
+    if (press.press_id) {
+      auto id = press.press_id->lock();
+      auto tracked = presses.find(id);
+      return tracked != presses.end() && tracked->second.is_pressed();
     }
-    return std::ranges::none_of(releases,
+    return std::ranges::none_of(presses,
                                 [&](const auto& item) {
                                   return item.second.modifier == press.modifier && item.second.is_pressed();
                                 });
@@ -167,8 +169,8 @@ public:
       const std::unordered_set<modifier_flag>& modifiers) const {
     output_press_ids result;
     for_each_associated_output_state(origin, [&](const auto&, const auto& state) {
-      for (const auto& [release_id, release] : state.releases) {
-        if (release.is_pressed() &&
+      for (const auto& [release_id, release] : state.presses) {
+        if (is_deferred_modifier_press(release_id) && release.is_pressed() &&
             modifiers.contains(release.modifier) &&
             state.modifiers.is_pressed(release.modifier)) {
           result.insert(release_id);
@@ -178,28 +180,19 @@ public:
     return result;
   }
 
-  [[nodiscard]] bool is_deferred_modifier_release_suspended(
+  [[nodiscard]] bool is_output_only_modifier_suspended(
       device_id device,
       const output_press_id& id,
       const modifier_suppression_id& suppression_id) const {
-    if (!id) {
-      return false;
-    }
-    if (auto it = output_only_states_.find({device, associated_output_press(id)}); it != output_only_states_.end()) {
-      auto release = it->second.releases.find(id);
-      return release != it->second.releases.end() &&
-             release->second.suppressions.contains(suppression_id);
-    }
-    return false;
+    const auto* press = find_output_only_press(device, id);
+    return press && press->suppressions.contains(suppression_id);
   }
 
   [[nodiscard]] bool modifier_suppression_changes_press(const entry& entry) const {
     const auto* suppression = entry.get_modifier_suppression();
     if (suppression) {
-      if (auto state = output_only_states_.find(output_press_origin::from_entry(entry)); state != output_only_states_.end()) {
-        if (auto release = state->second.releases.find(entry.get_output_press_id()); release != state->second.releases.end()) {
-          return release->second.suppression_changes_press(suppression->suppression_id, is_modifier_press(entry));
-        }
+      if (const auto* press = find_output_only_press(entry.get_device_id(), suppression->output_press_id)) {
+        return press->suppression_changes_press(suppression->suppression_id, is_modifier_press(entry));
       }
     }
     // A previous rule may have remapped this press. If it arrives here again,
@@ -210,16 +203,20 @@ public:
   // Returns whether the entry changed a tracked press in this queue when
   // applying a suppression or restoration.
   bool apply(const entry& entry) {
-    const bool output_only = entry.get_output_only_modifier();
-    const bool changed = output_only ? update_output_only_state(entry) : update_regular_press(entry);
-    if (!changed) {
-      return false;
+    if (entry.get_output_only_modifier()) {
+      if (!update_output_only_state(entry)) {
+        return false;
+      }
+      update_state(output_state_, entry, entry.get_device_id());
+      return true;
     }
 
-    update_state(output_state_, entry);
-    if (!output_only) {
-      update_state(regular_matching_state_, entry);
+    const auto device = update_regular_press(entry);
+    if (!device) {
+      return false;
     }
+    update_state(output_state_, entry, *device);
+    update_state(regular_matching_state_, entry, *device);
     return true;
   }
 
@@ -232,6 +229,20 @@ public:
   }
 
 private:
+  [[nodiscard]] const tracked_modifier_press* find_output_only_press(
+      device_id device,
+      const output_press_id& id) const {
+    if (!id || !id->output_only_modifier) {
+      return nullptr;
+    }
+    if (auto state = output_only_states_.find({device, associated_output_press(id)}); state != output_only_states_.end()) {
+      if (auto press = state->second.presses.find(id); press != state->second.presses.end()) {
+        return &press->second;
+      }
+    }
+    return nullptr;
+  }
+
   void erase_device_modifier_flags(device_id device,
                                    void (modifier_flag_manager::*erase_flags)(device_id)) {
     (output_state_.*erase_flags)(device);
@@ -243,8 +254,8 @@ private:
     for (auto& [origin, state] : output_only_states_) {
       (state.modifiers.*erase_flags)(device);
       if (origin.device_id == device) {
-        state.releases.clear();
-        state.untracked_sources.clear();
+        state.presses.clear();
+        state.adjustment_sources.clear();
         state.released_while_suppressed.clear();
       }
     }
@@ -285,7 +296,8 @@ private:
       if (auto it = output_only_states_.find(origin); it != output_only_states_.end()) {
         visit(it->first, it->second);
       }
-      origin.output_press_id = origin.output_press_id->parent;
+      auto previous = previous_associated_output(*origin.output_press_id);
+      origin.output_press_id = std::move(previous);
     }
   }
 
@@ -303,35 +315,72 @@ private:
     return std::nullopt;
   }
 
-  bool update_regular_press(const entry& entry) {
-    const auto origin = output_press_origin::from_entry(entry);
+  [[nodiscard]] auto find_regular_press(modifier_flag modifier, const output_press_id& id) {
+    return std::ranges::find_if(regular_presses_, [&](const auto& press) {
+      return press.origin.output_press_id == id && press.state.modifier == modifier;
+    });
+  }
+
+  [[nodiscard]] auto find_regular_suppression_target(
+      const output_press_origin& origin,
+      modifier_flag modifier,
+      const modifier_suppression_id& suppression,
+      bool restoring) {
+    if (restoring) {
+      // Restore the press that received this suppression in this queue.
+      return std::ranges::find_if(regular_presses_, [&](const auto& press) {
+        return press.state.modifier == modifier &&
+               press.state.suppressions.contains(suppression);
+      });
+    }
+    if (auto it = find_regular_press(modifier, origin.output_press_id); it != regular_presses_.end()) {
+      return it;
+    }
+
+    const auto is_remapped_press = [&](const auto& press) {
+      return press.state.modifier == modifier &&
+             has_output_press_origin(press.origin.output_press_id, origin.output_press_id);
+    };
+    // Prefer a descendant on the original device when there are several.
+    const auto same_device = std::ranges::find_if(regular_presses_, [&](const auto& press) {
+      return press.origin.device_id == origin.device_id && is_remapped_press(press);
+    });
+    if (same_device != regular_presses_.end()) {
+      return same_device;
+    }
+    return std::ranges::find_if(regular_presses_, is_remapped_press);
+  }
+
+  // Returns the device whose modifier counts need updating. A null result
+  // leaves the counts unchanged, even if the press's suppressions changed.
+  [[nodiscard]] std::optional<device_id> update_regular_press(const entry& entry) {
+    const output_press_origin origin{entry.get_device_id(), entry.get_output_press_id()};
     const auto modifier = get_modifier_flag(entry.get_event());
     if (!origin.output_press_id || !modifier || entry.get_event_type() == event_type::single) {
-      return true;
+      return origin.device_id;
     }
 
-    auto it = std::ranges::find_if(regular_presses_, [&](const auto& press) {
-      return press.origin == origin && press.state.modifier == *modifier;
-    });
+    const bool pressed = is_modifier_press(entry);
     if (const auto* suppression = entry.get_modifier_suppression()) {
-      // A downstream rule may have consumed the modifier. In that case its
-      // temporary state changes have no corresponding press in this queue.
-      if (it == regular_presses_.end()) {
-        return false;
+      const auto target = find_regular_suppression_target(origin, *modifier, suppression->suppression_id, pressed);
+      if (target != regular_presses_.end() && target->state.update_suppression(suppression->suppression_id, pressed)) {
+        return target->origin.device_id;
       }
-      return it->state.update_suppression(suppression->suppression_id, is_modifier_press(entry));
+      return std::nullopt;
     }
 
-    if (is_modifier_press(entry)) {
+    const auto it = find_regular_press(*modifier, origin.output_press_id);
+    if (pressed) {
       if (it == regular_presses_.end()) {
         regular_presses_.push_back({origin, {*modifier, entry.get_press_tracking().get_source_devices()}});
       }
     } else if (it != regular_presses_.end()) {
-      const auto pressed = it->state.is_pressed();
+      const auto device = it->origin.device_id;
+      const auto was_pressed = it->state.is_pressed();
       regular_presses_.erase(it);
-      return pressed;
+      return was_pressed ? std::optional(device) : std::nullopt;
     }
-    return true;
+    return origin.device_id;
   }
 
   bool update_output_only_state(const entry& entry) {
@@ -344,17 +393,17 @@ private:
 
     auto& state = it->second;
     bool update_modifiers = true;
-    if (const auto& release_id = entry.get_output_press_id(); is_deferred_modifier_press(release_id)) {
+    if (const auto& press_id = entry.get_output_press_id()) {
       const bool pressed = is_modifier_press(entry);
       const auto* suppression = entry.get_modifier_suppression();
-      auto release = state.releases.find(release_id);
-      if (suppression && release != state.releases.end()) {
+      auto release = state.presses.find(press_id);
+      if (suppression && release != state.presses.end()) {
         update_modifiers = release->second.update_suppression(suppression->suppression_id, pressed);
       } else if (pressed && (!suppression || suppression->changes_press)) {
         if (auto modifier = get_modifier_flag(entry.get_event())) {
-          state.releases.emplace(release_id, tracked_modifier_press{*modifier, entry.get_press_tracking().get_source_devices()});
+          state.presses.emplace(press_id, tracked_modifier_press{*modifier, entry.get_press_tracking().get_source_devices()});
         }
-      } else if (release != state.releases.end()) {
+      } else if (release != state.presses.end()) {
         // A real key_up during a tagged suspension needs no second decrement.
         update_modifiers = release->second.is_pressed();
         if (update_modifiers &&
@@ -363,25 +412,24 @@ private:
           // Retain the balance for legacy temporary clears without an ID.
           state.released_while_suppressed.insert(release->second.modifier);
         }
-        state.releases.erase(release);
+        state.presses.erase(release);
       } else {
         // A stage that remapped the press never received this modifier down.
         update_modifiers = false;
       }
     } else if (const auto sources = entry.get_press_tracking().get_source_devices()) {
       if (const auto modifier = get_modifier_flag(entry.get_event())) {
-        // Short modifiers can share an output ID. Pair their metadata using
-        // the modifier and the source snapshot copied onto its release.
+        // A count adjustment carries provenance without a press ID.
         const auto source = std::pair{*modifier, sources};
         if (is_modifier_press(entry)) {
-          state.untracked_sources.push_back(source);
-        } else if (const auto it = std::ranges::find(state.untracked_sources, source); it != state.untracked_sources.end()) {
-          state.untracked_sources.erase(it);
+          state.adjustment_sources.push_back(source);
+        } else if (const auto it = std::ranges::find(state.adjustment_sources, source); it != state.adjustment_sources.end()) {
+          state.adjustment_sources.erase(it);
         }
       }
     }
     if (update_modifiers) {
-      update_state(state.modifiers, entry);
+      update_state(state.modifiers, entry, entry.get_device_id());
     }
     std::erase_if(state.released_while_suppressed,
                   [&](auto modifier) {
@@ -391,7 +439,7 @@ private:
                                                          flag.get_type() == modifier_flag_manager::active_modifier_flag::type::decrease;
                                                 });
                   });
-    if (!state.releases.empty() &&
+    if (!state.presses.empty() &&
         state.released_while_suppressed.empty() &&
         state.modifiers.make_modifier_flags().empty()) {
       // Keep release identities across a temporary modifier clear without
@@ -405,17 +453,17 @@ private:
   void erase_empty_output_only_states() {
     std::erase_if(output_only_states_,
                   [](const auto& pair) {
-                    return pair.second.releases.empty() &&
+                    return pair.second.presses.empty() &&
                            pair.second.released_while_suppressed.empty() &&
                            pair.second.modifiers.make_modifier_flags().empty();
                   });
   }
 
   static void update_state(modifier_flag_manager& state,
-                           const entry& entry) {
+                           const entry& entry,
+                           device_id device_id) {
     const auto& event = entry.get_event();
     auto event_type = entry.get_event_type();
-    auto device_id = entry.get_device_id();
 
     if (auto e = event.get_if<momentary_switch_event>()) {
       if (auto modifier_flag = e->make_modifier_flag()) {
@@ -588,13 +636,13 @@ private:
 
   // State for generated modifiers associated with one output key press.
   struct output_only_state final {
-    std::vector<std::pair<modifier_flag, press_source_devices>> untracked_sources;
+    std::vector<std::pair<modifier_flag, press_source_devices>> adjustment_sources;
     // Modifier changes at this queue. Pressed flags contribute to matching
     // only for the associated press and its descendants.
     modifier_flag_manager modifiers;
 
-    // Maps each tracked press's deferred release ID to its modifier at this
-    // queue. Rules can select specific releases while keeping other generated
+    // Maps a generated modifier's press ID to its state at this queue.
+    // Rules can select deferred releases while keeping other generated
     // modifiers pressed. Multiple presses of one modifier have distinct IDs.
     // The corresponding key_up removes its ID, including on an early release.
     // Each temporary key_up adds its own suppression. The press becomes
@@ -602,7 +650,7 @@ private:
     // removes the press and all its suppressions, even if a restore is pending.
     // See the carries_generated_modifiers example in basic.hpp for a rule
     // that releases mandatory Control and carries optional Shift.
-    std::unordered_map<output_press_id, tracked_modifier_press> releases;
+    std::unordered_map<output_press_id, tracked_modifier_press> presses;
 
     // Modifiers that received a tracked key_up during an untagged temporary
     // clear. Keep their negative counts in modifiers until the untagged

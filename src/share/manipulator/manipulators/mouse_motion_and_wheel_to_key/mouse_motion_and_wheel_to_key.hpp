@@ -425,7 +425,7 @@ private:
             .time_stamp = time_stamp,
             .delay = delay,
             .queue = queue,
-            .output_press_id = press,
+            .associated_output_id = press,
         };
         pipeline_output_state::scoped_modifier_snapshot modifiers(window.output_modifiers, context);
         // Wheel directions are evaluated independently, horizontal before

@@ -218,7 +218,7 @@ public:
                                                  parameters.event,
                                                  parameters.event_type)) {
               if (parameters.press_tracking.is_output_only_modifier()) {
-                parameters.press_tracking = event_queue::press_tracking_data::make_output_only_modifier(*press);
+                parameters.press_tracking = event_queue::press_tracking_data::make_output_only_modifier_adjustment(*press);
               } else {
                 parameters.press_tracking = *press;
               }

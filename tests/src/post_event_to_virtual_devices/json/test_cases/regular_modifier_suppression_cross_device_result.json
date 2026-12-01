@@ -1,0 +1,8 @@
+[
+    { "keyboard_input": { "keys": [], "modifiers": ["left_shift"] },                 "time_stamp": 20,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [], "modifiers": [] },                             "time_stamp": 40,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [], "modifiers": ["left_command"] },               "time_stamp": 45,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [], "modifiers": ["left_shift", "left_command"] }, "time_stamp": 60,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [], "modifiers": ["left_shift"] },                 "time_stamp": 80,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [], "modifiers": [] },                             "time_stamp": 100, "type": "keyboard_input" }
+]
