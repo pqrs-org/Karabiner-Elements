@@ -6,6 +6,8 @@
 #include <functional>
 #include <memory>
 #include <nod/nod.hpp>
+#include <optional>
+#include <pqrs/cf/cf_ptr.hpp>
 #include <pqrs/cf/run_loop_thread.hpp>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
@@ -50,93 +52,15 @@ public:
       pqrs::not_null_shared_ptr_t<pqrs::cf::run_loop_thread> run_loop_thread,
       IOHIDDeviceRef device,
       configuration configuration)
-      : dispatcher_client(weak_dispatcher) {
+      : dispatcher_client(weak_dispatcher),
+        weak_dispatcher_(weak_dispatcher),
+        run_loop_thread_(run_loop_thread),
+        device_(device),
+        input_report_handler_(std::move(configuration.input_report_handler)),
+        input_report_observer_(std::move(configuration.input_report_observer)) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
-          pqrs::osx::iokit_hid_device_events_monitor::parameters parameters;
-
-          input_report_handler_ = std::move(configuration.input_report_handler);
-          if (input_report_handler_) {
-            parameters.input_report_filter_started =
-                [handler = input_report_handler_] {
-                  handler->reset_filter_state();
-                };
-          }
-
-          if (configuration.input_report_observer || input_report_handler_) {
-            parameters.observe_input_reports = true;
-
-            parameters.input_report_filter =
-                [observer = std::move(configuration.input_report_observer),
-                 handler = input_report_handler_](auto report_id, auto report) {
-                  if (observer) {
-                    observer(report_id, report);
-                  }
-
-                  return handler && handler->should_accept_report(report_id, report);
-                };
-          }
-
-          device_events_monitor_ =
-              std::make_shared<pqrs::osx::iokit_hid_device_events_monitor>(
-                  weak_dispatcher,
-                  run_loop_thread,
-                  device,
-                  parameters);
-
-          device_events_monitor_->started.connect([this] {
-            started_ = true;
-
-            if (input_report_handler_) {
-              // The vendor monitor enqueues started before any input_report_arrived
-              // signal from the newly opened device.
-              input_report_handler_->reset();
-            }
-
-            started();
-          });
-
-          device_events_monitor_->stopped.connect([this] {
-            started_ = false;
-            stopped();
-          });
-
-          device_events_monitor_->input_values_arrived.connect([this](auto&& values) {
-            auto hid_values = std::make_shared<std::vector<pqrs::osx::iokit_hid_value>>();
-            hid_values->reserve(values->size());
-
-            for (const auto& value : *values) {
-              hid_values->emplace_back(*value);
-            }
-
-            if (!hid_values->empty()) {
-              physical_input_values_arrived();
-            }
-
-            input_values_arrived(hid_values);
-          });
-
-          device_events_monitor_->input_report_arrived.connect(
-              [this](auto report_id, auto report, auto time_stamp) {
-                if (!input_report_handler_) {
-                  return;
-                }
-
-                auto hid_values = std::make_shared<std::vector<pqrs::osx::iokit_hid_value>>(
-                    input_report_handler_->handle(
-                        report_id,
-                        report,
-                        time_stamp));
-                if (hid_values->empty()) {
-                  return;
-                }
-
-                input_values_arrived(hid_values);
-              });
-
-          device_events_monitor_->error_occurred.connect([this](auto&& message, auto&& result) {
-            error_occurred(message, result);
-          });
+          create_device_events_monitor();
         });
   }
 
@@ -148,12 +72,41 @@ public:
 
   void async_start(IOOptionBits open_options,
                    std::chrono::milliseconds open_timer_interval) {
+    start_request_ = start_request{
+        .open_options = open_options,
+        .open_timer_interval = open_timer_interval,
+    };
     device_events_monitor_->async_start(open_options,
                                         open_timer_interval);
   }
 
   void async_stop() {
+    start_request_ = std::nullopt;
     device_events_monitor_->async_stop();
+  }
+
+  // This method should be called in the shared dispatcher thread.
+  [[nodiscard]] const std::shared_ptr<hid_report_only_events::report_handler>& get_input_report_handler() const {
+    return input_report_handler_;
+  }
+
+  // Replaces the raw input report handler, recreating the underlying monitor so
+  // IOHIDDeviceRegisterInputReportCallback is registered only while needed.
+  // This method should be called in the shared dispatcher thread.
+  void set_input_report_handler(std::shared_ptr<hid_report_only_events::report_handler> handler) {
+    if (input_report_handler_ == handler) {
+      return;
+    }
+
+    input_report_handler_ = std::move(handler);
+    device_events_monitor_ = nullptr;
+    started_ = false;
+    create_device_events_monitor();
+
+    if (start_request_) {
+      device_events_monitor_->async_start(start_request_->open_options,
+                                          start_request_->open_timer_interval);
+    }
   }
 
   [[nodiscard]] bool seized() const {
@@ -203,6 +156,97 @@ public:
   }
 
 private:
+  struct start_request final {
+    IOOptionBits open_options;
+    std::chrono::milliseconds open_timer_interval;
+  };
+
+  void create_device_events_monitor() {
+    pqrs::osx::iokit_hid_device_events_monitor::parameters parameters;
+
+    if (input_report_handler_) {
+      parameters.input_report_filter_started =
+          [handler = input_report_handler_] {
+            handler->reset_filter_state();
+          };
+    }
+
+    if (input_report_observer_ || input_report_handler_) {
+      parameters.observe_input_reports = true;
+
+      parameters.input_report_filter =
+          [observer = input_report_observer_,
+           handler = input_report_handler_](auto report_id, auto report) {
+            if (observer) {
+              observer(report_id, report);
+            }
+
+            return handler && handler->should_accept_report(report_id, report);
+          };
+    }
+
+    device_events_monitor_ =
+        std::make_shared<pqrs::osx::iokit_hid_device_events_monitor>(
+            weak_dispatcher_,
+            run_loop_thread_,
+            *device_,
+            parameters);
+
+    device_events_monitor_->started.connect([this] {
+      started_ = true;
+
+      if (input_report_handler_) {
+        // The vendor monitor enqueues started before any input_report_arrived
+        // signal from the newly opened device.
+        input_report_handler_->reset();
+      }
+
+      started();
+    });
+
+    device_events_monitor_->stopped.connect([this] {
+      started_ = false;
+      stopped();
+    });
+
+    device_events_monitor_->input_values_arrived.connect([this](auto&& values) {
+      auto hid_values = std::make_shared<std::vector<pqrs::osx::iokit_hid_value>>();
+      hid_values->reserve(values->size());
+
+      for (const auto& value : *values) {
+        hid_values->emplace_back(*value);
+      }
+
+      if (!hid_values->empty()) {
+        physical_input_values_arrived();
+      }
+
+      input_values_arrived(hid_values);
+    });
+
+    device_events_monitor_->input_report_arrived.connect(
+        [this](auto report_id, auto report, auto time_stamp) {
+          if (!input_report_handler_) {
+            return;
+          }
+
+          auto hid_values = std::make_shared<std::vector<pqrs::osx::iokit_hid_value>>(
+              input_report_handler_->handle(
+                  report_id,
+                  report,
+                  time_stamp));
+          if (hid_values->empty()) {
+            return;
+          }
+
+          input_values_arrived(hid_values);
+        });
+
+    device_events_monitor_->error_occurred.connect([this](auto&& message, auto&& result) {
+      error_occurred(message, result);
+    });
+  }
+
   void input_values_arrived(
       pqrs::not_null_shared_ptr_t<std::vector<pqrs::osx::iokit_hid_value>> hid_values) {
     normalize_time_stamps(*hid_values);
@@ -232,11 +276,16 @@ private:
     }
   }
 
+  std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher_;
+  pqrs::not_null_shared_ptr_t<pqrs::cf::run_loop_thread> run_loop_thread_;
+  pqrs::cf::cf_ptr<IOHIDDeviceRef> device_;
   std::shared_ptr<pqrs::osx::iokit_hid_device_events_monitor> device_events_monitor_;
 
   // should_accept_report and reset_filter_state access filter state from run_loop_thread, while
   // handle and reset access handler state from the shared dispatcher thread.
   std::shared_ptr<hid_report_only_events::report_handler> input_report_handler_;
+  std::function<void(uint32_t, std::span<const uint8_t>)> input_report_observer_;
+  std::optional<start_request> start_request_;
   pqrs::osx::chrono::absolute_time_point last_time_stamp_{0};
   bool started_{false};
 };

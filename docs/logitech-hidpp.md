@@ -16,6 +16,7 @@ modifying the device (`"ignore": false`):
     },
     "ignore": false,
     "logitech_hidpp": {
+        "enabled": true,
         "buttons": [
             {
                 "control_id": 82,
@@ -32,19 +33,26 @@ modifying the device (`"ignore": false`):
 }
 ```
 
-Set `enabled` to `false` to give a control back to its firmware function while
-preserving its `to` mapping. Remove an entry from `logitech_hidpp.buttons` to
-discard its mapping. Remove `logitech_hidpp` to discard all HID++ settings.
+Set `logitech_hidpp.enabled` to `false` to disable HID++ management for the
+device (avoiding contention with Logi Options+) while preserving its button
+mappings. Set a button's `enabled` to `false` to give that control back to its
+firmware function while preserving its `to` mapping. Remove an entry from
+`logitech_hidpp.buttons` to discard its mapping. Remove `logitech_hidpp` to
+discard all HID++ settings.
 
 ## Configuration
 
-| Field        | Values                                                             |
-| ------------ | ------------------------------------------------------------------ |
-| `control_id` | Integer from 1 to 65535 (the HID++ control ID, CID)                |
-| `enabled`    | Whether Karabiner-Elements manages the control. Defaults to `true` |
-| `to`         | Simple Modifications-compatible output array                       |
+| Field        | Values                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| `enabled`    | Whether Karabiner-Elements enables HID++ for the device. Defaults to `true` if `buttons` is non-empty, `false` otherwise |
+| `control_id` | Integer from 1 to 65535 (the HID++ control ID, CID)                                            |
+| `enabled` (button) | Whether Karabiner-Elements manages the control. Defaults to `true`                       |
+| `to`         | Simple Modifications-compatible output array                                                   |
 
-`logitech_hidpp.buttons` may be absent or empty. An empty `to` array diverts the
+HID++ input-report observation and discovery are disabled by default so devices
+managed by Logi Options+ are left untouched. When `logitech_hidpp.enabled` is
+`true`, Karabiner-Elements observes HID++ reports and discovers divertable
+controls for the device. `logitech_hidpp.buttons` may be absent or empty. An empty `to` array diverts the
 control and discards its input without generating an output event. Unknown keys
 are ignored and preserved when the configuration is saved, so settings added by
 a newer version are not lost after a downgrade. An invalid known field is not
@@ -66,7 +74,9 @@ requires the receiver-assigned device index.
 
 ## Choosing the values
 
-For a supported Logitech device, the Devices tab lists the controls that can be
+For a supported Logitech device, enable **Enable Logitech HID++ button
+management** in the Devices tab (keep this disabled if you use Logi Options+ to
+manage the device). Once enabled, the Devices tab lists the controls that can be
 used. Enable a checkbox and choose its output from the picker. Clearing a
 checkbox returns that control to the device firmware without discarding the
 selected output.

@@ -585,13 +585,37 @@ int main() {
     expect(result.contains("error"));
     expect(result.at("snapshot").at("selected_profile").at("devices").at(device).at("logitech_hidpp") == device_snapshot.at("logitech_hidpp"));
 
-    // An empty buttons array removes the logitech_hidpp setting.
+    // An empty buttons array preserves logitech_hidpp while enabled is true.
     result = execute({
         {"action", "set_logitech_hidpp_buttons"},
         {"device", device},
         {"buttons", nlohmann::json::array()},
     });
+    device_snapshot = result.at("snapshot").at("selected_profile").at("devices").at(device);
+    expect(device_snapshot.at("logitech_hidpp") == nlohmann::json({
+                                                       {"enabled", true},
+                                                       {"buttons", nlohmann::json::array()},
+                                                   }));
+
+    // Disabling logitech_hidpp with no buttons removes the logitech_hidpp setting.
+    result = execute({
+        {"action", "set_logitech_hidpp_enabled"},
+        {"device", device},
+        {"enabled", false},
+    });
     expect(!result.at("snapshot").at("selected_profile").at("devices").at(device).contains("logitech_hidpp"));
+
+    // Enabling logitech_hidpp without buttons creates an enabled setting for discovery.
+    result = execute({
+        {"action", "set_logitech_hidpp_enabled"},
+        {"device", device},
+        {"enabled", true},
+    });
+    device_snapshot = result.at("snapshot").at("selected_profile").at("devices").at(device);
+    expect(device_snapshot.at("logitech_hidpp") == nlohmann::json({
+                                                       {"enabled", true},
+                                                       {"buttons", nlohmann::json::array()},
+                                                   }));
     store.stop();
   };
 

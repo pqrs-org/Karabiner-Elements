@@ -221,8 +221,37 @@ void run_connected_devices_test() {
                                                              }));
 
     auto restored = json.get<krbn::connected_devices>();
+    expect(!restored.get_devices()[0].capabilities.get_logitech_hidpp_supported());
     expect(restored.get_devices()[0].capabilities.get_logitech_hidpp_divertable_control_ids() ==
            std::vector<uint16_t>{82, 196});
+
+    // Supported capability without discovered controls
+    {
+      krbn::connected_device_capabilities supported_only;
+      supported_only.set_logitech_hidpp_supported(true);
+
+      krbn::connected_devices devices;
+      devices.push_back_device(
+          std::make_shared<krbn::device_properties>(krbn::device_properties::initialization_parameters{
+              .device_id = krbn::device_id(2),
+              .vendor_id = pqrs::hid::vendor_id::value_t(0x046d),
+              .product_id = pqrs::hid::product_id::value_t(0xb35b),
+              .is_keyboard = true,
+          }),
+          supported_only);
+
+      auto j = nlohmann::json(devices);
+      expect(j.at(0).at("connected_device_capabilities") == nlohmann::json({
+                                                                {"logitech_hidpp",
+                                                                 {
+                                                                     {"supported", true},
+                                                                 }},
+                                                            }));
+
+      auto r = j.get<krbn::connected_devices>();
+      expect(r.get_devices()[0].capabilities.get_logitech_hidpp_supported());
+      expect(r.get_devices()[0].capabilities.get_logitech_hidpp_divertable_control_ids().empty());
+    }
   };
 
   "connected_devices ill-formed name"_test = [] {

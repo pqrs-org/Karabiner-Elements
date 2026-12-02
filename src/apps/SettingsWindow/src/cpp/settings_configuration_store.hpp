@@ -158,6 +158,7 @@ private:
     erase_disconnected_devices,
     set_formula,
     reset_formula,
+    set_logitech_hidpp_enabled,
     set_logitech_hidpp_buttons,
   };
 
@@ -188,6 +189,7 @@ private:
         {"erase_disconnected_devices", action_type::erase_disconnected_devices},
         {"set_formula", action_type::set_formula},
         {"reset_formula", action_type::reset_formula},
+        {"set_logitech_hidpp_enabled", action_type::set_logitech_hidpp_enabled},
         {"set_logitech_hidpp_buttons", action_type::set_logitech_hidpp_buttons},
     };
 
@@ -479,23 +481,50 @@ private:
         break;
       }
 
+      case action_type::set_logitech_hidpp_enabled: {
+        const auto identifiers = krbn::json_utility::parse_jsonc(command.at("device").get<std::string>()).get<krbn::device_identifiers>();
+        auto device = profile.get_device(identifiers);
+        const auto& enabled_json = command.at("enabled");
+        pqrs::json::requires_boolean(enabled_json, "`enabled`");
+        const auto enabled = enabled_json.get<bool>();
+
+        if (const auto& current = device->get_logitech_hidpp()) {
+          auto updated = current->with_enabled(enabled);
+          if (!updated.get_enabled() && updated.get_buttons().empty()) {
+            device->set_logitech_hidpp(std::nullopt);
+          } else {
+            device->set_logitech_hidpp(std::move(updated));
+          }
+        } else if (enabled) {
+          device->set_logitech_hidpp(
+              krbn::core_configuration::details::logitech_hidpp({}, true));
+        }
+        break;
+      }
+
       case action_type::set_logitech_hidpp_buttons: {
         const auto identifiers = krbn::json_utility::parse_jsonc(command.at("device").get<std::string>()).get<krbn::device_identifiers>();
         auto device = profile.get_device(identifiers);
         const auto& buttons = command.at("buttons");
         pqrs::json::requires_array(buttons, "`buttons`");
 
-        if (buttons.empty()) {
-          device->set_logitech_hidpp(std::nullopt);
-        } else {
-          auto updated = krbn::core_configuration::details::logitech_hidpp(
+        if (const auto& current = device->get_logitech_hidpp()) {
+          auto parsed = krbn::core_configuration::details::logitech_hidpp(
               nlohmann::json::object({
                   {"buttons", buttons},
               }));
-          if (const auto& current = device->get_logitech_hidpp()) {
-            updated = current->with_buttons(updated.get_buttons());
+          auto updated = current->with_buttons(parsed.get_buttons());
+          if (!updated.get_enabled() && updated.get_buttons().empty()) {
+            device->set_logitech_hidpp(std::nullopt);
+          } else {
+            device->set_logitech_hidpp(std::move(updated));
           }
-          device->set_logitech_hidpp(std::move(updated));
+        } else if (!buttons.empty()) {
+          device->set_logitech_hidpp(
+              krbn::core_configuration::details::logitech_hidpp(
+                  nlohmann::json::object({
+                      {"buttons", buttons},
+                  })));
         }
         break;
       }

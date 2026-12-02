@@ -195,7 +195,10 @@ private:
       const device_identifiers& identifiers,
       bool device_is_seized) const {
     if (device_is_seized) {
-      return core_configuration.get_selected_profile().get_device(identifiers)->get_logitech_hidpp();
+      if (const auto& logitech_hidpp = core_configuration.get_selected_profile().get_device(identifiers)->get_logitech_hidpp();
+          logitech_hidpp && logitech_hidpp->get_enabled()) {
+        return logitech_hidpp;
+      }
     }
     return std::nullopt;
   }
@@ -203,6 +206,11 @@ private:
   void apply(const std::optional<core_configuration::details::logitech_hidpp>& desired,
              bool device_is_seized) {
     update_task_.cancel();
+
+    if (!desired) {
+      stop(device_is_seized);
+      return;
+    }
 
     auto desired_control_ids = make_validated_enabled_control_ids(desired);
 
