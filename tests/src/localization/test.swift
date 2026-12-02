@@ -5,8 +5,18 @@ import Foundation
 struct LocalizationTests {
   static func main() throws {
     let source = URL(fileURLWithPath: CommandLine.arguments[1])
-    let catalog = try LocalizationCatalog(file: source)
-    precondition(AppLanguage.availableLanguages(catalog: catalog) == ["en", "ja", "zh-Hans"])
+    let bundledCatalog = try LocalizationCatalog(file: source)
+    precondition(
+      AppLanguage.availableLanguages(catalog: bundledCatalog)
+        == Set(bundledCatalog.strings.values.flatMap { $0.keys }).sorted())
+
+    let catalog = try LocalizationCatalog(
+      data: JSONEncoder().encode([
+        "test.settings": ["en": "Settings…", "ja": "設定…", "ru": "Настройки…", "zh-Hans": "设置…"],
+        "test.english_only": ["en": "English fallback"],
+      ]))
+    let testLanguages = ["en", "ja", "ru", "zh-Hans"]
+    precondition(AppLanguage.availableLanguages(catalog: catalog) == testLanguages)
     let en = AppLanguage.locale(for: "en", catalog: catalog)
     let ja = AppLanguage.locale(for: "ja", catalog: catalog)
     let zhHans = AppLanguage.locale(for: "zh-Hans", catalog: catalog)
@@ -14,7 +24,11 @@ struct LocalizationTests {
       AppLanguage.locale(for: "auto", preferredLanguages: ["zh-Hans-CN"], catalog: catalog)
         .identifier == "zh-Hans")
     precondition(
-      AppLanguage.text("menu_bar_extra.settings", locale: zhHans, catalog: catalog) == "设置…")
+      AppLanguage.text("test.settings", locale: zhHans, catalog: catalog) == "设置…")
+    let ru = AppLanguage.locale(for: "auto", preferredLanguages: ["ru-RU"], catalog: catalog)
+    precondition(ru.identifier == "ru")
+    precondition(
+      AppLanguage.text("test.settings", locale: ru, catalog: catalog) == "Настройки…")
     precondition(
       AppLanguage.locale(for: "auto", preferredLanguages: ["ja-JP"], catalog: catalog).identifier
         == "ja")
@@ -32,9 +46,9 @@ struct LocalizationTests {
     precondition(
       AppLanguage.locale(for: "invalid", preferredLanguages: ["ja"], catalog: catalog).identifier
         == "en")
-    precondition(AppLanguage.text("menu_bar_extra.settings", locale: ja, catalog: catalog) == "設定…")
+    precondition(AppLanguage.text("test.settings", locale: ja, catalog: catalog) == "設定…")
     precondition(
-      AppLanguage.text("menu_bar_extra.settings", locale: en, catalog: catalog) == "Settings…")
+      AppLanguage.text("test.settings", locale: en, catalog: catalog) == "Settings…")
 
     // Named placeholders can move with the translation. This synthetic catalog
     // tests substitution behavior independently of the application's wording.
@@ -80,24 +94,22 @@ struct LocalizationTests {
     // A language can appear under any key, and need not have every translation.
     strings["test.literal"] = ["en": "100% %@ \n \"quoted\"", "fr": "Texte"]
     for (language, translation) in [("pt-BR", "Ajustes…"), ("zh-Hant", "設定（繁體）")] {
-      strings["menu_bar_extra.settings"]![language] = translation
+      strings["test.settings"]![language] = translation
     }
     try write(strings, to: extendedURL)
     let extended = try LocalizationCatalog(file: extendedURL)
     precondition(
-      AppLanguage.availableLanguages(catalog: extended) == [
-        "en", "fr", "ja", "pt-BR", "zh-Hans", "zh-Hant",
-      ])
+      AppLanguage.availableLanguages(catalog: extended)
+        == (testLanguages + ["fr", "pt-BR", "zh-Hant"]).sorted())
     for (language, translation) in [("pt-BR", "Ajustes…"), ("zh-Hant", "設定（繁體）")] {
       let locale = AppLanguage.locale(for: language, catalog: extended)
       precondition(locale.identifier == language)
       precondition(
-        AppLanguage.text("menu_bar_extra.settings", locale: locale, catalog: extended)
+        AppLanguage.text("test.settings", locale: locale, catalog: extended)
           == translation)
       precondition(
-        AppLanguage.text(
-          "settings.expert.enable_cgeventtap_fallback", locale: locale, catalog: extended)
-          == "Enable CGEventTap fallback")
+        AppLanguage.text("test.english_only", locale: locale, catalog: extended)
+          == "English fallback")
     }
     precondition(
       AppLanguage.locale(for: "auto", preferredLanguages: ["pt-BR"], catalog: extended).identifier
@@ -107,28 +119,27 @@ struct LocalizationTests {
         == strings["test.literal"]!["en"])
     precondition(
       AppLanguage.text(
-        "menu_bar_extra.settings", locale: Locale(identifier: "fr"), catalog: extended)
+        "test.settings", locale: Locale(identifier: "fr"), catalog: extended)
         == "Settings…")
     precondition(AppLanguage.text("unknown.key", locale: ja, catalog: extended) == "unknown.key")
     // Replacing the file only takes effect on reload, including the language list.
     let reloading = AppLocalization(
       source: extendedURL, automaticallyReload: false)
     precondition(
-      AppLanguage.text("menu_bar_extra.settings", locale: ja, catalog: reloading.catalog) == "設定…")
-    strings["menu_bar_extra.settings"]!["ja"] = "更新した設定…"
-    strings["menu_bar_extra.settings"]!["de"] = "Einstellungen…"
+      AppLanguage.text("test.settings", locale: ja, catalog: reloading.catalog) == "設定…")
+    strings["test.settings"]!["ja"] = "更新した設定…"
+    strings["test.settings"]!["de"] = "Einstellungen…"
     strings["test.literal"]!.removeValue(forKey: "fr")
     try write(strings, to: extendedURL)
     precondition(reloading.catalog == extended)
     try reloading.reload()
     precondition(
-      AppLanguage.text("menu_bar_extra.settings", locale: ja, catalog: reloading.catalog)
+      AppLanguage.text("test.settings", locale: ja, catalog: reloading.catalog)
         == "更新した設定…"
     )
     precondition(
-      AppLanguage.availableLanguages(catalog: reloading.catalog) == [
-        "de", "en", "ja", "pt-BR", "zh-Hans", "zh-Hant",
-      ])
+      AppLanguage.availableLanguages(catalog: reloading.catalog)
+        == (testLanguages + ["de", "pt-BR", "zh-Hant"]).sorted())
     let good = reloading.catalog
     // Malformed and structurally invalid JSON must preserve the previous catalog.
     for invalid in [
@@ -151,8 +162,8 @@ struct LocalizationTests {
     var automatic: AppLocalization? = AppLocalization(
       source: extendedURL)
     var autoStrings = catalog.strings
-    autoStrings["menu_bar_extra.settings"]!["ja"] = "自動更新…"
-    autoStrings["menu_bar_extra.settings"]!["de"] = "Einstellungen…"
+    autoStrings["test.settings"]!["ja"] = "自動更新…"
+    autoStrings["test.settings"]!["de"] = "Einstellungen…"
     // Keep one writer open across a partial write and a failed reload.
     let data = try JSONEncoder().encode(autoStrings)
     let split = data.count / 2
@@ -165,7 +176,7 @@ struct LocalizationTests {
     try writer.write(contentsOf: data.suffix(from: split))
     waitUntil { automatic!.catalog.strings == autoStrings }
     precondition(automatic!.catalog.languages.contains("de"))
-    autoStrings["menu_bar_extra.settings"]!.removeValue(forKey: "de")
+    autoStrings["test.settings"]!.removeValue(forKey: "de")
     try write(autoStrings, to: extendedURL)
     waitUntil { automatic!.catalog.strings == autoStrings }
     precondition(!automatic!.catalog.languages.contains("de"))
@@ -196,7 +207,7 @@ struct LocalizationTests {
     let fallback = AppLocalization(
       source: fallbackRuntimeURL, fallbackSource: source, expectedSourceVersion: "current",
       automaticallyReload: false)
-    precondition(fallback.catalog == catalog)
+    precondition(fallback.catalog == bundledCatalog)
     try Data("current".utf8).write(to: fallbackVersionURL)
     try fallback.reload()
     precondition(fallback.catalog.strings == autoStrings)
