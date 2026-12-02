@@ -99,5 +99,23 @@
             }
         },
         "expected": true
+    },
+    {
+        "input": {
+            "type": "basic",
+            "from": { "key_code": "a" },
+            "to": [{ "set_num_lock_led": "on" }]
+        },
+        "led_type": "num_lock",
+        "expected": true
+    },
+    {
+        "input": {
+            "type": "basic",
+            "from": { "key_code": "a" },
+            "to_if_held_down": [{ "set_scroll_lock_led": "auto" }]
+        },
+        "led_type": "scroll_lock",
+        "expected": true
     }
 ]

@@ -189,27 +189,33 @@ void run_event_definition_test() {
       expect(pair->first == krbn::modifier_flag::left_shift);
       expect(pair->second == krbn::sticky_modifier_type::toggle);
     }
-    // set_caps_lock_led
-    {
-      for (const auto& [name, expected] : std::vector<std::pair<std::string, krbn::set_caps_lock_led_value>>{
-               {"on", krbn::set_caps_lock_led_value::on},
-               {"off", krbn::set_caps_lock_led_value::off},
-               {"auto", krbn::set_caps_lock_led_value::automatic},
+    // set_caps_lock_led, set_num_lock_led, set_scroll_lock_led
+    for (const auto& [key, led_type] : std::vector<std::pair<std::string, krbn::led_type>>{
+             {"set_caps_lock_led", krbn::led_type::caps_lock},
+             {"set_num_lock_led", krbn::led_type::num_lock},
+             {"set_scroll_lock_led", krbn::led_type::scroll_lock},
+         }) {
+      for (const auto& [name, expected] : std::vector<std::pair<std::string, krbn::set_led_value>>{
+               {"on", krbn::set_led_value::on},
+               {"off", krbn::set_led_value::off},
+               {"auto", krbn::set_led_value::automatic},
            }) {
         auto json = nlohmann::json::object({
-            {"set_caps_lock_led", name},
+            {key, name},
         });
 
         krbn::manipulator::to_event_definition event_definition(json);
-        expect(event_definition.get_event_definition().get_type() == krbn::manipulator::event_definition::type::set_caps_lock_led);
-        expect(*(event_definition.get_event_definition().get_if<krbn::set_caps_lock_led_value>()) == expected);
+        expect(event_definition.get_event_definition().get_set_led_type() == led_type);
+        expect(*(event_definition.get_event_definition().get_if<krbn::set_led_value>()) == expected);
+        expect(event_definition.uses_led_override(led_type));
 
         // The event definition must be convertible into an event_queue::event.
         auto e = event_definition.get_event_definition().to_event();
-        expect(e->get_type() == krbn::event_queue::event::type::set_caps_lock_led);
-        expect(*(e->get_if<krbn::set_caps_lock_led_value>()) == expected);
+        expect(e->get_set_led_type() == led_type);
+        expect(*(e->get_if<krbn::set_led_value>()) == expected);
 
         // to_json and make_from_json must round-trip.
+        expect(e->to_json().contains(key));
         expect(krbn::event_queue::event::make_from_json(e->to_json()) == *e);
       }
     }

@@ -182,9 +182,9 @@ public:
     });
   }
 
-  [[nodiscard]] bool uses_caps_lock_led_override() const override {
-    return any_output_definition_matches([](const auto& definition) {
-      return definition.uses_caps_lock_led_override();
+  [[nodiscard]] bool uses_led_override(led_type type) const override {
+    return any_output_definition_matches([type](const auto& definition) {
+      return definition.uses_led_override(type);
     });
   }
 

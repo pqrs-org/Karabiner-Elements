@@ -7,7 +7,7 @@
 #include "event_queue.hpp"
 #include "game_pad_stick_converter.hpp"
 #include "hid_device_events_monitor.hpp"
-#include "hid_keyboard_caps_lock_led_state_manager.hpp"
+#include "hid_keyboard_led_state_manager.hpp"
 #include "iokit_utility.hpp"
 #include "logitech_hidpp_button_manager.hpp"
 #include "pressed_keys_manager.hpp"
@@ -57,7 +57,7 @@ public:
         pressed_keys_manager_(std::make_shared<pressed_keys_manager>()) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
-          caps_lock_led_state_manager_ = std::make_shared<krbn::hid_keyboard_caps_lock_led_state_manager>(device);
+          led_state_manager_ = std::make_shared<krbn::hid_keyboard_led_state_manager>(device);
 
           device_name_ = iokit_utility::make_device_name_for_log(device_id,
                                                                  device);
@@ -79,7 +79,7 @@ public:
                   .input_report_handler = input_report_handler,
               });
           hid_device_events_monitor_->started.connect([this] {
-            control_caps_lock_led_state_manager();
+            control_led_state_manager();
 
             // IOHIDDeviceOpen has succeeded when `started` is emitted, but a
             // Bluetooth device may still reject an output report issued from
@@ -107,7 +107,7 @@ public:
             }
           });
           hid_device_events_monitor_->stopped.connect([this] {
-            control_caps_lock_led_state_manager();
+            control_led_state_manager();
 
             game_pad_stick_converter_ = nullptr;
 
@@ -217,7 +217,7 @@ public:
       logitech_hidpp_button_manager_ = nullptr;
       hid_device_events_monitor_ = nullptr;
       game_pad_stick_converter_ = nullptr;
-      caps_lock_led_state_manager_ = nullptr;
+      led_state_manager_ = nullptr;
     });
   }
 
@@ -236,7 +236,7 @@ public:
       connected_device_changed();
     }
 
-    control_caps_lock_led_state_manager();
+    control_led_state_manager();
 
     if (game_pad_stick_converter_) {
       game_pad_stick_converter_->set_core_configuration(core_configuration);
@@ -266,8 +266,9 @@ public:
     return hid_device_events_monitor_;
   }
 
-  void set_caps_lock_led_state(std::optional<led_state> state) {
-    caps_lock_led_state_manager_->set_state(state);
+  void set_led_state(led_type type,
+                     std::optional<led_state> state) {
+    led_state_manager_->set_state(type, state);
   }
 
   [[nodiscard]] const std::string& get_device_name() const {
@@ -419,21 +420,22 @@ public:
   }
 
 private:
-  void control_caps_lock_led_state_manager() {
+  void control_led_state_manager() {
     if (device_properties_->get_device_identifiers().get_is_virtual_device()) {
       return;
     }
 
-    if (caps_lock_led_state_manager_) {
+    if (led_state_manager_) {
       auto d = core_configuration_->get_selected_profile().get_device(device_properties_->get_device_identifiers());
+      // `manipulate_caps_lock_led` controls the num lock and scroll lock LEDs as well.
       if (d->get_manipulate_caps_lock_led()) {
         if (seized()) {
-          caps_lock_led_state_manager_->async_start();
+          led_state_manager_->async_start();
           return;
         }
       }
 
-      caps_lock_led_state_manager_->async_stop();
+      led_state_manager_->async_stop();
     }
   }
 
@@ -523,7 +525,7 @@ private:
   pqrs::not_null_shared_ptr_t<device_properties> device_properties_;
   connected_device_capabilities connected_device_capabilities_;
   pqrs::not_null_shared_ptr_t<pressed_keys_manager> pressed_keys_manager_;
-  std::shared_ptr<hid_keyboard_caps_lock_led_state_manager> caps_lock_led_state_manager_;
+  std::shared_ptr<hid_keyboard_led_state_manager> led_state_manager_;
   std::shared_ptr<hid_device_events_monitor> hid_device_events_monitor_;
   std::unique_ptr<game_pad_stick_converter> game_pad_stick_converter_;
   std::shared_ptr<logitech_hidpp_button_manager> logitech_hidpp_button_manager_;

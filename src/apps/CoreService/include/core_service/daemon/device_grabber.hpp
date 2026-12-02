@@ -1,6 +1,5 @@
 #pragma once
 
-#include "caps_lock_led_override_manager.hpp"
 #include "console_user_server_peer.hpp"
 #include "constants.hpp"
 #include "core_service/daemon/core_service_daemon_state_manager.hpp"
@@ -11,11 +10,12 @@
 #include "event_queue/input_press_tracker.hpp"
 #include "event_tap_utility.hpp"
 #include "filesystem_utility.hpp"
-#include "hid_keyboard_caps_lock_led_state_manager.hpp"
+#include "hid_keyboard_led_state_manager.hpp"
 #include "iokit_utility.hpp"
 #include "json_writer.hpp"
 #include "keyboard_suppression.hpp"
 #include "krbn_notification_center.hpp"
+#include "led_override_manager.hpp"
 #include "logger.hpp"
 #include "manipulator/condition_factory.hpp"
 #include "manipulator/manipulator_factory.hpp"
@@ -75,12 +75,12 @@ public:
                 notification_message_changed(notification_message);
               });
 
-          caps_lock_led_override_manager_ = std::make_shared<caps_lock_led_override_manager>();
+          led_override_manager_ = std::make_shared<led_override_manager>();
 
-          caps_lock_led_override_manager_->override_changed.connect(
-              [this](auto&&) {
+          led_override_manager_->override_changed.connect(
+              [this](auto&&, auto&&) {
                 enqueue_to_dispatcher([this] {
-                  update_caps_lock_led();
+                  update_leds();
                 });
               });
 
@@ -215,7 +215,7 @@ public:
               std::make_shared<manipulator::manipulators::post_event_to_virtual_devices::post_event_to_virtual_devices>(
                   weak_console_user_server_peer_,
                   notification_message_manager_,
-                  caps_lock_led_override_manager_);
+                  led_override_manager_);
           post_event_to_virtual_devices_manipulator_->set_cgeventtap_fallback_enabled(cgeventtap_fallback_enabled_);
           post_event_to_virtual_devices_manipulator_->set_sleep_shortcut_delay(
               std::chrono::milliseconds(core_configuration_->get_global_configuration().get_delay_milliseconds_before_sleep_shortcut()));
@@ -322,7 +322,7 @@ public:
 
                   post_device_grabbed_event(it->second->get_device_properties());
 
-                  update_caps_lock_led();
+                  update_leds();
 
                   update_virtual_hid_pointing();
                 }
@@ -536,9 +536,7 @@ public:
                                                         system_preferences_properties_);
           update_complex_modifications_manipulators();
 
-          if (!manipulator_managers_connector_.uses_caps_lock_led_override()) {
-            caps_lock_led_override_manager_->async_clear_override();
-          }
+          update_led_overrides_in_use();
 
           update_virtual_hid_keyboard();
           update_virtual_hid_pointing();
@@ -716,7 +714,7 @@ private:
     secure_event_input_monitor_ = nullptr;
 
     notification_message_manager_ = nullptr;
-    caps_lock_led_override_manager_ = nullptr;
+    led_override_manager_ = nullptr;
   }
 
   void stop() {
@@ -769,7 +767,7 @@ private:
           if (auto state = e->get_event().get_integer_value()) {
             last_caps_lock_state_ = *state;
             post_caps_lock_state_changed_event(*state);
-            update_caps_lock_led();
+            update_leds();
           }
         }
       }
@@ -968,25 +966,65 @@ private:
     return grabbable_state::state::grabbable;
   }
 
-  void update_caps_lock_led() {
-    std::optional<led_state> state;
+  // Call this after the manipulators are updated.
+  void update_led_overrides_in_use() {
+    for (const auto& type : all_led_types) {
+      auto in_use = manipulator_managers_connector_.uses_led_override(type);
+      auto& last_in_use = led_overrides_in_use_[static_cast<std::size_t>(type)];
 
-    // `set_caps_lock_led` in complex modifications takes precedence over the actual caps lock state.
+      if (!in_use) {
+        led_override_manager_->async_clear_override(type);
+
+        // Turn the num lock and scroll lock LEDs off once when the last rule using them is removed.
+        if (last_in_use &&
+            type != led_type::caps_lock) {
+          for (auto&& entry : entries_ | std::views::values) {
+            entry->set_led_state(type, led_state::off);
+          }
+        }
+      }
+
+      last_in_use = in_use;
+    }
+
+    update_leds();
+  }
+
+  void update_leds() {
+    for (const auto& type : all_led_types) {
+      auto state = make_led_state(type);
+
+      for (auto&& entry : entries_ | std::views::values) {
+        entry->set_led_state(type, state);
+      }
+    }
+  }
+
+  [[nodiscard]] std::optional<led_state> make_led_state(led_type type) const {
+    // `set_*_led` in complex modifications takes precedence over the default state.
     // Ignore overrides from invalid manipulators that remain active after a configuration reload
     // in order to finish delayed actions or release events.
-    if (caps_lock_led_override_manager_ &&
-        manipulator_managers_connector_.uses_caps_lock_led_override()) {
-      state = caps_lock_led_override_manager_->get_override();
+    auto in_use = manipulator_managers_connector_.uses_led_override(type);
+
+    if (led_override_manager_ && in_use) {
+      if (auto state = led_override_manager_->get_override(type)) {
+        return state;
+      }
     }
 
-    if (!state &&
+    // The caps lock LED follows the caps lock state.
+    if (type == led_type::caps_lock &&
         last_caps_lock_state_) {
-      state = *last_caps_lock_state_ ? led_state::on : led_state::off;
+      return *last_caps_lock_state_ ? led_state::on : led_state::off;
     }
 
-    for (auto&& entry : entries_ | std::views::values) {
-      entry->set_caps_lock_led_state(state);
+    // macOS has no num lock or scroll lock state, so keep these LEDs off while a rule uses them.
+    if (type != led_type::caps_lock &&
+        in_use) {
+      return led_state::off;
     }
+
+    return std::nullopt;
   }
 
   [[nodiscard]] bool needs_prepare_virtual_hid_pointing_device() const {
@@ -1269,7 +1307,8 @@ private:
   manipulator::manipulator_managers_connector manipulator_managers_connector_;
 
   std::shared_ptr<notification_message_manager> notification_message_manager_;
-  std::shared_ptr<caps_lock_led_override_manager> caps_lock_led_override_manager_;
+  std::shared_ptr<led_override_manager> led_override_manager_;
+  std::array<bool, all_led_types.size()> led_overrides_in_use_{};
 
   std::shared_ptr<event_queue::queue> merged_input_event_queue_;
 

@@ -2,6 +2,9 @@
 
 ## Beta
 
+- ✨ New Features
+    - Added `set_num_lock_led` and `set_scroll_lock_led` to complex modifications, which allow the num lock and scroll lock LEDs to be turned on or off in the same way as [`set_caps_lock_led`](https://karabiner-elements.pqrs.org/docs/json/complex-modifications-manipulator-definition/to/set-caps-lock-led/).
+      The existing per-device `Manipulate caps lock LED` setting now also controls the num lock and scroll lock LEDs, and has been renamed to `Manipulate caps lock, num lock, and scroll lock LEDs`.
 - ⚡️ Improvements
     - Unified the event remapping pipeline to improve edge cases involving chained remaps, modifier handling, and device disconnections.
 - 📝 Notes

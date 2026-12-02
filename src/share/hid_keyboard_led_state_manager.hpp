@@ -3,6 +3,7 @@
 #include "iokit_utility.hpp"
 #include "logger.hpp"
 #include "types.hpp"
+#include <array>
 #include <mach/mach_time.h>
 #include <optional>
 #include <pqrs/cf/cf_ptr.hpp>
@@ -12,11 +13,11 @@
 #include <pqrs/osx/iokit_return.hpp>
 
 namespace krbn {
-class hid_keyboard_caps_lock_led_state_manager final : public pqrs::dispatcher::extra::dispatcher_client {
+class hid_keyboard_led_state_manager final : public pqrs::dispatcher::extra::dispatcher_client {
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
-  hid_keyboard_caps_lock_led_state_manager(IOHIDDeviceRef device)
+  hid_keyboard_led_state_manager(IOHIDDeviceRef device)
       : device_(device) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
@@ -25,38 +26,45 @@ public:
             for (const auto& element : hid_device.make_elements()) {
               pqrs::osx::iokit_hid_element e(*element);
 
-              if (e.get_usage_page() == pqrs::hid::usage_page::leds &&
-                  e.get_usage() == pqrs::hid::usage::led::caps_lock &&
-                  e.get_type() == pqrs::osx::iokit_hid_element_type::output) {
-                logger::get_logger()->debug(
-                    "caps lock is found on {0}",
-                    iokit_utility::make_device_name(*device_));
+              for (const auto& type : all_led_types) {
+                if (e.get_usage_page() == pqrs::hid::usage_page::leds &&
+                    e.get_usage() == make_led_usage(type) &&
+                    e.get_type() == pqrs::osx::iokit_hid_element_type::output) {
+                  logger::get_logger()->debug(
+                      "led (usage {0}) is found on {1}",
+                      type_safe::get(make_led_usage(type)),
+                      iokit_utility::make_device_name(*device_));
 
-                element_ = e;
+                  entries_[index(type)].element = e;
+                }
               }
             }
           }
         });
   }
 
-  ~hid_keyboard_caps_lock_led_state_manager() {
+  ~hid_keyboard_led_state_manager() {
     detach_from_dispatcher([this] {
       timer_.stop();
     });
   }
 
-  void set_state(std::optional<led_state> value) {
+  void set_state(led_type type,
+                 std::optional<led_state> value) {
     std::lock_guard<std::mutex> lock(state_mutex_);
 
+    auto& state = entries_[index(type)].state;
+
     // Skip if new state is same as the last state in order to avoid a possibility of infinite calling of set_state.
-    if (state_ == value) {
+    if (state == value) {
       return;
     }
 
-    state_ = value;
+    state = value;
 
-    enqueue_to_dispatcher([this] {
-      update_caps_lock_led();
+    // Pass the value so that a transient state (e.g., `off` followed by std::nullopt) is still written.
+    enqueue_to_dispatcher([this, type, value] {
+      update_led(type, value);
     });
   }
 
@@ -67,12 +75,12 @@ public:
 
         timer_.start(
             [this] {
-              update_caps_lock_led();
+              update_leds();
             },
             std::chrono::milliseconds(3000));
 
         logger::get_logger()->debug(
-            "caps_lock_led_state_manager is started: {0}",
+            "led_state_manager is started: {0}",
             iokit_utility::make_device_name(*device_));
       }
     });
@@ -86,14 +94,36 @@ public:
         timer_.stop();
 
         logger::get_logger()->debug(
-            "caps_lock_led_state_manager is stopped: {0}",
+            "led_state_manager is stopped: {0}",
             iokit_utility::make_device_name(*device_));
       }
     });
   }
 
 private:
-  void update_caps_lock_led() const {
+  struct entry final {
+    pqrs::osx::iokit_hid_element element;
+    std::optional<led_state> state;
+  };
+
+  static std::size_t index(led_type type) {
+    return static_cast<std::size_t>(type);
+  }
+
+  void update_leds() const {
+    for (const auto& type : all_led_types) {
+      std::optional<led_state> state;
+      {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        state = entries_[index(type)].state;
+      }
+
+      update_led(type, state);
+    }
+  }
+
+  void update_led(led_type type,
+                  std::optional<led_state> state) const {
     if (!started_) {
       return;
     }
@@ -103,22 +133,24 @@ private:
     // the caps lock state of Karabiner-Core-Service is independent from the hardware caps lock state.
     // Thus, we monitor the LED state and update it if needed.
 
-    if (auto integer_value = make_integer_value()) {
-      if (device_ && element_) {
+    const auto& element = entries_[index(type)].element;
+
+    if (auto integer_value = make_integer_value(element, state)) {
+      if (device_ && element) {
         if (auto value = pqrs::cf::adopt_cf_ptr(IOHIDValueCreateWithIntegerValue(kCFAllocatorDefault,
-                                                                                 element_.get_raw_ptr(),
+                                                                                 element.get_raw_ptr(),
                                                                                  mach_absolute_time(),
                                                                                  *integer_value))) {
           // We have to use asynchronous method in order to prevent deadlock due to macOS issue.
           IOHIDDeviceSetValueWithCallback(
               *device_,
-              element_.get_raw_ptr(),
+              element.get_raw_ptr(),
               value.get(),
               0.1,
               [](void* context, IOReturn result, void* sender, IOHIDValueRef value) {
                 pqrs::osx::iokit_return r(result);
                 if (!r) {
-                  logger::get_logger()->warn("update_caps_lock_led is failed: {0}", r.to_string());
+                  logger::get_logger()->warn("update_led is failed: {0}", r.to_string());
                 }
               },
               nullptr);
@@ -127,14 +159,13 @@ private:
     }
   }
 
-  [[nodiscard]] std::optional<CFIndex> make_integer_value() const {
-    std::lock_guard<std::mutex> lock(state_mutex_);
-
-    if (state_ && element_) {
-      if (*state_ == led_state::on) {
-        return element_.get_logical_max();
+  [[nodiscard]] static std::optional<CFIndex> make_integer_value(const pqrs::osx::iokit_hid_element& element,
+                                                                 std::optional<led_state> state) {
+    if (state && element) {
+      if (*state == led_state::on) {
+        return element.get_logical_max();
       } else {
-        return element_.get_logical_min();
+        return element.get_logical_min();
       }
     }
 
@@ -142,8 +173,7 @@ private:
   }
 
   pqrs::cf::cf_ptr<IOHIDDeviceRef> device_;
-  pqrs::osx::iokit_hid_element element_;
-  std::optional<led_state> state_;
+  std::array<entry, all_led_types.size()> entries_;
   mutable std::mutex state_mutex_;
   bool started_{false};
 

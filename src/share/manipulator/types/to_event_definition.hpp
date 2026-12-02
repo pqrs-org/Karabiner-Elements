@@ -74,6 +74,8 @@ public:
       case event_definition::type::set_variable:
       case event_definition::type::set_notification_message:
       case event_definition::type::set_caps_lock_led:
+      case event_definition::type::set_num_lock_led:
+      case event_definition::type::set_scroll_lock_led:
       case event_definition::type::mouse_key:
       case event_definition::type::sticky_modifier:
       case event_definition::type::software_function:
@@ -189,8 +191,8 @@ public:
     return false;
   }
 
-  [[nodiscard]] bool uses_caps_lock_led_override() const {
-    return event_definition_.get_type() == event_definition::type::set_caps_lock_led;
+  [[nodiscard]] bool uses_led_override(led_type type) const {
+    return event_definition_.get_set_led_type() == type;
   }
 
   std::vector<momentary_switch_event> make_modifier_events() const {

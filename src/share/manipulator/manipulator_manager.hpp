@@ -122,6 +122,8 @@ public:
             case event_queue::event::type::select_input_source:
             case event_queue::event::type::set_notification_message:
             case event_queue::event::type::set_caps_lock_led:
+            case event_queue::event::type::set_num_lock_led:
+            case event_queue::event::type::set_scroll_lock_led:
             case event_queue::event::type::mouse_key:
             case event_queue::event::type::sticky_modifier:
             case event_queue::event::type::software_function:
@@ -252,16 +254,16 @@ public:
                        });
   }
 
-  [[nodiscard]] bool uses_caps_lock_led_override() const {
+  [[nodiscard]] bool uses_led_override(led_type type) const {
     std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
 
     // Unlike `needs_virtual_hid_pointing`, only the current configuration may control the LED.
     // Exclude invalid manipulators so that their delayed actions cannot keep an old override active.
     return std::any_of(std::begin(manipulator_store_->manipulators),
                        std::end(manipulator_store_->manipulators),
-                       [](auto& m) {
+                       [type](auto& m) {
                          return m->get_validity() == validity::valid &&
-                                m->uses_caps_lock_led_override();
+                                m->uses_led_override(type);
                        });
   }
 

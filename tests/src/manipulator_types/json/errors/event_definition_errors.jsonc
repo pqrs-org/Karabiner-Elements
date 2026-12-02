@@ -332,7 +332,7 @@
         "error": "`sticky_modifier` error: unknown value: `unknown`"
     },
 
-    // set_caps_lock_led
+    // set_caps_lock_led, set_num_lock_led, set_scroll_lock_led
 
     {
         "class": "event_definition",
@@ -347,6 +347,20 @@
             "set_caps_lock_led": "unknown"
         },
         "error": "`set_caps_lock_led` error: unknown value: `unknown`"
+    },
+    {
+        "class": "event_definition",
+        "input": {
+            "set_num_lock_led": "unknown"
+        },
+        "error": "`set_num_lock_led` error: unknown value: `unknown`"
+    },
+    {
+        "class": "event_definition",
+        "input": {
+            "set_scroll_lock_led": "unknown"
+        },
+        "error": "`set_scroll_lock_led` error: unknown value: `unknown`"
     },
 
     // software_function
