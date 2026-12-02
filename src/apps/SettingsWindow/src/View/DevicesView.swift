@@ -518,6 +518,16 @@ struct DevicesView: View {
       GridItem(.adaptive(minimum: 240.0), spacing: 12.0, alignment: .leading)
     ]
 
+    private var isSupportedOrConfigured: Bool {
+      connectedDevice.capabilities.logitechHidpp?.supported == true
+        || deviceConfiguration.logitechHidpp != nil
+        || !(connectedDevice.capabilities.logitechHidpp?.divertableControlIds.isEmpty ?? true)
+    }
+
+    private var isEnabled: Bool {
+      deviceConfiguration.logitechHidpp?.enabled ?? false
+    }
+
     private var controlIds: [UInt16] {
       var result = Set(
         connectedDevice.capabilities.logitechHidpp?.divertableControlIds ?? [])
@@ -537,55 +547,79 @@ struct DevicesView: View {
 
     var body: some View {
       if deviceConfiguration.modifyEvents
-        && !controlIds.isEmpty
+        && isSupportedOrConfigured
       {
-        GroupBox(
-          label: AppLocalizedText("settings.devices.logitech_hidpp_button_assignments")
-        ) {
-          LazyVGrid(columns: columns, alignment: .leading, spacing: 6.0) {
-            ForEach(controlIds, id: \.self) { controlId in
-              let configuredControl = control(controlId)
+        VStack(alignment: .leading, spacing: 6.0) {
+          DetailedSetting(
+            title: "settings.devices.logitech_hidpp_enable",
+            isOn: Binding(
+              get: { isEnabled },
+              set: { enabled in
+                settings.setLogitechHidppEnabled(
+                  enabled,
+                  connectedDevice: connectedDevice)
+              })
+          )
 
-              HStack(spacing: 8.0) {
-                Toggle(
-                  isOn: Binding(
-                    get: {
-                      control(controlId)?.enabled ?? false
-                    },
-                    set: { enabled in
-                      settings.setLogitechHidppButtonEnabled(
-                        controlId: controlId,
-                        enabled: enabled,
-                        connectedDevice: connectedDevice)
-                    })
-                ) {
-                  Text("\(controlId) (\(String(format: "0x%04x", controlId)))")
-                    .font(.callout)
-                    .monospacedDigit()
+          AppLocalizedLabel(
+            "settings.devices.logitech_hidpp_hint",
+            systemImage: "lightbulb"
+          )
+          .foregroundColor(Color(NSColor.textColor))
+          .font(.caption)
+          .frame(maxWidth: .infinity, alignment: .leading)
+
+          if isEnabled && !controlIds.isEmpty {
+            GroupBox(
+              label: AppLocalizedText("settings.devices.logitech_hidpp_button_assignments")
+            ) {
+              LazyVGrid(columns: columns, alignment: .leading, spacing: 6.0) {
+                ForEach(controlIds, id: \.self) { controlId in
+                  let configuredControl = control(controlId)
+
+                  HStack(spacing: 8.0) {
+                    Toggle(
+                      isOn: Binding(
+                        get: {
+                          control(controlId)?.enabled ?? false
+                        },
+                        set: { enabled in
+                          settings.setLogitechHidppButtonEnabled(
+                            controlId: controlId,
+                            enabled: enabled,
+                            connectedDevice: connectedDevice)
+                        })
+                    ) {
+                      Text("\(controlId) (\(String(format: "0x%04x", controlId)))")
+                        .font(.callout)
+                        .monospacedDigit()
+                    }
+                    .toggleStyle(.checkbox)
+                    .fixedSize(horizontal: true, vertical: false)
+
+                    SimpleModificationPickerView(
+                      categories: SimpleModificationDefinitions.shared.toCategories,
+                      label: SimpleModificationDefinitions.shared.toCategories.findLabel(
+                        jsonString: configuredControl?.toJsonString ?? "[]"),
+                      action: { json in
+                        settings.setLogitechHidppButtonTo(
+                          controlId: controlId,
+                          toJsonString: json,
+                          connectedDevice: connectedDevice)
+                      },
+                      showUnsafe: settings.configuration.globalConfiguration.unsafeUi
+                        || connectedDevice.isGamePad
+                    )
+                    .disabled(configuredControl?.enabled != true)
+                  }
+                  .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .toggleStyle(.checkbox)
-                .fixedSize(horizontal: true, vertical: false)
-
-                SimpleModificationPickerView(
-                  categories: SimpleModificationDefinitions.shared.toCategories,
-                  label: SimpleModificationDefinitions.shared.toCategories.findLabel(
-                    jsonString: configuredControl?.toJsonString ?? "[]"),
-                  action: { json in
-                    settings.setLogitechHidppButtonTo(
-                      controlId: controlId,
-                      toJsonString: json,
-                      connectedDevice: connectedDevice)
-                  },
-                  showUnsafe: settings.configuration.globalConfiguration.unsafeUi
-                    || connectedDevice.isGamePad
-                )
-                .disabled(configuredControl?.enabled != true)
               }
+              .padding()
               .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
           }
-          .padding()
-          .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }

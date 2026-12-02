@@ -207,6 +207,7 @@ struct SettingsConfiguration: Decodable {
     let fnFunctionKeys: [SimpleModification]
 
     struct LogitechHidpp: Codable {
+      var enabled: Bool
       var buttons: [LogitechHidppButton]
     }
 

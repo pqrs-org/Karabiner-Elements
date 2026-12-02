@@ -385,5 +385,14 @@
             }
         },
         "error": "`logitech_hidpp` error: `enabled` must be boolean, but is `\"false\"`"
+    },
+    {
+        "class": "devices",
+        "input": {
+            "logitech_hidpp": {
+                "enabled": "true"
+            }
+        },
+        "error": "`logitech_hidpp` error: `enabled` must be boolean, but is `\"true\"`"
     }
 ]

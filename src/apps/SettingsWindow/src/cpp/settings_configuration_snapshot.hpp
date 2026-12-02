@@ -256,6 +256,7 @@ private:
           });
         }
         device_json["logitech_hidpp"] = {
+            {"enabled", logitech_hidpp->get_enabled()},
             {"buttons", std::move(buttons)},
         };
       }
