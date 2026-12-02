@@ -795,12 +795,15 @@ private:
   }
 
 public:
-  static void suppress_mandatory_modifiers(match& value, const modifier_output_context& context) {
+  static void suppress_mandatory_modifiers(match& value,
+                                           const modifier_output_context& context,
+                                           const std::unordered_set<modifier_flag>& preserved = {}) {
     auto& output = value.output_;
     std::unordered_set<modifier_flag> modifiers;
     for (auto modifier : output.mandatory_modifiers) {
       // An extra output can run after a mandatory modifier was already released.
-      if (!output.suppressed_mandatory_modifiers.contains(modifier) &&
+      if (!preserved.contains(modifier) &&
+          !output.suppressed_mandatory_modifiers.contains(modifier) &&
           context.queue.get_output_modifier_flag_manager().is_pressed(modifier)) {
         modifiers.insert(modifier);
       }
@@ -841,10 +844,30 @@ public:
   template <typename Post>
   static key_down_output with_key_down_output_modifiers(match& value,
                                                         const to_event_definitions& definitions,
+                                                        const to_event_definitions& resolved_definitions,
                                                         const modifier_output_context& context,
                                                         Post&& post_events) {
-    suppress_mandatory_modifiers(value, context);
-    key_down_output result = std::forward<Post>(post_events)();
+    std::unordered_set<modifier_flag> preserved;
+    if (resolved_definitions.size() == 1 && value.get_from_events().size() == 1 &&
+        !value.transforms_generated_modifier()) {
+      const auto& definition = *resolved_definitions.front();
+      const auto* key = definition.get_event_definition().get_if<momentary_switch_event>();
+      if (key && key->modifier_flag() && definition.get_lazy() && definition.get_repeat() &&
+          value.get_from_events().front().get_event() == event_queue::event(*key)) {
+        // A lazy identity remap can carry mandatory modifiers through on their
+        // existing presses. A second press would keep them active after release.
+        for (const auto& modifier : definition.make_modifier_events()) {
+          if (auto flag = modifier.make_modifier_flag();
+              flag && value.output_.mandatory_modifiers.contains(*flag) &&
+              !value.output_.generated_modifiers.contains(*flag) &&
+              context.queue.find_regular_modifier_press(*flag, context.device_id)) {
+            preserved.insert(*flag);
+          }
+        }
+      }
+    }
+    suppress_mandatory_modifiers(value, context, preserved);
+    key_down_output result = std::forward<Post>(post_events)(preserved);
     if (restores_mandatory_modifiers_after_key_down(definitions)) {
       restore_mandatory_modifiers(value, context);
     }

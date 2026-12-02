@@ -44,7 +44,8 @@ struct pending_action_context final {
 [[nodiscard]] inline pipeline_output_state::key_down_output post_events_at_key_down(
     const to_event_definitions& resolved_definitions,
     pipeline_output_state::match& match,
-    const pipeline_output_state::modifier_output_context& context) {
+    const pipeline_output_state::modifier_output_context& context,
+    const std::unordered_set<modifier_flag>& preserved) {
   pipeline_output_state::key_down_output result;
 
   for (auto it = std::begin(resolved_definitions); it != std::end(resolved_definitions); std::advance(it, 1)) {
@@ -56,6 +57,13 @@ struct pending_action_context final {
 
       if (!to_modifier_events.empty() || pipeline_output_state::cancels_to_if_alone(*event)) {
         result.cancellation = pipeline_output_state::to_if_alone_cancellation::required;
+      }
+
+      if (!preserved.empty()) {
+        std::erase_if(to_modifier_events, [&](const auto& modifier) {
+          const auto flag = modifier.make_modifier_flag();
+          return flag && preserved.contains(*flag);
+        });
       }
 
       const pipeline_output_state::key_down_event handling{
@@ -100,15 +108,17 @@ struct pending_action_context final {
     router->post_deferred_modifier_key_up_events(input, queue, releases.before_output);
   }
 
-  const auto output = pipeline_output_state::with_key_down_output_modifiers(match, definitions, context, [&] {
-    auto output_context = context;
-    output_context.device_id = output_device_id;
-    if (output_device_id != context.device_id) {
-      output_context.source_press_device_id = context.device_id;
-    }
-    output_context.source_devices = match.get_source_devices();
-    return match.get_halted() ? pipeline_output_state::key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
-  });
+  const auto resolved_definitions = match.get_halted() ? to_event_definitions{} : resolve();
+  const auto output = pipeline_output_state::with_key_down_output_modifiers(
+      match, definitions, resolved_definitions, context, [&](const auto& preserved) {
+        auto output_context = context;
+        output_context.device_id = output_device_id;
+        if (output_device_id != context.device_id) {
+          output_context.source_press_device_id = context.device_id;
+        }
+        output_context.source_devices = match.get_source_devices();
+        return post_events_at_key_down(resolved_definitions, match, output_context, preserved);
+      });
 
   if (router) {
     auto release_ids = pipeline_output_state::find_releases_after_key_down(output.ends_with_tap, match, releases, input, queue);

@@ -630,6 +630,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/lazy_1_result.json"
     },
     {
+        "description": "Releasing a mandatory modifier during a lazy identity remap releases the original press",
+        "input_event_queue": "json/test_cases/lazy_modifier_identity_releases_mandatory_modifier_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/lazy_modifier_identity_releases_mandatory_modifier_result.json"
+    },
+    {
         "description": "lazy_2 (with to_if_alone)",
         "input_event_queue": "json/test_cases/lazy_2_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/lazy_2_result.json"

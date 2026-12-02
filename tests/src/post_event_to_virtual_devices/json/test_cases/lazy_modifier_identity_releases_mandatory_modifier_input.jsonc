@@ -1,0 +1,90 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": {
+                    "key_code": "left_control",
+                    "modifiers": { "mandatory": ["left_command"], "optional": ["any"] }
+                },
+                "to": [{ "key_code": "left_control", "modifiers": ["left_command"], "lazy": true }],
+                "to_if_alone": [{ "key_code": "grave_accent_and_tilde", "modifiers": ["left_command"] }]
+            },
+            {
+                "type": "basic",
+                "from": {
+                    "key_code": "f",
+                    "modifiers": { "mandatory": ["control", "command"], "optional": ["any"] }
+                },
+                "to": [{ "key_code": "open_bracket", "modifiers": ["command", "left_shift"] }]
+            },
+            {
+                "type": "basic",
+                "from": {
+                    "key_code": "f",
+                    "modifiers": { "mandatory": ["control"], "optional": ["caps_lock", "shift", "option"] }
+                },
+                "to": [{ "key_code": "right_arrow" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // Release Command before pressing F while the lazy Control is held.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_command" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 10 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "n" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 20 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "n" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 30 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 40 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_command" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 50 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 60 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 70 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 80 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}
