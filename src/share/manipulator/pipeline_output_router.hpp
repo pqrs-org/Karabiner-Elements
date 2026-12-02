@@ -1,6 +1,7 @@
 #pragma once
 
 #include "event_queue.hpp"
+#include <cstddef>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -36,9 +37,11 @@ struct deferred_modifier_key_up_event_filter final {
   event_queue::output_press_ids protected_release_ids;
 };
 
-// Sends deferred releases to the current stage and updates the upstream
-// queues those events bypass. Callbacks and queues refer weakly to live stages
-// so a delayed action can retain its routing after a manager goes away.
+// Routes requests through the stages up to and including the current stage.
+// Each stage owns its pending releases. The router protects presses needed
+// by later stages and updates queues that an early release bypasses.
+// Callbacks and queues refer weakly to live stages so delayed output can
+// retain its routing without keeping the stages alive.
 class pipeline_output_router final {
 public:
   struct callbacks final {
@@ -60,6 +63,10 @@ public:
       : stages_(std::move(stages)) {
   }
 
+  explicit pipeline_output_router(callbacks handlers)
+      : pipeline_output_router(std::vector<stage>{{.handlers = std::move(handlers)}}) {
+  }
+
   void cancel_to_if_alone(const event_queue::entry& front_input_event) const {
     // Cancel synchronously, before a queued source key_up can emit to_if_alone.
     for (const auto& stage : stages_) {
@@ -71,7 +78,7 @@ public:
 
   void post_deferred_modifier_key_up_events(const event_queue::entry& input,
                                             event_queue::queue& target_queue,
-                                            const deferred_modifier_key_up_event_filter& filter) const {
+                                            const deferred_modifier_key_up_event_filter& filter = {}) const {
     for (std::size_t owner = 0; owner < stages_.size(); ++owner) {
       const auto& post_key_ups = stages_[owner].handlers.post_deferred_modifier_key_up_events;
       if (!post_key_ups) {
@@ -79,47 +86,56 @@ public:
       }
 
       auto routed_filter = filter;
-      // A stage that consumed a modifier down must process its key_up. Leave
-      // that release pending rather than bypassing the remap that owns it.
-      for (auto skipped = owner + 1; skipped < stages_.size(); ++skipped) {
-        if (const auto& collect = stages_[skipped].handlers.collect_active_deferred_modifier_sources) {
-          collect(routed_filter.protected_release_ids);
-        }
-      }
-
-      // A modifier press can still be queued while an intermediate stage waits
-      // for a simultaneous match. This includes generated Caps Lock state events.
-      for (auto skipped = owner; skipped + 1 < stages_.size(); ++skipped) {
-        if (auto queue = stages_[skipped].output_queue.lock()) {
-          for (const auto& pending : queue->get_entries()) {
-            const auto& id = pending.get_output_press_id();
-            const bool pressed = pending.get_event().get_caps_lock_matching_modifier().value_or(
-                pending.get_event_type() == event_type::key_down);
-            if (pressed && pending.get_validity() == validity::valid &&
-                event_queue::is_deferred_modifier_press(id)) {
-              routed_filter.protected_release_ids.insert(id);
-            }
-          }
-        }
-      }
-
-      const auto first_new_entry = target_queue.get_entries().size();
-      post_key_ups(input, target_queue, routed_filter, owner + 1 == stages_.size());
+      protect_downstream_presses(owner, routed_filter.protected_release_ids);
 
       // Post releases directly in the current stage, then apply their
       // modifier changes to every queue they would otherwise have passed.
+      const auto first_new_entry = target_queue.get_entries().size();
+      post_key_ups(input, target_queue, routed_filter, owner + 1 == stages_.size());
+
       const auto& entries = target_queue.get_entries();
       for (auto entry = first_new_entry; entry < entries.size(); ++entry) {
-        for (auto skipped = owner; skipped + 1 < stages_.size(); ++skipped) {
-          if (auto queue = stages_[skipped].output_queue.lock()) {
-            queue->apply_modifier_state(entries[entry]);
+        apply_to_bypassed_queues(owner, entries[entry]);
+      }
+    }
+  }
+
+private:
+  void protect_downstream_presses(std::size_t owner, event_queue::output_press_ids& ids) const {
+    // A stage that consumed a modifier down must process its key_up. Leave
+    // that release pending rather than bypassing the remap that owns it.
+    for (auto downstream = owner + 1; downstream < stages_.size(); ++downstream) {
+      if (const auto& collect = stages_[downstream].handlers.collect_active_deferred_modifier_sources) {
+        collect(ids);
+      }
+    }
+
+    // A modifier press can still be queued while an intermediate stage waits
+    // for a simultaneous match. This includes generated Caps Lock state events.
+    for (auto skipped = owner; skipped + 1 < stages_.size(); ++skipped) {
+      if (auto queue = stages_[skipped].output_queue.lock()) {
+        for (const auto& pending : queue->get_entries()) {
+          const auto& id = pending.get_output_press_id();
+          const bool pressed = pending.get_event().get_caps_lock_matching_modifier().value_or(
+              pending.get_event_type() == event_type::key_down);
+          if (pressed && pending.get_validity() == validity::valid &&
+              event_queue::is_deferred_modifier_press(id)) {
+            ids.insert(id);
           }
         }
       }
     }
   }
 
-private:
+  void apply_to_bypassed_queues(std::size_t owner, const event_queue::entry& release) const {
+    // The target queue already applied this entry when the owner posted it.
+    for (auto skipped = owner; skipped + 1 < stages_.size(); ++skipped) {
+      if (auto queue = stages_[skipped].output_queue.lock()) {
+        queue->apply_modifier_state(release);
+      }
+    }
+  }
+
   std::vector<stage> stages_;
 };
 

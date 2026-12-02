@@ -10,7 +10,7 @@ private:
 
     pipeline_output_state output_state;
 
-    // A session can synchronously access its own stage's output state while
+    // A router can synchronously access its own stage's output state while
     // manipulate already holds this mutex.
     std::recursive_mutex mutex;
   };
@@ -53,130 +53,33 @@ public:
                   std::weak_ptr<event_queue::queue> weak_output_event_queue,
                   absolute_time_point now,
                   pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration,
-                  std::shared_ptr<const pipeline_output_state::session> pipeline_output_session = nullptr) {
-    if (auto input_event_queue = weak_input_event_queue.lock()) {
-      if (auto output_event_queue = weak_output_event_queue.lock()) {
-        if (!input_event_queue->empty()) {
-          auto& front_input_event = input_event_queue->get_front_event();
-          bool preserve_held_output = false;
-
-          const auto input_type = front_input_event.get_event().get_type();
-          switch (input_type) {
-            case event_queue::event::type::device_keys_and_pointing_buttons_are_released:
-            case event_queue::event::type::cgeventtap_fallback_secure_input_started:
-            case event_queue::event::type::device_ungrabbed: {
-              std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-              const auto device_output = manipulator_store_->output_state.update_device_output(front_input_event,
-                                                                                               *output_event_queue);
-              if (device_output == event_queue::event::released_device_output::preserve) {
-                // Forward the decision made at this point in the input stream.
-                // A later key_up can change this stage's state before the next stage runs.
-                // Keep lazy modifier changes pending while another device holds the output.
-                // The next HID sync, typically when that device releases its last key, applies them.
-                preserve_held_output = true;
-                break;
-              }
-
-              // Handlers can use the updated modifier and button state to post HID reports.
-              for (auto&& m : manipulator_store_->manipulators) {
-                if (input_type == event_queue::event::type::device_ungrabbed) {
-                  m->handle_device_ungrabbed_event(front_input_event.get_device_id(),
-                                                   *output_event_queue,
-                                                   front_input_event.get_event_time_stamp().get_time_stamp());
-                } else if (input_type == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
-                  m->handle_cgeventtap_fallback_secure_input_started_event(front_input_event,
-                                                                           *output_event_queue);
-                } else {
-                  m->handle_device_keys_and_pointing_buttons_are_released_event(front_input_event,
-                                                                                *output_event_queue);
-                }
-              }
-              break;
-            }
-
-            case event_queue::event::type::pointing_device_event_from_event_tap:
-            case event_queue::event::type::scroll_event_from_event_tap: {
-              std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-
-              manipulator_store_->output_state.cancel_to_if_alone(front_input_event);
-              for (auto&& m : manipulator_store_->manipulators) {
-                m->handle_pointing_device_event_from_event_tap(front_input_event,
-                                                               *output_event_queue);
-              }
-            } break;
-
-            case event_queue::event::type::caps_lock_matching_modifier:
-            case event_queue::event::type::none:
-            case event_queue::event::type::device_grabbed:
-            case event_queue::event::type::frontmost_application_changed:
-            case event_queue::event::type::input_source_changed:
-            case event_queue::event::type::set_variable:
-            case event_queue::event::type::virtual_hid_devices_state_changed:
-              // Forward state events without running input rules.
-              break;
-
-            case event_queue::event::type::momentary_switch_event:
-            case event_queue::event::type::pointing_motion:
-            case event_queue::event::type::shell_command:
-            case event_queue::event::type::send_user_command:
-            case event_queue::event::type::select_input_source:
-            case event_queue::event::type::set_notification_message:
-            case event_queue::event::type::set_caps_lock_led:
-            case event_queue::event::type::mouse_key:
-            case event_queue::event::type::sticky_modifier:
-            case event_queue::event::type::software_function:
-            case event_queue::event::type::stop_keyboard_repeat:
-            case event_queue::event::type::caps_lock_state_changed:
-            case event_queue::event::type::system_preferences_properties_changed: {
-              if (run_manipulators(front_input_event,
-                                   *input_event_queue,
-                                   output_event_queue,
-                                   now,
-                                   pipeline_output_session) == rule_execution_result::waiting) {
-                remove_invalid_manipulators();
-                return false;
-              }
-              break;
-            }
-          }
-
-          const bool forwards_input = front_input_event.get_validity() == validity::valid;
-          {
-            std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
-
-            manipulator_store_->output_state.finish_input(front_input_event,
-                                                          *output_event_queue,
-                                                          forwards_input);
-
-            if (forwards_input) {
-              if (preserve_held_output) {
-                using event = event_queue::event;
-                output_event_queue->push_back_entry_with_event(
-                    front_input_event,
-                    event::make_device_keys_and_pointing_buttons_are_released_event(event::released_device_output::preserve));
-              } else {
-                output_event_queue->push_back_entry(front_input_event);
-              }
-            }
-
-            // A forwarded release updates this stage's modifier state on insertion.
-            manipulator_store_->output_state.finish_modifier_release(front_input_event, *output_event_queue);
-          }
-
-          if (core_configuration->get_global_configuration().get_reorder_same_timestamp_input_events_to_prioritize_modifiers()) {
-            output_event_queue->sort_events();
-          }
-
-          input_event_queue->erase_front_event();
-
-          return true;
-        }
-
-        remove_invalid_manipulators();
-      }
+                  std::shared_ptr<const pipeline_output_router> output_router = nullptr) {
+    auto input_queue = weak_input_event_queue.lock();
+    auto output_queue = weak_output_event_queue.lock();
+    if (!input_queue || !output_queue) {
+      return false;
+    }
+    if (input_queue->empty()) {
+      remove_invalid_manipulators();
+      return false;
     }
 
-    return false;
+    {
+      std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
+      auto& input = input_queue->get_front_event();
+      const auto result = process_input(input, *input_queue, output_queue, now, std::move(output_router));
+      if (result == input_result::waiting) {
+        remove_invalid_manipulators();
+        return false;
+      }
+      finish_input(input, *output_queue, result);
+    }
+
+    if (core_configuration->get_global_configuration().get_reorder_same_timestamp_input_events_to_prioritize_modifiers()) {
+      output_queue->sort_events();
+    }
+    input_queue->erase_front_event();
+    return true;
   }
 
   void invalidate_manipulators() {
@@ -212,7 +115,7 @@ public:
     }
   }
 
-  [[nodiscard]] pipeline_output_state::session::callbacks make_output_session_callbacks() const {
+  [[nodiscard]] pipeline_output_router::callbacks make_output_router_callbacks() const {
     std::weak_ptr<manipulator_store> weak_store = manipulator_store_;
 
     return {
@@ -266,35 +169,135 @@ public:
   }
 
 private:
-  enum class rule_execution_result {
+  enum class input_result {
     complete,
     waiting,
+    preserve_held_output,
   };
 
-  [[nodiscard]] rule_execution_result run_manipulators(
+  // Dispatch the front entry while it is still in the input queue. A rule can
+  // inspect the queued entries and leave this input in place while it waits.
+  [[nodiscard]] input_result process_input(
       event_queue::entry& input,
       const event_queue::queue& input_queue,
       const std::shared_ptr<event_queue::queue>& output_queue,
       absolute_time_point now,
-      std::shared_ptr<const pipeline_output_state::session> session) {
-    std::lock_guard<std::recursive_mutex> lock(manipulator_store_->mutex);
+      std::shared_ptr<const pipeline_output_router> router) {
+    using event = event_queue::event;
+    switch (input.get_event().get_type()) {
+      case event::type::device_keys_and_pointing_buttons_are_released:
+      case event::type::cgeventtap_fallback_secure_input_started:
+      case event::type::device_ungrabbed:
+        return process_device_event(input, *output_queue);
+
+      case event::type::pointing_device_event_from_event_tap:
+      case event::type::scroll_event_from_event_tap:
+        manipulator_store_->output_state.cancel_to_if_alone(input);
+        for (const auto& manipulator : manipulator_store_->manipulators) {
+          manipulator->handle_pointing_device_event_from_event_tap(input, *output_queue);
+        }
+        return input_result::complete;
+
+      case event::type::caps_lock_matching_modifier:
+      case event::type::none:
+      case event::type::device_grabbed:
+      case event::type::frontmost_application_changed:
+      case event::type::input_source_changed:
+      case event::type::set_variable:
+      case event::type::virtual_hid_devices_state_changed:
+        // Forward state events without running input rules.
+        return input_result::complete;
+
+      case event::type::momentary_switch_event:
+      case event::type::pointing_motion:
+      case event::type::shell_command:
+      case event::type::send_user_command:
+      case event::type::select_input_source:
+      case event::type::set_notification_message:
+      case event::type::set_caps_lock_led:
+      case event::type::mouse_key:
+      case event::type::sticky_modifier:
+      case event::type::software_function:
+      case event::type::stop_keyboard_repeat:
+      case event::type::caps_lock_state_changed:
+      case event::type::system_preferences_properties_changed:
+        return run_manipulators(input, input_queue, output_queue, now, std::move(router));
+    }
+
+    return input_result::complete;
+  }
+
+  [[nodiscard]] input_result process_device_event(const event_queue::entry& input,
+                                                  event_queue::queue& output_queue) {
+    using event = event_queue::event;
+    if (manipulator_store_->output_state.update_device_output(input, output_queue) ==
+        event::released_device_output::preserve) {
+      // Preserve the decision made here even if a later key_up changes this
+      // stage's state before the next stage runs.
+      return input_result::preserve_held_output;
+    }
+
+    // Handlers use the updated modifier and button state to post HID reports.
+    const auto type = input.get_event().get_type();
+    for (const auto& manipulator : manipulator_store_->manipulators) {
+      if (type == event::type::device_ungrabbed) {
+        manipulator->handle_device_ungrabbed_event(input.get_device_id(),
+                                                   output_queue,
+                                                   input.get_event_time_stamp().get_time_stamp());
+      } else if (type == event::type::cgeventtap_fallback_secure_input_started) {
+        manipulator->handle_cgeventtap_fallback_secure_input_started_event(input, output_queue);
+      } else {
+        manipulator->handle_device_keys_and_pointing_buttons_are_released_event(input, output_queue);
+      }
+    }
+    return input_result::complete;
+  }
+
+  void finish_input(const event_queue::entry& input,
+                    event_queue::queue& output_queue,
+                    input_result result) {
+    auto& output_state = manipulator_store_->output_state;
+    const bool forwards_input = input.get_validity() == validity::valid;
+    output_state.finish_input(input, output_queue, forwards_input);
+
+    if (forwards_input) {
+      if (result == input_result::preserve_held_output) {
+        using event = event_queue::event;
+        output_queue.push_back_entry_with_event(
+            input,
+            event::make_device_keys_and_pointing_buttons_are_released_event(event::released_device_output::preserve));
+      } else {
+        output_queue.push_back_entry(input);
+      }
+    }
+
+    // A forwarded release updates this stage's modifier state on insertion.
+    output_state.finish_modifier_release(input, output_queue);
+  }
+
+  [[nodiscard]] input_result run_manipulators(
+      event_queue::entry& input,
+      const event_queue::queue& input_queue,
+      const std::shared_ptr<event_queue::queue>& output_queue,
+      absolute_time_point now,
+      std::shared_ptr<const pipeline_output_router> router) {
     auto& output_state = manipulator_store_->output_state;
     if (!output_queue->allows_rule_matching(input)) {
-      return rule_execution_result::complete;
+      return input_result::complete;
     }
 
     if (input.get_validity() == validity::valid && output_state.already_manipulated(input)) {
       input.set_validity(validity::invalid);
-      return rule_execution_result::complete;
+      return input_result::complete;
     }
 
-    if (!session) {
-      session = std::make_shared<pipeline_output_state::session>(make_output_session_callbacks());
+    if (!router) {
+      router = std::make_shared<pipeline_output_router>(make_output_router_callbacks());
     }
 
     bool should_cancel_to_if_alone = pipeline_output_state::cancels_to_if_alone(input.get_event());
     for (const auto& manipulator : manipulator_store_->manipulators) {
-      switch (manipulator->manipulate(input, input_queue, output_queue, now, output_state, session)) {
+      switch (manipulator->manipulate(input, input_queue, output_queue, now, output_state, router)) {
         case manipulate_result::passed:
         case manipulate_result::manipulated:
           break;
@@ -304,14 +307,14 @@ private:
           break;
 
         case manipulate_result::needs_wait_until_time_stamp:
-          return rule_execution_result::waiting;
+          return input_result::waiting;
       }
     }
 
     if (should_cancel_to_if_alone) {
       output_state.cancel_to_if_alone(input);
     }
-    return rule_execution_result::complete;
+    return input_result::complete;
   }
 
   void remove_invalid_manipulators() {

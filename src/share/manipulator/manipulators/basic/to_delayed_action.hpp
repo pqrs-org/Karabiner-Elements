@@ -80,7 +80,7 @@ public:
   void setup(const event_queue::entry& front_input_event,
              std::shared_ptr<pipeline_output_state::match> current_manipulated_original_event,
              std::shared_ptr<event_queue::queue> output_event_queue,
-             std::shared_ptr<const pipeline_output_state::session> output_session,
+             std::shared_ptr<const pipeline_output_router> output_router,
              std::chrono::milliseconds delay_milliseconds) {
     if (front_input_event.get_event_type() != event_type::key_down) {
       return;
@@ -94,7 +94,7 @@ public:
     pending_action_.emplace(front_input_event,
                             std::move(current_manipulated_original_event),
                             output_event_queue,
-                            std::move(output_session));
+                            std::move(output_router));
 
     auto duration = pqrs::osx::chrono::make_absolute_time_duration(delay_milliseconds);
 
@@ -164,7 +164,7 @@ private:
           events,
           condition_context,
           *action->match,
-          action->session,
+          action->router,
           action->input,
           delay,
           *queue,

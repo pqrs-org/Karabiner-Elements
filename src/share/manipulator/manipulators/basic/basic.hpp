@@ -149,7 +149,7 @@ public:
                                std::shared_ptr<event_queue::queue> output_event_queue,
                                absolute_time_point now,
                                pipeline_output_state& output_state,
-                               std::shared_ptr<const pipeline_output_state::session> output_session = nullptr) override {
+                               std::shared_ptr<const pipeline_output_router> output_router = nullptr) override {
     if (!output_event_queue) {
       return manipulate_result::passed;
     }
@@ -167,9 +167,9 @@ public:
 
     switch (front_input_event.get_event_type()) {
       case event_type::key_down:
-        return manipulate_key_down(front_input_event, input_event_queue, output_event_queue, now, output_state, output_session);
+        return manipulate_key_down(front_input_event, input_event_queue, output_event_queue, now, output_state, output_router);
       case event_type::key_up:
-        return manipulate_key_up(front_input_event, input_event_queue, *output_event_queue, output_state, output_session);
+        return manipulate_key_up(front_input_event, input_event_queue, *output_event_queue, output_state, output_router);
       case event_type::single:
         return manipulate_result::passed;
     }
@@ -186,10 +186,6 @@ public:
     return any_output_definition_matches([](const auto& definition) {
       return definition.uses_caps_lock_led_override();
     });
-  }
-
-  void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry& front_input_event,
-                                                                  event_queue::queue& output_event_queue) override {
   }
 
   void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry& front_input_event,
@@ -210,10 +206,6 @@ public:
                                      const event_queue::queue& output_event_queue,
                                      absolute_time_point time_stamp) override {
     cancel_pending_actions_for_device(device_id);
-  }
-
-  void handle_pointing_device_event_from_event_tap(const event_queue::entry& front_input_event,
-                                                   event_queue::queue& output_event_queue) override {
   }
 
   [[nodiscard]] const from_event_definition& get_from() const {
@@ -251,7 +243,7 @@ private:
       const std::shared_ptr<event_queue::queue>& output,
       absolute_time_point now,
       pipeline_output_state& output_state,
-      const std::shared_ptr<const pipeline_output_state::session>& session) {
+      const std::shared_ptr<const pipeline_output_router>& router) {
     if (validity_ == validity::invalid) {
       return manipulate_result::passed;
     }
@@ -270,9 +262,9 @@ private:
             : pipeline_output_state::modifier_snapshot{};
 
     if (replacement_owner) {
-      const auto cancellation = to_if_other_key_pressed_->handle_other_key_pressed(*replacement_owner, input, modifier_flags, *output, session);
-      if (cancellation == pipeline_output_state::to_if_alone_cancellation::required && session) {
-        session->cancel_to_if_alone(input);
+      const auto cancellation = to_if_other_key_pressed_->handle_other_key_pressed(*replacement_owner, input, modifier_flags, *output, router);
+      if (cancellation == pipeline_output_state::to_if_alone_cancellation::required && router) {
+        router->cancel_to_if_alone(input);
       }
     }
 
@@ -297,7 +289,7 @@ private:
       case input_match_status::unmatched:
         return manipulate_result::passed;
       case input_match_status::waiting:
-        post_stop_keyboard_repeat(input, *output, session);
+        post_stop_keyboard_repeat(input, *output, router);
         return manipulate_result::needs_wait_until_time_stamp;
       case input_match_status::matched:
         break;
@@ -316,16 +308,16 @@ private:
 
     absolute_time_duration delay(0);
     const auto cancellation = event_sender::post_key_down_output(
-        to_, condition_context, *match, session, input, input.get_device_id(), delay, *output);
+        to_, condition_context, *match, router, input, input.get_device_id(), delay, *output);
     if (to_if_held_down_) {
-      to_if_held_down_->setup(input, match, output, session,
+      to_if_held_down_->setup(input, match, output, router,
                               std::chrono::milliseconds(parameters_->get_basic_to_if_held_down_threshold_milliseconds()));
     }
     if (to_if_other_key_pressed_) {
       output_state.set_replacement_owner(*this, match);
     }
     if (to_delayed_action_) {
-      to_delayed_action_->setup(input, match, output, session,
+      to_delayed_action_->setup(input, match, output, router,
                                 std::chrono::milliseconds(parameters_->get_basic_to_delayed_action_delay_milliseconds()));
     }
     output->advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::last_output);
@@ -340,7 +332,7 @@ private:
       const event_queue::queue& input_queue,
       event_queue::queue& output,
       pipeline_output_state& output_state,
-      const std::shared_ptr<const pipeline_output_state::session>& session) {
+      const std::shared_ptr<const pipeline_output_router>& router) {
     if (!from_event_definition::test_event(input.get_event(), from_)) {
       return manipulate_result::passed;
     }
@@ -352,7 +344,7 @@ private:
     input.set_validity(validity::invalid);
 
     absolute_time_duration delay(0);
-    post_key_up_output(input, input_queue, condition_context, match, session, delay, output, output_state);
+    post_key_up_output(input, input_queue, condition_context, match, router, delay, output, output_state);
     if (to_if_held_down_ &&
         (match->releases_output_when_source_ends() || match->has_interrupted_source())) {
       to_if_held_down_->cancel_for_match(*match);
@@ -406,13 +398,12 @@ private:
       if (entry.get_validity() == validity::invalid) {
         return false;
       }
-      const auto type = entry.get_event().get_type();
-      if (entry.get_event().secure_input_has_pending_input()) {
+      const auto& event = entry.get_event();
+      if (event.secure_input_has_pending_input()) {
         // Even an unrelated match can block CGEventTap cleanup.
         return true;
       }
-      if (type == event_queue::event::type::device_ungrabbed ||
-          type == event_queue::event::type::cgeventtap_fallback_secure_input_started) {
+      if (event.interrupts_device_input()) {
         return std::ranges::any_of(from_events, [&](const auto& source) {
           return source.has_source_device(entry.get_device_id());
         });
@@ -507,31 +498,26 @@ private:
 
   static void post_stop_keyboard_repeat(const event_queue::entry& input,
                                         event_queue::queue& output,
-                                        const std::shared_ptr<const pipeline_output_state::session>& session) {
+                                        const std::shared_ptr<const pipeline_output_router>& router) {
     // The input queue can hold back a preceding key's release while waiting.
-    const auto post = [&](event_queue::queue& queue) {
-      queue.emplace_back_entry({
-          .device_id = input.get_device_id(),
-          .event_time_stamp = input.get_event_time_stamp(),
-          .event = event_queue::event::make_stop_keyboard_repeat_event(),
-          .event_type = event_type::single,
-          .state = event_queue::state::virtual_event,
-          .lazy = true,
-      });
-    };
-
-    if (session) {
-      session->post(input, output, post);
-    } else {
-      post(output);
+    if (router) {
+      router->post_deferred_modifier_key_up_events(input, output);
     }
+    output.emplace_back_entry({
+        .device_id = input.get_device_id(),
+        .event_time_stamp = input.get_event_time_stamp(),
+        .event = event_queue::event::make_stop_keyboard_repeat_event(),
+        .event_type = event_type::single,
+        .state = event_queue::state::virtual_event,
+        .lazy = true,
+    });
   }
 
   void post_key_up_output(const event_queue::entry& input,
                           const event_queue::queue& input_queue,
                           const conditions::condition_context& condition_context,
                           const std::shared_ptr<pipeline_output_state::match>& match,
-                          const std::shared_ptr<const pipeline_output_state::session>& session,
+                          const std::shared_ptr<const pipeline_output_router>& router,
                           absolute_time_duration& delay,
                           event_queue::queue& output,
                           pipeline_output_state& output_state) const {
@@ -547,7 +533,7 @@ private:
       const auto duration = pqrs::osx::chrono::make_milliseconds(
           input.get_event_time_stamp().get_time_stamp() - match->get_key_down_time_stamp());
       if (duration < std::chrono::milliseconds(parameters_->get_basic_to_if_alone_timeout_milliseconds())) {
-        event_sender::post_extra_output(to_if_alone_, condition_context, *match, session, input, delay, output,
+        event_sender::post_extra_output(to_if_alone_, condition_context, *match, router, input, delay, output,
                                         pipeline_output_state::extra_output_modifiers::key_down_snapshot_with_live_suppression);
       }
     }
@@ -558,11 +544,11 @@ private:
       return;
     }
 
-    const auto post_after = [match, session, condition_context, after, simultaneous_after](
+    const auto post_after = [match, router, condition_context, after, simultaneous_after](
                                 const event_queue::entry& source, absolute_time_duration& delay, event_queue::queue& queue) {
       for (const auto* definitions : {&after, &simultaneous_after}) {
         if (!definitions->empty()) {
-          event_sender::post_extra_output(*definitions, condition_context, *match, session, source, delay, queue);
+          event_sender::post_extra_output(*definitions, condition_context, *match, router, source, delay, queue);
         }
       }
     };

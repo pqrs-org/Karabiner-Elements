@@ -40,7 +40,7 @@ public:
   void setup(const event_queue::entry& front_input_event,
              std::weak_ptr<pipeline_output_state::match> current_manipulated_original_event,
              std::weak_ptr<event_queue::queue> output_event_queue,
-             std::shared_ptr<const pipeline_output_state::session> output_session,
+             std::shared_ptr<const pipeline_output_router> output_router,
              std::chrono::milliseconds threshold_milliseconds) {
     cancel();
 
@@ -55,7 +55,7 @@ public:
     pending_action_.emplace(front_input_event,
                             std::move(current_manipulated_original_event),
                             std::move(output_event_queue),
-                            std::move(output_session));
+                            std::move(output_router));
 
     auto duration = pqrs::osx::chrono::make_absolute_time_duration(threshold_milliseconds);
 
@@ -80,13 +80,13 @@ public:
               to_,
               condition_context,
               *match,
-              action->session,
+              action->router,
               action->input,
               action->input.get_device_id(),
               delay,
               *queue);
-          if (cancellation == pipeline_output_state::to_if_alone_cancellation::required && action->session) {
-            action->session->cancel_to_if_alone(action->input);
+          if (cancellation == pipeline_output_state::to_if_alone_cancellation::required && action->router) {
+            action->router->cancel_to_if_alone(action->input);
           }
 
           krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);

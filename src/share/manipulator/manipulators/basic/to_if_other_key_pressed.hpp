@@ -71,7 +71,7 @@ public:
       const event_queue::entry& input,
       const event_queue::modifier_state_manager::input_modifier_flags& modifier_flags,
       event_queue::queue& queue,
-      const std::shared_ptr<const pipeline_output_state::session>& output_session) {
+      const std::shared_ptr<const pipeline_output_router>& output_router) {
     using to_if_alone_cancellation = pipeline_output_state::to_if_alone_cancellation;
     for (const auto& entry : entries_) {
       for (const auto& other_key : entry->get_other_keys()) {
@@ -99,7 +99,7 @@ public:
                   entry->get_to(),
                   condition_context,
                   replacement,
-                  output_session,
+                  output_router,
                   input,
                   owner.device_id,
                   delay,

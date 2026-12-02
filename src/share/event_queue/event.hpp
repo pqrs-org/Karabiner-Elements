@@ -394,6 +394,11 @@ public:
     return type_ == type::cgeventtap_fallback_secure_input_started && pending && *pending;
   }
 
+  [[nodiscard]] bool interrupts_device_input() const {
+    return type_ == type::device_ungrabbed ||
+           type_ == type::cgeventtap_fallback_secure_input_started;
+  }
+
   static event make_device_grabbed_event(pqrs::not_null_shared_ptr_t<device_properties> device_properties) {
     event e;
     e.type_ = type::device_grabbed;

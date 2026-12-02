@@ -78,7 +78,7 @@ public:
                                std::shared_ptr<event_queue::queue> output_event_queue,
                                absolute_time_point now,
                                pipeline_output_state&,
-                               std::shared_ptr<const pipeline_output_state::session> output_session = nullptr) override {
+                               std::shared_ptr<const pipeline_output_router> output_router = nullptr) override {
     if (output_event_queue) {
       //
       // Determine whether to skip
@@ -191,19 +191,6 @@ public:
 
   [[nodiscard]] bool uses_caps_lock_led_override() const override {
     return false;
-  }
-
-  void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry& front_input_event,
-                                                                  event_queue::queue& output_event_queue) override {
-  }
-
-  void handle_device_ungrabbed_event(device_id device_id,
-                                     const event_queue::queue& output_event_queue,
-                                     absolute_time_point time_stamp) override {
-  }
-
-  void handle_pointing_device_event_from_event_tap(const event_queue::entry& front_input_event,
-                                                   event_queue::queue& output_event_queue) override {
   }
 
 private:

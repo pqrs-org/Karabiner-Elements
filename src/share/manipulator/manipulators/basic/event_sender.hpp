@@ -12,7 +12,7 @@ struct pending_action_context final {
   event_queue::entry input;
   MatchPointer match;
   std::weak_ptr<event_queue::queue> queue;
-  std::shared_ptr<const pipeline_output_state::session> session;
+  std::shared_ptr<const pipeline_output_router> router;
 };
 
 [[nodiscard]] inline to_event_definitions resolve_output_definitions(
@@ -82,7 +82,7 @@ struct pending_action_context final {
     const to_event_definitions& definitions,
     const conditions::condition_context& condition_context,
     pipeline_output_state::match& match,
-    const std::shared_ptr<const pipeline_output_state::session>& session,
+    const std::shared_ptr<const pipeline_output_router>& router,
     const event_queue::entry& input,
     device_id output_device_id,
     absolute_time_duration& delay,
@@ -94,29 +94,44 @@ struct pending_action_context final {
   const auto resolve = [&] {
     return resolve_output_definitions(definitions, condition_context, queue.get_manipulator_environment(), match);
   };
-  const auto post_events = [&] {
-    return pipeline_output_state::with_key_down_output_modifiers(match, definitions, context, [&] {
-      auto output_context = context;
-      output_context.device_id = output_device_id;
-      if (output_device_id != context.device_id) {
-        output_context.source_press_device_id = context.device_id;
-      }
-      output_context.source_devices = match.get_source_devices();
-      return match.get_halted() ? pipeline_output_state::key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
-    });
-  };
-
-  if (session) {
-    return session->post_key_down(match, input, queue, delay, resolve, post_events).cancellation;
+  const auto releases = router ? pipeline_output_state::make_key_down_modifier_releases(match, input, queue)
+                               : pipeline_output_state::key_down_modifier_releases{};
+  if (router && pipeline_output_state::starts_new_output(match, resolve)) {
+    router->post_deferred_modifier_key_up_events(input, queue, releases.before_output);
   }
-  return post_events().cancellation;
+
+  const auto output = pipeline_output_state::with_key_down_output_modifiers(match, definitions, context, [&] {
+    auto output_context = context;
+    output_context.device_id = output_device_id;
+    if (output_device_id != context.device_id) {
+      output_context.source_press_device_id = context.device_id;
+    }
+    output_context.source_devices = match.get_source_devices();
+    return match.get_halted() ? pipeline_output_state::key_down_output{} : post_events_at_key_down(resolve(), match, output_context);
+  });
+
+  if (router) {
+    auto release_ids = pipeline_output_state::find_releases_after_key_down(output.ends_with_tap, match, releases, input, queue);
+    if (!release_ids.empty()) {
+      auto after_output = input;
+      after_output.get_event_time_stamp().set_time_stamp(input.get_event_time_stamp().get_time_stamp() + delay);
+      router->post_deferred_modifier_key_up_events(
+          after_output,
+          queue,
+          {
+              .scope = deferred_modifier_key_up_event_scope::selected_releases,
+              .release_ids = std::move(release_ids),
+          });
+    }
+  }
+  return output.cancellation;
 }
 
 inline void post_extra_output(
     const to_event_definitions& definitions,
     const conditions::condition_context& condition_context,
     pipeline_output_state::match& match,
-    const std::shared_ptr<const pipeline_output_state::session>& session,
+    const std::shared_ptr<const pipeline_output_router>& router,
     const event_queue::entry& input,
     absolute_time_duration& delay,
     event_queue::queue& queue,
@@ -124,28 +139,24 @@ inline void post_extra_output(
   const auto resolve = [&] {
     return resolve_output_definitions(definitions, condition_context, queue.get_manipulator_environment(), match);
   };
-  const auto post_events = [&](event_queue::queue& output) {
-    auto context = pipeline_output_state::modifier_output_context::from_entry(input, delay, output);
-    context.source_devices = match.get_source_devices();
-    pipeline_output_state::with_extra_output_modifiers(match, context, modifiers, [&] {
-      if (match.get_halted()) {
-        return;
-      }
-
-      for (const auto& to : resolve()) {
-        const bool emitted = pipeline_output_state::post_tap(*to, context, match.transforms_generated_modifier());
-        if (emitted && to->get_halt()) {
-          match.set_halted();
-        }
-      }
-    });
-  };
-
-  if (session && pipeline_output_state::starts_new_output(match, resolve)) {
-    session->post(input, queue, post_events);
-  } else {
-    post_events(queue);
+  if (router && pipeline_output_state::starts_new_output(match, resolve)) {
+    router->post_deferred_modifier_key_up_events(input, queue);
   }
+
+  auto context = pipeline_output_state::modifier_output_context::from_entry(input, delay, queue);
+  context.source_devices = match.get_source_devices();
+  pipeline_output_state::with_extra_output_modifiers(match, context, modifiers, [&] {
+    if (match.get_halted()) {
+      return;
+    }
+
+    for (const auto& to : resolve()) {
+      const bool emitted = pipeline_output_state::post_tap(*to, context, match.transforms_generated_modifier());
+      if (emitted && to->get_halt()) {
+        match.set_halted();
+      }
+    }
+  });
 }
 
 } // namespace krbn::manipulator::manipulators::basic::event_sender

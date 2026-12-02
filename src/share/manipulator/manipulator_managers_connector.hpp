@@ -34,27 +34,20 @@ public:
 
     void manipulate(absolute_time_point now,
                     pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration,
-                    std::shared_ptr<const pipeline_output_state::session> output_session,
+                    std::shared_ptr<const pipeline_output_router> output_router,
                     std::unordered_set<device_id>& queued_interruptions) const {
       if (auto manipulator_manager = weak_manipulator_manager_.lock()) {
-        while (true) {
-          auto processed = manipulator_manager->manipulate(weak_input_event_queue_,
-                                                           weak_output_event_queue_,
-                                                           now,
-                                                           core_configuration,
-                                                           output_session);
-          if (!processed) {
-            break;
-          }
+        while (manipulator_manager->manipulate(weak_input_event_queue_,
+                                               weak_output_event_queue_,
+                                               now,
+                                               core_configuration,
+                                               output_router)) {
         }
 
         if (auto queue = weak_input_event_queue_.lock()) {
-          using event = event_queue::event;
           for (const auto& entry : queue->get_entries()) {
-            const auto type = entry.get_event().get_type();
-            if ((type == event::type::device_ungrabbed ||
-                 type == event::type::cgeventtap_fallback_secure_input_started) &&
-                entry.get_validity() == validity::valid) {
+            if (entry.get_validity() == validity::valid &&
+                entry.get_event().interrupts_device_input()) {
               queued_interruptions.insert(entry.get_device_id());
             }
           }
@@ -157,21 +150,21 @@ public:
                   pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration) const {
     std::lock_guard<std::mutex> lock(connections_mutex_);
 
-    std::vector<pipeline_output_state::session::stage> stages;
+    std::vector<pipeline_output_router::stage> stages;
     stages.reserve(connections_.size());
     std::unordered_set<device_id> queued_interruptions;
     for (const auto& connection : connections_) {
-      pipeline_output_state::session::stage stage{
+      pipeline_output_router::stage stage{
           .output_queue = connection.get_weak_output_event_queue(),
       };
       if (auto manager = connection.get_weak_manipulator_manager().lock()) {
-        stage.handlers = manager->make_output_session_callbacks();
+        stage.handlers = manager->make_output_router_callbacks();
       }
       stages.push_back(std::move(stage));
 
       connection.manipulate(now,
                             core_configuration,
-                            std::make_shared<pipeline_output_state::session>(stages),
+                            std::make_shared<pipeline_output_router>(stages),
                             queued_interruptions);
     }
   }

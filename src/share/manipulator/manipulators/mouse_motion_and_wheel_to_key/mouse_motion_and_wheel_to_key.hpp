@@ -118,7 +118,7 @@ public:
                                std::shared_ptr<event_queue::queue> output_event_queue,
                                absolute_time_point now,
                                pipeline_output_state&,
-                               std::shared_ptr<const pipeline_output_state::session> output_session = nullptr) override {
+                               std::shared_ptr<const pipeline_output_router> output_router = nullptr) override {
     if (!output_event_queue ||
         validity_ == validity::invalid) {
       windows_.clear();
@@ -196,7 +196,7 @@ public:
                                   .start_order = next_window_order_++,
                                   .condition_context = condition_context,
                                   .front_input_event = front_input_event,
-                                  .output_session = output_session,
+                                  .output_router = output_router,
                                   .output = output_event_queue,
                                   .output_time_stamp = front_input_event.get_event_time_stamp().get_time_stamp() + pqrs::osx::chrono::make_absolute_time_duration(sampling_interval_),
                                   .output_modifiers = pipeline_output_state::capture_modifier_snapshot(*output_event_queue, std::move(output_modifiers)),
@@ -258,10 +258,6 @@ public:
     });
   }
 
-  void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry&,
-                                                                  event_queue::queue&) override {
-  }
-
   void handle_device_ungrabbed_event(device_id device_id,
                                      const event_queue::queue&,
                                      absolute_time_point) override {
@@ -273,10 +269,6 @@ public:
     if (windows_.erase(device) != 0) {
       schedule();
     }
-  }
-
-  void handle_pointing_device_event_from_event_tap(const event_queue::entry&,
-                                                   event_queue::queue&) override {
   }
 
   void set_validity(validity value) override {
@@ -320,7 +312,7 @@ private:
     uint64_t start_order;
     conditions::condition_context condition_context;
     event_queue::entry front_input_event;
-    std::shared_ptr<const pipeline_output_state::session> output_session;
+    std::shared_ptr<const pipeline_output_router> output_router;
     std::weak_ptr<event_queue::queue> output;
     absolute_time_point output_time_stamp;
     pipeline_output_state::modifier_snapshot output_modifiers;
@@ -424,39 +416,34 @@ private:
       return false;
     }
 
-    auto post_events = [&](event_queue::queue& queue) {
-      event_queue::event_time_stamp time_stamp(window.output_time_stamp);
-      absolute_time_duration delay(0);
-      bool emitted = false;
-      {
-        const auto press = std::make_shared<const event_queue::output_press>();
-        const pipeline_output_state::modifier_output_context context{
-            .device_id = window.condition_context.device_id,
-            .time_stamp = time_stamp,
-            .delay = delay,
-            .queue = queue,
-            .associated_output_id = press,
-        };
-        pipeline_output_state::scoped_modifier_snapshot modifiers(window.output_modifiers, context);
-        // Wheel directions are evaluated independently, horizontal before
-        // vertical.
-        for (const auto& to : fulfilled_to_events) {
-          emitted |= pipeline_output_state::post_tap(*to, context);
-        }
-      }
-
-      queue.advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::next_output);
-      krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
-      return emitted;
-    };
-
-    if (window.output_session && pipeline_output_state::starts_new_output(fulfilled_to_events)) {
-      return window.output_session->post(window.front_input_event,
-                                         *output,
-                                         post_events);
+    if (window.output_router && pipeline_output_state::starts_new_output(fulfilled_to_events)) {
+      window.output_router->post_deferred_modifier_key_up_events(window.front_input_event, *output);
     }
 
-    return post_events(*output);
+    auto& queue = *output;
+    event_queue::event_time_stamp time_stamp(window.output_time_stamp);
+    absolute_time_duration delay(0);
+    bool emitted = false;
+    {
+      const auto press = std::make_shared<const event_queue::output_press>();
+      const pipeline_output_state::modifier_output_context context{
+          .device_id = window.condition_context.device_id,
+          .time_stamp = time_stamp,
+          .delay = delay,
+          .queue = queue,
+          .associated_output_id = press,
+      };
+      pipeline_output_state::scoped_modifier_snapshot modifiers(window.output_modifiers, context);
+      // Wheel directions are evaluated independently, horizontal before
+      // vertical.
+      for (const auto& to : fulfilled_to_events) {
+        emitted |= pipeline_output_state::post_tap(*to, context);
+      }
+    }
+
+    queue.advance_time_stamp_delay(delay, event_queue::queue::output_time_stamp_position::next_output);
+    krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
+    return emitted;
   }
 
   source source_ = source::none;

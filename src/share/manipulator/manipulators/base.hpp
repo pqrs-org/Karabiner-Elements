@@ -20,7 +20,7 @@ public:
                                        std::shared_ptr<event_queue::queue> output_event_queue,
                                        absolute_time_point now,
                                        pipeline_output_state&,
-                                       std::shared_ptr<const pipeline_output_state::session> output_session = nullptr) = 0;
+                                       std::shared_ptr<const pipeline_output_router> output_router = nullptr) = 0;
 
   [[nodiscard]] virtual bool active() const {
     return false;
@@ -30,8 +30,9 @@ public:
 
   [[nodiscard]] virtual bool uses_caps_lock_led_override() const = 0;
 
-  virtual void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry& front_input_event,
-                                                                          event_queue::queue& output_event_queue) = 0;
+  virtual void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry&,
+                                                                          event_queue::queue&) {
+  }
 
   virtual void handle_cgeventtap_fallback_secure_input_started_event(const event_queue::entry&,
                                                                      event_queue::queue&) {
@@ -44,12 +45,14 @@ public:
     return false;
   }
 
-  virtual void handle_device_ungrabbed_event(device_id device_id,
-                                             const event_queue::queue& output_event_queue,
-                                             absolute_time_point time_stamp) = 0;
+  virtual void handle_device_ungrabbed_event(device_id,
+                                             const event_queue::queue&,
+                                             absolute_time_point) {
+  }
 
-  virtual void handle_pointing_device_event_from_event_tap(const event_queue::entry& front_input_event,
-                                                           event_queue::queue& output_event_queue) = 0;
+  virtual void handle_pointing_device_event_from_event_tap(const event_queue::entry&,
+                                                           event_queue::queue&) {
+  }
 
   [[nodiscard]] validity get_validity() const {
     return validity_;
@@ -74,8 +77,8 @@ protected:
   // needed to finish existing ones. For example, if configuration is reloaded
   // while a key is held, basic rejects new key_down events but retains the state
   // needed to handle the matching key_up and release its output keys.
-  // manipulator_manager keeps invalid manipulators while active() is true and
-  // removes them once active() becomes false.
+  // manipulator_manager keeps invalid manipulators while they have active
+  // matches in the pipeline or report work through active().
   validity validity_{validity::valid};
   condition_manager condition_manager_;
 };

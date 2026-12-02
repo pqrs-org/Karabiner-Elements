@@ -1072,9 +1072,8 @@ public:
     }
   }
 
-private:
-  struct inherited_modifiers final {
-    std::unordered_set<modifier_flag> carried;
+  struct key_down_modifier_releases final {
+    std::unordered_set<modifier_flag> carried_modifiers;
     deferred_modifier_key_up_event_filter before_output;
   };
 
@@ -1103,14 +1102,13 @@ private:
   // cases, the physical input is 1 with no modifiers, and the
   // output of Simple Modifications is Left Shift+1.
   //
-  // carries_generated_modifiers selects the
-  // deferred_modifier_key_up_event_scope passed to post_output.
-  // It is true when at least one modifier generated upstream for
-  // this input is outside the current rule's mandatory modifier set.
-  // true selects deferred_modifier_key_up_event_scope::except_same_origin.
-  // false selects deferred_modifier_key_up_event_scope::all.
+  // The release scope depends on whether the rule carries any generated
+  // modifiers. These are the modifiers generated upstream for this input
+  // that are outside the current rule's mandatory modifier set.
+  // A nonempty set selects deferred_modifier_key_up_event_scope::except_same_origin.
+  // An empty set selects deferred_modifier_key_up_event_scope::all.
   //
-  // | Complex rule    | carries_generated_modifiers | Initial output                 | Initial output  |
+  // | Complex rule    | Carries generated modifiers | Initial output                 | Initial output  |
   // |                 |                             | with scope::except_same_origin | with scope::all |
   // |-----------------|-----------------------------|--------------------------------|-----------------|
   // | Optional Shift  | true                        | Left Shift+2 (selected)        | 2 (unexpected)  |
@@ -1140,24 +1138,23 @@ private:
   //
   // With the selected scopes in the first table, pressing B while
   // holding 1 sends B without the generated Left Shift. For the
-  // optional Shift rule, carries_generated_modifiers is true and
-  // the pending Left Shift release is sent before B.
+  // optional Shift rule, Left Shift stays pending after 2 is sent
+  // and is released before B.
   //
   // A rule can also require generated Control and carry generated
   // Shift. In that case, release Control early and keep Shift
   // pending. Match the release to the active modifier's identity
   // because an intermediate rule can change its key code.
-  [[nodiscard]] static inherited_modifiers inherit_modifiers(const output& output,
-                                                             const event_queue::entry& input,
-                                                             const event_queue::queue& queue) {
-    inherited_modifiers result;
-    result.carried = output.generated_modifiers;
-    std::erase_if(result.carried,
-                  [&](auto modifier) {
-                    return output.mandatory_modifiers.contains(modifier);
-                  });
-    const bool carries_generated_modifiers = !result.carried.empty();
-    if (carries_generated_modifiers) {
+  [[nodiscard]] static key_down_modifier_releases make_key_down_modifier_releases(
+      const match& value,
+      const event_queue::entry& input,
+      const event_queue::queue& queue) {
+    const auto& output = value.output_;
+    key_down_modifier_releases result{.carried_modifiers = output.generated_modifiers};
+    std::erase_if(result.carried_modifiers, [&](auto modifier) {
+      return output.mandatory_modifiers.contains(modifier);
+    });
+    if (!result.carried_modifiers.empty()) {
       result.before_output = {
           .scope = deferred_modifier_key_up_event_scope::except_same_origin,
           .release_ids = queue.find_deferred_modifier_releases(input, output.mandatory_modifiers),
@@ -1166,23 +1163,19 @@ private:
     return result;
   }
 
-  [[nodiscard]] static event_queue::output_press_ids releases_after_key_down(
+  [[nodiscard]] static event_queue::output_press_ids find_releases_after_key_down(
       bool ends_with_tap,
       const match& value,
-      const inherited_modifiers& inherited,
+      const key_down_modifier_releases& releases,
       const event_queue::entry& input,
       const event_queue::queue& queue) {
-    // A completed tap has already emitted its key_up and no longer needs
-    // the generated modifiers it carried.
-    if (!ends_with_tap ||
-        inherited.carried.empty() ||
-        value.transforms_generated_modifier()) {
+    // A completed tap no longer needs the generated modifiers it carried.
+    if (!ends_with_tap || releases.carried_modifiers.empty() || value.transforms_generated_modifier()) {
       return {};
     }
-    return queue.find_deferred_modifier_releases(input, inherited.carried);
+    return queue.find_deferred_modifier_releases(input, releases.carried_modifiers);
   }
 
-public:
   [[nodiscard]] static bool starts_new_output(const to_event_definitions& definitions) {
     return std::ranges::any_of(definitions,
                                [](const auto& to) {
@@ -1575,90 +1568,6 @@ private:
     return false;
   }
 
-public:
-  // Coordinates output with the deferred releases needed before or after it.
-  // Delayed actions can retain the session and reuse its stage routing.
-  class session final {
-  public:
-    using callbacks = pipeline_output_router::callbacks;
-    using stage = pipeline_output_router::stage;
-
-    explicit session(std::vector<stage> stages)
-        : router_(std::move(stages)) {
-    }
-
-    explicit session(callbacks handlers)
-        : session(std::vector<stage>{{.handlers = std::move(handlers)}}) {
-    }
-
-    // Run a complete output operation after releasing modifiers that were kept
-    // pressed solely for a previous repeating output.
-    //
-    // Early releases are added before post_events writes the new output.
-    template <typename F>
-    decltype(auto) post(const event_queue::entry& front_input_event,
-                        event_queue::queue& output_event_queue,
-                        F&& post_events,
-                        const deferred_modifier_key_up_event_filter& filter = {}) const {
-      router_.post_deferred_modifier_key_up_events(front_input_event, output_event_queue, filter);
-
-      return std::forward<F>(post_events)(output_event_queue);
-    }
-
-    void cancel_to_if_alone(const event_queue::entry& input) const {
-      router_.cancel_to_if_alone(input);
-    }
-
-    template <typename ResolveDefinitions, typename Post>
-    key_down_output post_key_down(const match& value,
-                                  const event_queue::entry& input,
-                                  event_queue::queue& queue,
-                                  const absolute_time_duration& delay,
-                                  ResolveDefinitions resolve_definitions,
-                                  Post post_events) const {
-      const auto inherited = inherit_modifiers(value.output_, input, queue);
-      if (starts_new_output(value, resolve_definitions)) {
-        router_.post_deferred_modifier_key_up_events(input, queue, inherited.before_output);
-      }
-      key_down_output result = post_events();
-      finish_key_down_output(result.ends_with_tap,
-                             value,
-                             inherited,
-                             input,
-                             delay,
-                             queue);
-      return result;
-    }
-
-  private:
-    void finish_key_down_output(bool ends_with_tap,
-                                const match& value,
-                                const inherited_modifiers& inherited,
-                                const event_queue::entry& input,
-                                absolute_time_duration delay,
-                                event_queue::queue& queue) const {
-      auto release_ids = releases_after_key_down(ends_with_tap,
-                                                 value,
-                                                 inherited,
-                                                 input,
-                                                 queue);
-      if (!release_ids.empty()) {
-        auto after_output = input;
-        after_output.get_event_time_stamp().set_time_stamp(input.get_event_time_stamp().get_time_stamp() + delay);
-        router_.post_deferred_modifier_key_up_events(
-            after_output,
-            queue,
-            {
-                .scope = deferred_modifier_key_up_event_scope::selected_releases,
-                .release_ids = std::move(release_ids),
-            });
-      }
-    }
-
-    pipeline_output_router router_;
-  };
-
-private:
   [[nodiscard]] static bool restores_mandatory_modifiers_after_key_down(const to_event_definitions& definitions) {
     // Use the final configured output. Condition filtering applies when
     // emitting events and deciding whether the last output was a tap.

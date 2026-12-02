@@ -148,7 +148,7 @@ void run_manipulator_manager_test() {
     using namespace krbn::event_queue;
 
     auto manager = std::make_shared<manipulator::manipulator_manager>();
-    auto callbacks = manager->make_output_session_callbacks();
+    auto callbacks = manager->make_output_router_callbacks();
     auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
     auto configuration = std::make_shared<core_configuration::core_configuration>();
     const auto rule = nlohmann::json::parse(R"({
@@ -204,7 +204,7 @@ void run_manipulator_manager_test() {
     using namespace krbn::event_queue;
 
     auto manager = std::make_shared<manipulator::manipulator_manager>();
-    auto callbacks = manager->make_output_session_callbacks();
+    auto callbacks = manager->make_output_router_callbacks();
     auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
     manager->push_back_manipulator(
         nlohmann::json::parse(R"({
@@ -1249,21 +1249,21 @@ void run_manipulator_manager_test() {
     queue output;
     absolute_time_duration delay(0);
     std::size_t early_release_requests = 0;
-    const auto session = std::make_shared<pipeline_output_state::session>(
-        pipeline_output_state::session::callbacks{
+    const auto router = std::make_shared<manipulator::pipeline_output_router>(
+        manipulator::pipeline_output_router::callbacks{
             .post_deferred_modifier_key_up_events = [&](const auto&, auto&, const auto&, bool) {
               ++early_release_requests;
             },
         });
 
-    sender::post_extra_output(definitions, condition_context, match, session, input, delay, output);
+    sender::post_extra_output(definitions, condition_context, match, router, input, delay, output);
     expect(early_release_requests == 1_u);
     expect(output.get_entries().size() == 2_u);
 
     match.set_halted();
-    sender::post_extra_output(definitions, condition_context, match, session, input, delay, output);
+    sender::post_extra_output(definitions, condition_context, match, router, input, delay, output);
     const auto cancellation = sender::post_key_down_output(
-        definitions, condition_context, match, session, input, device, delay, output);
+        definitions, condition_context, match, router, input, device, delay, output);
     expect(cancellation == pipeline_output_state::to_if_alone_cancellation::not_required);
     expect(early_release_requests == 1_u);
     expect(output.get_entries().size() == 2_u);

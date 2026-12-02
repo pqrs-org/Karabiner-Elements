@@ -751,8 +751,7 @@ private:
     // Each temporary key_up adds its own suppression. The press becomes
     // active again when the last suppression is restored. A real key_up
     // removes the press and all its suppressions, even if a restore is pending.
-    // See the carries_generated_modifiers example in basic.hpp for a rule
-    // that releases mandatory Control and carries optional Shift.
+    // A chained remap can release mandatory Control and carry optional Shift.
     std::unordered_map<output_press_id, tracked_modifier_press> presses;
 
     // Modifiers that received a tracked key_up during an untagged temporary

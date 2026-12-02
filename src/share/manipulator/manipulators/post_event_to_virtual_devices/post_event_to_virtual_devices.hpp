@@ -47,7 +47,7 @@ public:
                                std::shared_ptr<event_queue::queue> output_event_queue,
                                absolute_time_point now,
                                pipeline_output_state&,
-                               std::shared_ptr<const pipeline_output_state::session> output_session = nullptr) override {
+                               std::shared_ptr<const pipeline_output_router> output_router = nullptr) override {
     if (output_event_queue) {
       if (front_input_event.get_validity() == validity::invalid) {
         return manipulate_result::passed;
