@@ -69,14 +69,21 @@ public:
           initialize_logitech_hidpp_button_manager(device,
                                                    input_report_handler);
 
+          // Only observe raw HID++ input reports when logitech_hidpp is enabled
+          // for this device, avoiding IOKit callback contention with Logi Options+.
+          auto initial_input_report_handler =
+              logitech_hidpp_report_handler_
+                  ? (is_logitech_hidpp_enabled()
+                         ? std::static_pointer_cast<hid_report_only_events::report_handler>(logitech_hidpp_report_handler_)
+                         : nullptr)
+                  : input_report_handler;
+
           hid_device_events_monitor_ = std::make_shared<hid_device_events_monitor>(
               pqrs::dispatcher::extra::get_shared_dispatcher(),
               pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
               device,
               hid_device_events_monitor::configuration{
-                  // Observe HID++ reports for every supported device, so logitech_hidpp_button can be enabled
-                  // by a configuration change without reopening the device.
-                  .input_report_handler = input_report_handler,
+                  .input_report_handler = initial_input_report_handler,
               });
           hid_device_events_monitor_->started.connect([this] {
             control_caps_lock_led_state_manager();
@@ -242,11 +249,20 @@ public:
       game_pad_stick_converter_->set_core_configuration(core_configuration);
     }
 
-    if (logitech_hidpp_button_manager_ &&
-        hid_device_events_monitor_->is_started()) {
-      logitech_hidpp_button_manager_->async_update(core_configuration_,
-                                                   device_properties_->get_device_identifiers(),
-                                                   seized());
+    if (logitech_hidpp_button_manager_) {
+      auto desired_handler = is_logitech_hidpp_enabled()
+                                 ? std::static_pointer_cast<hid_report_only_events::report_handler>(logitech_hidpp_report_handler_)
+                                 : nullptr;
+      if (desired_handler != hid_device_events_monitor_->get_input_report_handler()) {
+        if (!desired_handler) {
+          stop_logitech_hidpp_button();
+        }
+        hid_device_events_monitor_->set_input_report_handler(desired_handler);
+      } else if (hid_device_events_monitor_->is_started()) {
+        logitech_hidpp_button_manager_->async_update(core_configuration_,
+                                                     device_properties_->get_device_identifiers(),
+                                                     seized());
+      }
     }
   }
 
@@ -437,6 +453,13 @@ private:
     }
   }
 
+  [[nodiscard]] bool is_logitech_hidpp_enabled() const {
+    auto device = core_configuration_->get_selected_profile().get_device(
+        device_properties_->get_device_identifiers());
+    const auto& logitech_hidpp = device->get_logitech_hidpp();
+    return logitech_hidpp && logitech_hidpp->get_enabled();
+  }
+
   void initialize_logitech_hidpp_button_manager(
       IOHIDDeviceRef device,
       const std::shared_ptr<hid_report_only_events::report_handler>& input_report_handler) {
@@ -445,6 +468,9 @@ private:
     if (!report_handler) {
       return;
     }
+
+    logitech_hidpp_report_handler_ = report_handler;
+    connected_device_capabilities_.set_logitech_hidpp_supported(true);
 
     logitech_hidpp_button_manager_ = std::make_shared<logitech_hidpp_button_manager>(
         pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
@@ -526,6 +552,7 @@ private:
   std::shared_ptr<hid_keyboard_caps_lock_led_state_manager> caps_lock_led_state_manager_;
   std::shared_ptr<hid_device_events_monitor> hid_device_events_monitor_;
   std::unique_ptr<game_pad_stick_converter> game_pad_stick_converter_;
+  std::shared_ptr<hid_report_only_events::logitech::hidpp::button::handler> logitech_hidpp_report_handler_;
   std::shared_ptr<logitech_hidpp_button_manager> logitech_hidpp_button_manager_;
   std::string device_name_;
   std::string device_short_name_;

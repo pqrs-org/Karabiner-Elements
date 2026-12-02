@@ -12,6 +12,7 @@ namespace krbn::core_configuration::details {
 // events through the Simple Modifications manipulator manager.
 //
 // {
+//     "enabled": true,
 //     "buttons": [
 //         {
 //             "control_id": 82,
@@ -26,7 +27,7 @@ public:
     uint16_t control_id;
     nlohmann::json to;
     bool enabled{true};
-    nlohmann::json source_json{nlohmann::json::object()};
+    nlohmann::json source_json = nlohmann::json::object();
 
     bool operator==(const button& other) const {
       return control_id == other.control_id &&
@@ -36,11 +37,25 @@ public:
   };
 
   explicit logitech_hidpp(std::vector<button> buttons)
-      : buttons_(normalize(std::move(buttons))) {
+      : buttons_(normalize(std::move(buttons))),
+        enabled_(!buttons_.empty()) {
+  }
+
+  logitech_hidpp(std::vector<button> buttons,
+                 bool enabled)
+      : buttons_(normalize(std::move(buttons))),
+        enabled_(enabled) {
   }
 
   explicit logitech_hidpp(const nlohmann::json& json) : source_json_(json) {
     pqrs::json::requires_object(json, "json");
+
+    std::optional<bool> explicit_enabled;
+    if (const auto it = json.find("enabled");
+        it != std::end(json)) {
+      pqrs::json::requires_boolean(*it, "`enabled`");
+      explicit_enabled = it->get<bool>();
+    }
 
     const auto it = json.find("buttons");
     if (it != std::end(json)) {
@@ -87,10 +102,19 @@ public:
     }
 
     buttons_ = normalize(std::move(buttons_));
+    enabled_ = explicit_enabled.value_or(!buttons_.empty());
   }
 
   [[nodiscard]] nlohmann::json to_json() const {
     auto json = source_json_;
+
+    if (!enabled_ && buttons_.empty()) {
+      json.erase("enabled");
+      json.erase("buttons");
+      return json;
+    }
+
+    json["enabled"] = enabled_;
 
     if (buttons_.empty()) {
       json.erase("buttons");
@@ -107,6 +131,10 @@ public:
     }
     json["buttons"] = std::move(buttons);
     return json;
+  }
+
+  [[nodiscard]] bool get_enabled() const {
+    return enabled_;
   }
 
   [[nodiscard]] const std::vector<button>& get_buttons() const {
@@ -131,10 +159,16 @@ public:
                                });
   }
 
+  [[nodiscard]] logitech_hidpp with_enabled(bool enabled) const {
+    auto result = *this;
+    result.enabled_ = enabled;
+    return result;
+  }
+
   // Replaces the known button settings while retaining unknown JSON keys loaded
   // from a newer version for forward-compatible editing and saving.
   [[nodiscard]] logitech_hidpp with_buttons(std::vector<button> buttons) const {
-    logitech_hidpp result(std::move(buttons));
+    logitech_hidpp result(std::move(buttons), enabled_);
     result.source_json_ = source_json_;
 
     for (auto& button : result.buttons_) {
@@ -148,7 +182,8 @@ public:
   }
 
   bool operator==(const logitech_hidpp& other) const {
-    return buttons_ == other.buttons_;
+    return enabled_ == other.enabled_ &&
+           buttons_ == other.buttons_;
   }
 
 private:
@@ -167,6 +202,7 @@ private:
   }
 
   std::vector<button> buttons_;
-  nlohmann::json source_json_{nlohmann::json::object()};
+  bool enabled_{false};
+  nlohmann::json source_json_ = nlohmann::json::object();
 };
 } // namespace krbn::core_configuration::details

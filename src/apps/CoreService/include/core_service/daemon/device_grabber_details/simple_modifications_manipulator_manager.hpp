@@ -107,7 +107,8 @@ public:
       // Add profile.device.logitech_hidpp entries.
       //
 
-      if (const auto& logitech_hidpp = device->get_logitech_hidpp()) {
+      if (const auto& logitech_hidpp = device->get_logitech_hidpp();
+          logitech_hidpp && logitech_hidpp->get_enabled()) {
         for (const auto& button : logitech_hidpp->get_buttons()) {
           if (!button.enabled) {
             continue;

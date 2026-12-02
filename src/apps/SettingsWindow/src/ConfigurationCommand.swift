@@ -25,6 +25,7 @@ enum ConfigurationAction: String, Sendable {
   case eraseDisconnectedDevices = "erase_disconnected_devices"
   case setFormula = "set_formula"
   case resetFormula = "reset_formula"
+  case setLogitechHidppEnabled = "set_logitech_hidpp_enabled"
   case setLogitechHidppButtons = "set_logitech_hidpp_buttons"
 
   var blocksEditing: Bool {
@@ -35,7 +36,7 @@ enum ConfigurationAction: String, Sendable {
     case .reloadAssets, .eraseAsset, .snapshot, .syncSave, .patch, .renameProfile, .replaceSimple,
       .replaceFn, .replaceRule, .enableRule, .setFormula, .resetFormula:
       return false
-    case .setLogitechHidppButtons:
+    case .setLogitechHidppEnabled, .setLogitechHidppButtons:
       return false
     }
   }

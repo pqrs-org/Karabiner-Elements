@@ -527,6 +527,27 @@ final class Settings: ObservableObject {
     performCommand(.eraseDisconnectedDevices)
   }
 
+  func setLogitechHidppEnabled(
+    _ enabled: Bool,
+    connectedDevice: ConnectedDevice
+  ) {
+    let buttons =
+      configurationStorage?.selectedProfile.devices[connectedDevice.id]?.logitechHidpp?.buttons
+      ?? []
+
+    configurationStorage?.selectedProfile.devices[connectedDevice.id]?.logitechHidpp =
+      (!enabled && buttons.isEmpty)
+      ? nil
+      : SettingsConfiguration.Device.LogitechHidpp(enabled: enabled, buttons: buttons)
+
+    performCommand(
+      .setLogitechHidppEnabled,
+      parameters: [
+        "device": connectedDevice.id,
+        "enabled": enabled,
+      ])
+  }
+
   func setLogitechHidppButtonEnabled(
     controlId: UInt16,
     enabled: Bool,
@@ -586,10 +607,14 @@ final class Settings: ObservableObject {
     }
     guard commandButtons.count == sortedButtons.count else { return }
 
+    let hidppEnabled =
+      configurationStorage?.selectedProfile.devices[connectedDevice.id]?.logitechHidpp?.enabled
+      ?? !sortedButtons.isEmpty
+
     configurationStorage?.selectedProfile.devices[connectedDevice.id]?.logitechHidpp =
-      sortedButtons.isEmpty
+      (!hidppEnabled && sortedButtons.isEmpty)
       ? nil
-      : SettingsConfiguration.Device.LogitechHidpp(buttons: sortedButtons)
+      : SettingsConfiguration.Device.LogitechHidpp(enabled: hidppEnabled, buttons: sortedButtons)
 
     performCommand(
       .setLogitechHidppButtons,
