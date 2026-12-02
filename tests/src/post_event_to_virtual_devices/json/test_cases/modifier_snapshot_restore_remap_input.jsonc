@@ -1,3 +1,7 @@
+// Restore Shift counts after delayed key or variable output and after timed motion
+// output. The downstream Shift-to-Control rule must keep the original press rather than
+// start a duplicate.
+
 {
     "000-rules": [
         [

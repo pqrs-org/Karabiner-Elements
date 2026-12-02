@@ -1,3 +1,6 @@
+// Configure F1 to produce F2 and send Tab. Tab's press and release pass through
+// unchanged.
+
 {
     "000-rules": [
         [

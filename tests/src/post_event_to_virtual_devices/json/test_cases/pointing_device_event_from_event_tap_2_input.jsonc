@@ -1,3 +1,6 @@
+// Send a CGEventTap button press while the Up Arrow from Control+P is held. It adds no
+// virtual click and leaves Control suppressed for repeat.
+
 {
     "000-rules": [
         [

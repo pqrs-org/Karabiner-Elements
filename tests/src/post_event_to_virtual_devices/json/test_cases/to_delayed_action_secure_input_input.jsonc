@@ -1,3 +1,7 @@
+// Compare a HID A remapped to B with the same press from CGEventTap. The HID delayed
+// action fires, while queued Secure Event Input drops the fallback action even past its
+// deadline.
+
 {
     "000-rules": [
         [

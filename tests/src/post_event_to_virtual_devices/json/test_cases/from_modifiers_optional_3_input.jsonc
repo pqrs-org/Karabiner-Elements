@@ -1,3 +1,6 @@
+// Press Control+Shift+P twice and then release Control before another P tap. Optional
+// Shift carries through the two Up Arrow taps and the last P is not remapped.
+
 {
     "000-rules": [
         [

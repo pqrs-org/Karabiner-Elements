@@ -1,3 +1,6 @@
+// Tap lazy Right Command for Escape, then hold it and tap Right Shift for Tab. The lazy
+// modifiers only synchronize for the output that needs them.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Toggle flag_d twice with D and unset it with E. Tab becomes 3 only when the flag is
+// 1, and the next toggle treats an unset flag as zero.
+
 {
     "000-rules": [
         [

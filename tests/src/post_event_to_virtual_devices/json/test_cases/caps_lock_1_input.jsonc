@@ -1,3 +1,7 @@
+// Send two physical Caps Lock taps and inject LED feedback after each. Verify that the
+// feedback updates the lock state while only the physical taps produce Caps Lock
+// reports.
+
 {
     "000-rules": [
         []

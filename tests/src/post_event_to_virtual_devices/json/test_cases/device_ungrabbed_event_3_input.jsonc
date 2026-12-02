@@ -1,3 +1,6 @@
+// Ungrab both keyboards in succession. Shared A is released when the second device is
+// removed, together with that device's Escape.
+
 {
     "000-rules": [
         []

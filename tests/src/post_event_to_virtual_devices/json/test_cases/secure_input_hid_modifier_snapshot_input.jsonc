@@ -1,3 +1,7 @@
+// Replay the Shift snapshot for A's to_if_alone B after physical Shift is released.
+// Secure Event Input preserves the pending HID Shift release, which synchronizes on the
+// next C.
+
 {
     "000-rules": [
         [

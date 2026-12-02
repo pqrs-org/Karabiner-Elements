@@ -1,3 +1,6 @@
+// Hold Shift+1 through A and keep D down past its threshold. F3 from the held-down
+// action posts after repeat Shift is cleared.
+
 {
     "000-rules": [
         [

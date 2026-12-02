@@ -1,3 +1,6 @@
+// Generate Control+Fn+F2 with Z and match Fn+F2 again downstream. Optional Control is
+// preserved for F2 and the reports account for an unrelated B during the second hold.
+
 {
     "000-rules": [
         [

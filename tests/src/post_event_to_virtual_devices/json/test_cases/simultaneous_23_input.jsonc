@@ -1,3 +1,6 @@
+// Press U then I without mandatory Shift and release I first. The inverse release order
+// alone is insufficient and the keys pass through.
+
 {
     "000-rules": [
         [

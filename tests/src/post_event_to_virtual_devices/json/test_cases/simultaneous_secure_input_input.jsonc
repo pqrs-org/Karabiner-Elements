@@ -1,3 +1,7 @@
+// Combine a HID and a CGEventTap key in a simultaneous match. Secure Event Input
+// releases the any-policy output immediately, keeps the all-policy output until the HID
+// source ends, and prevents an interrupted match from starting a replacement.
+
 {
     "000-rules": [
         [

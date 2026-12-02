@@ -1,3 +1,6 @@
+// Press Spacebar before releasing F5. The solo F7 and its halt are canceled, so the
+// after-release F6 still taps.
+
 {
     "000-rules": [
         [

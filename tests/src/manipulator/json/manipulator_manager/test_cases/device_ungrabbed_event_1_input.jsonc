@@ -1,3 +1,6 @@
+// Remap Spacebar to Tab and then Escape for two devices. Ungrabbing device 1 after its
+// release leaves the second Escape press active.
+
 {
     "000-rules": [
         [

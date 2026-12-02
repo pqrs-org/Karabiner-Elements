@@ -1,3 +1,6 @@
+// Replace Right Control+Right Option with Left Shift. Verify that Tab uses Left Shift
+// during the replacement and Right Control after releasing Right Option.
+
 {
     "000-rules": [
         [

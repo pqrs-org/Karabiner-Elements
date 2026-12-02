@@ -1,3 +1,6 @@
+// Apply separate rules to horizontal and vertical scroll in one report. Horizontal
+// emits Right Arrow after 40 ms and vertical emits Up Arrow after 80 ms.
+
 {
     "000-rules": [
         // Independent custom intervals: xy and horizontal wheel use 40ms; vertical wheel uses 80ms.

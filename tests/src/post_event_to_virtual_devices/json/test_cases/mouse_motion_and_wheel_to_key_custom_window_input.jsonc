@@ -1,3 +1,7 @@
+// Use a custom 40 ms pointer window with threshold 10. A large initial delta produces
+// one tap at the deadline, and later windows start fresh and discard subthreshold
+// totals.
+
 {
     "000-rules": [
         // Independent custom intervals: xy and horizontal wheel use 40ms; vertical wheel uses 80ms.

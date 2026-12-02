@@ -1,3 +1,7 @@
+// Let lazy Shift and Control press and release before any ordinary key. Check that
+// these transitions collapse and that a deferred Fn release can be absorbed by a new
+// press before the next Spacebar.
+
 {
     "000-rules": [
         []

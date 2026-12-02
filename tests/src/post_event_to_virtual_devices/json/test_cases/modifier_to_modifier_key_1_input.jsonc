@@ -1,3 +1,6 @@
+// Map Left Control to Fn+F3 and tap Tab during the second hold. Check the lifetime of
+// the generated Fn and F3 reports.
+
 {
     "000-rules": [
         [

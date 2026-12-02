@@ -1,3 +1,7 @@
+// Map Command+Escape to Left Control while held and Spacebar on a solo release. Verify
+// Spacebar is sent after both Command and the generated Control have cleared from the
+// report.
+
 {
     "000-rules": [
         [

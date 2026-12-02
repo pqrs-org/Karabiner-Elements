@@ -1,3 +1,6 @@
+// Batch F5 before Left Shift at the same timestamp with reordering disabled. F5 passes
+// through before Shift can affect the match.
+
 {
     "000-rules": [
         [

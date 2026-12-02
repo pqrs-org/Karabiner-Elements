@@ -1,3 +1,6 @@
+// Feed a pointing report through mouse_basic with xy swapped and the vertical wheel
+// flipped. Check all motion components in the posted report.
+
 {
     "000-rules": [
         [

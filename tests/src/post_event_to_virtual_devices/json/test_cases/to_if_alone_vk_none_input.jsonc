@@ -1,3 +1,6 @@
+// Consume F4 as vk_none during a Right Control hold. Releasing Right Control still
+// emits the solo Escape tap.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,7 @@
+// Open a pointer window with Fn and Shift held, then release Shift on both keyboards
+// and press Command. Output uses the captured optional Shift, then later keyboard input
+// sees the current modifiers.
+
 {
     "000-rules": [
         // Fn xy comes first: up is plain and right adds command; optional modifiers are captured.

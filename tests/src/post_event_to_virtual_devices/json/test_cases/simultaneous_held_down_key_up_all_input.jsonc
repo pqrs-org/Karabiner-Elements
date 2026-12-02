@@ -1,3 +1,6 @@
+// Match A+B across devices with key_up_when set to all. Releasing B leaves the
+// held-down timer pending, so X can replace C before A is released.
+
 {
     "000-rules": [
         [

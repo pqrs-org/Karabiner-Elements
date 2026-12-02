@@ -1,3 +1,6 @@
+// Remap Right Control+button13 to Left Command+button14. Verify that Command
+// accompanies the virtual drag and that the button press suppresses Right Control.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Press and release Left Shift before Q+W. With Shift already released, the mandatory
+// chord rule does not match.
+
 {
     "000-rules": [
         [

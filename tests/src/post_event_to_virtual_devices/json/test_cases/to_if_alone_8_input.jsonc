@@ -1,3 +1,7 @@
+// Hold Option and generate Shift with Spacebar before pressing Tab. After both
+// modifiers are released, the solo Spacebar from Tab restores optional Option for the
+// tap while consuming mandatory Shift.
+
 {
     "000-rules": [
         [

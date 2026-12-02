@@ -1,3 +1,6 @@
+// Deliver F5 before Left Shift in the same report. Reordering makes Shift available to
+// the Shift+F5 rule, which emits Spacebar.
+
 {
     "000-rules": [
         [

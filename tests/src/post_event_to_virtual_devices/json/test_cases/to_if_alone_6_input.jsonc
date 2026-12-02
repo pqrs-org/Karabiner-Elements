@@ -1,3 +1,6 @@
+// Map Shift+Tab to Enter with a solo Spacebar action. Verify the Spacebar tap on
+// release with mandatory Shift suppressed.
+
 {
     "000-rules": [
         [

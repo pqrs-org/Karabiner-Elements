@@ -1,3 +1,7 @@
+// Remap Shift to Q downstream and temporarily suppress Shift with Shift+X. Restoring
+// Shift preserves the original Q press. Also cover releasing Option while suppressed
+// and ungrabbing its suppressor on another device.
+
 {
     "000-rules": [
         [

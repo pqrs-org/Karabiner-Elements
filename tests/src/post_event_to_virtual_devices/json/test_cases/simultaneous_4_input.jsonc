@@ -1,3 +1,5 @@
+// Release A before S is pressed. The A+S rule misses, and both keys pass through.
+
 {
     "000-rules": [
         [

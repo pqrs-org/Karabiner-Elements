@@ -1,3 +1,7 @@
+// Capture generated Caps Lock when A produces B, then release that modifier upstream
+// through D. B's solo output C still matches the downstream Caps Lock rule and becomes
+// F without a HID toggle.
+
 {
     "000-rules": [
         [

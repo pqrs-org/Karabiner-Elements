@@ -1,3 +1,6 @@
+// Release F12 and inject unrelated key and button releases before the deadline. The
+// delayed action still taps B and Shift+C.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,7 @@
+// Replace a held Right Shift through to_if_other_key_pressed when F3 is pressed. The
+// generated output cancels Right Control's solo Escape action even though F3 itself
+// becomes vk_none.
+
 {
     "000-rules": [
         [

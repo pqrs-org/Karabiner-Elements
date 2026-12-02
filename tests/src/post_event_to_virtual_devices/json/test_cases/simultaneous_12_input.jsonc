@@ -1,3 +1,6 @@
+// Release a previously held Spacebar between A and S key downs. That intervening key up
+// does not prevent the D and F outputs from the chord.
+
 {
     "000-rules": [
         [

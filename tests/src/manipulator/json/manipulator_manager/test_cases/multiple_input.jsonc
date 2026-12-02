@@ -1,3 +1,7 @@
+// Verify first-match priority when two rules match Spacebar. The generated Tab and
+// Shift do not match again in the same manager, while a physical Tab maps to A and F1
+// is consumed.
+
 {
     "000-rules": [
         [

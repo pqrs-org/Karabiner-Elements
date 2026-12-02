@@ -1,3 +1,6 @@
+// Ungrab an unrelated device after both remapped Escape presses have ended. Only the
+// device notification is added to the queue.
+
 {
     "000-rules": [
         [

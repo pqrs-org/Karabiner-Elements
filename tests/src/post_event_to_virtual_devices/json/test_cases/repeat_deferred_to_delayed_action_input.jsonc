@@ -1,3 +1,6 @@
+// Hold Shift+1 through A and schedule F4 with E. When the delay expires, repeat Shift
+// is released before the F4 tap.
+
 {
     "000-rules": [
         [

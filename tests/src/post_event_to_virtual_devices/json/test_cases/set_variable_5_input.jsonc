@@ -1,3 +1,6 @@
+// Increment flag_shared twice with F and decrement it with G. The two expressions share
+// state, so Tab becomes 4 when the count returns to 1.
+
 {
     "000-rules": [
         [

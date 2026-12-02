@@ -1,3 +1,6 @@
+// Invalidate the A-to-X rule while A is held, then press B. B no longer triggers a
+// replacement to Y, and releasing A still releases X.
+
 {
     "000-rules": [
         [

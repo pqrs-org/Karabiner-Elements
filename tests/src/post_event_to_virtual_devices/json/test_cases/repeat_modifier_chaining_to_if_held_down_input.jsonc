@@ -1,3 +1,6 @@
+// Hold A so it generates Shift+1. The downstream rule matches generated Shift and emits
+// F3 after its held-down threshold.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Press A and S farther apart than the simultaneous window. Both keys pass through
+// individually.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Hold button3 through a HID remap, then inject CGEventTap button and motion events.
+// They do not duplicate the virtual button press.
+
 {
     "000-rules": [
         [

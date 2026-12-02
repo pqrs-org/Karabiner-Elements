@@ -1,3 +1,6 @@
+// Toggle sticky Left Shift and release its physical key. The next Spacebar receives
+// Shift and consumes it before Tab arrives.
+
 {
     "000-rules": [
         [

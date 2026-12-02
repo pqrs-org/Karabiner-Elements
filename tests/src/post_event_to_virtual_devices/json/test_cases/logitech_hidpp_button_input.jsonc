@@ -1,3 +1,6 @@
+// Remap Logitech HID++ button 196 to a keyboard event. Button 197 has no rule and
+// produces no direct virtual device report.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Replace Right Control+Right Command with Left Shift+F7. Tap Tab before and after
+// releasing Right Command to check that the original Right Control is restored.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,7 @@
+// Send an all-released notification after a Tab tap, then use Shift+Tab. Verify that
+// the notification itself adds no report and the subsequent modifier transitions still
+// post.
+
 {
     "000-rules": [
         []

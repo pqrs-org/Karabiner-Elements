@@ -1,3 +1,6 @@
+// Release physical Left Shift before releasing F2. The after-release Tab still has its
+// explicitly requested Left Shift.
+
 {
     "000-rules": [
         [

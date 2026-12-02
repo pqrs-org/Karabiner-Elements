@@ -1,3 +1,6 @@
+// Follow a shifted downstream 2 tap with a shell command. The command does not extend
+// the lifetime of the tap's Shift into B.
+
 {
     "000-rules": [
         [

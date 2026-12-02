@@ -1,3 +1,7 @@
+// Hold Control+F as repeating Right Arrow and start Secure Event Input with and without
+// a fallback Option press. Control stays suppressed for Right Arrow while fallback
+// Option is released.
+
 {
     "000-rules": [
         [

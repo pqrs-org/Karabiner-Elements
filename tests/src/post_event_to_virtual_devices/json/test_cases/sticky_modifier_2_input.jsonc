@@ -1,3 +1,7 @@
+// Set sticky Shift, tap Left Option, then hold Right Option and tap Tab. The sticky
+// Shift survives the intervening modifier input and is consumed before the following
+// Spacebar.
+
 {
     "000-rules": [
         [

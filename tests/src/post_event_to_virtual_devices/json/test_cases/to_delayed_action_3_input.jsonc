@@ -1,3 +1,6 @@
+// Press F13 before the Command+F12 timer fires. The canceled branch taps D and Shift+E
+// in place of the delayed B and Shift+C sequence.
+
 {
     "000-rules": [
         [

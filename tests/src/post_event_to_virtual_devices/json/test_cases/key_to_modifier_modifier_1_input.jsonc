@@ -1,3 +1,6 @@
+// Map F4 to Left Command+Left Option. Tap Tab twice during the second hold and verify
+// that both modifiers stay active until F4 is released.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Press A then S within the simultaneous window. Post a D tap followed by F, and
+// release F on the first source release before the following Spacebar.
+
 {
     "000-rules": [
         [

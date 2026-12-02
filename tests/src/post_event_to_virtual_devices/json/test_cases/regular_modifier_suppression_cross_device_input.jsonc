@@ -1,3 +1,6 @@
+// Hold a replacement Shift on device 2 and suppress it with Shift+X on device 3.
+// Ungrabbing the original Shift source restores the replacement held by A.
+
 {
     "000-rules": [
         [

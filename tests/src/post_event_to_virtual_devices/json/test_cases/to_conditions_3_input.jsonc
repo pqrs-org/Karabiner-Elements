@@ -1,3 +1,6 @@
+// Let F12 schedule the delay, then press F11 to set f11_pressed before cancellation.
+// The canceled action selects 1 using the updated variable.
+
 {
     "000-rules": [
         [

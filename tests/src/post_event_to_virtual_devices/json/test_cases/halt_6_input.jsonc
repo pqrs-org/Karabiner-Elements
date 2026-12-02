@@ -1,3 +1,6 @@
+// Interrupt one F13 press with Tab so its after-release Shift+F15 runs. Tap F13 alone
+// next to send F14 with halt and skip the after-release sequence.
+
 {
     "000-rules": [
         [

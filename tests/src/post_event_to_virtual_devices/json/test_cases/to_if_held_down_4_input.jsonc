@@ -1,3 +1,6 @@
+// Exercise the F2 press and release after F1 crosses the threshold, both on its own and
+// when Tab was already held before F1.
+
 {
     "000-rules": [
         [

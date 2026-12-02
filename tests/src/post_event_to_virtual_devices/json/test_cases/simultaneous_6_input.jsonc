@@ -1,3 +1,6 @@
+// Hold Left Shift before pressing Q+W. The chord emits E and R with mandatory Shift
+// consumed, then the physically held Shift applies to the following Spacebar.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Match A+S on one keyboard while a second keyboard also holds A. That extra A posts
+// independently and is released by its own device.
+
 {
     "000-rules": [
         [

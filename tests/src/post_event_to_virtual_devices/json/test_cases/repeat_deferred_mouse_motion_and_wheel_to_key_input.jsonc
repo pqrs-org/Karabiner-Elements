@@ -1,3 +1,6 @@
+// Convert upward motion to F5 while A holds Shift+1. The motion output clears repeat
+// Shift, and a later solo B-to-F1 tap checks that no upstream stage restores it.
+
 {
     "000-rules": [
         [

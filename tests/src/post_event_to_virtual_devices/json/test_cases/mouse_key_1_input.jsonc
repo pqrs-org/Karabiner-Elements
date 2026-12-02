@@ -1,3 +1,7 @@
+// Use Right Shift+D to move the pointer and Right Shift+F to click button1. Interleave
+// CGEventTap notifications and check that only the remapped motion and click reach the
+// virtual pointing device.
+
 {
     "000-rules": [
         [

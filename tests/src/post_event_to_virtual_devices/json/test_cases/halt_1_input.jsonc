@@ -1,3 +1,5 @@
+// Hold F1 until F3 and F4 run. The halt on F4 suppresses the after-release F2.
+
 {
     "000-rules": [
         [

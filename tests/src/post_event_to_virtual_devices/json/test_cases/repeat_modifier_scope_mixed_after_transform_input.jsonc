@@ -1,3 +1,7 @@
+// Transform generated Control to Option and Shift to Control before matching 1. The
+// downstream output can carry optional Option while the transformed mandatory Control
+// stays suppressed.
+
 {
     "000-rules": [
         [

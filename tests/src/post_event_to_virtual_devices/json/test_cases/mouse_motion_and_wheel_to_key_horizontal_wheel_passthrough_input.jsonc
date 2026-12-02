@@ -1,3 +1,7 @@
+// Convert only the horizontal component of a report containing motion and vertical
+// scrolling. The other components post immediately and the horizontal delta emits Right
+// Arrow after 50 ms.
+
 {
     "000-rules": [
         [

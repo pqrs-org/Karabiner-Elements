@@ -1,3 +1,6 @@
+// Use Command+Control+F for Command+Shift+Open Bracket, then release Command while
+// keeping lazy Control. The next F posts Right Arrow and the last F is plain.
+
 {
     "000-rules": [
         [

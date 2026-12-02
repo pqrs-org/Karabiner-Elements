@@ -1,3 +1,6 @@
+// Verify that Spacebar becomes Tab on both press and release while the interleaved
+// Escape press passes through.
+
 {
     "000-rules": [
         [

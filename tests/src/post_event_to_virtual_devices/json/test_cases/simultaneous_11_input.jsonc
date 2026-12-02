@@ -1,3 +1,6 @@
+// Press Spacebar between A and S. An intervening key down interrupts the simultaneous
+// match and all three keys pass through.
+
 {
     "000-rules": [
         [

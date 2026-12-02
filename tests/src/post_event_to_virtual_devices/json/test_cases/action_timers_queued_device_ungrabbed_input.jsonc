@@ -1,3 +1,7 @@
+// Queue a source disconnect behind earlier A and mouse motion. The disconnect stops
+// their timers, while an earlier X can still run A's canceled branch. A fresh A press
+// can start a new timer.
+
 {
     "000-rules": [
         [

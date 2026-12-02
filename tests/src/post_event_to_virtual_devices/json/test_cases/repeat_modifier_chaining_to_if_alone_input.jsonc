@@ -1,3 +1,7 @@
+// Pass generated Shift through a downstream identity rule with a solo Spacebar action.
+// Shift still accompanies 1, and 1 prevents the Shift press from being treated as a
+// solo tap.
+
 {
     "000-rules": [
         [

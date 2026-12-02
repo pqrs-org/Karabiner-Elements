@@ -1,3 +1,6 @@
+// Match simultaneous F10+F11 and post F13 with halt. Releasing the chord skips the F12
+// configured in simultaneous_options.to_after_key_up.
+
 {
     "000-rules": [
         [

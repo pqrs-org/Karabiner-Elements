@@ -1,3 +1,6 @@
+// Match Fn+Spacebar as Fn+Tab while plain Spacebar passes through. Release physical Fn
+// before Spacebar to exercise cleanup of the generated Fn modifier.
+
 {
     "000-rules": [
         [

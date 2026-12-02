@@ -1,3 +1,6 @@
+// Press button1, button2, and button3 together. The three-button chord wins over the
+// single-button rule and posts button4.
+
 {
     "000-rules": [
         [

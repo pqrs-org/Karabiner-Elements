@@ -1,3 +1,7 @@
+// Pause processing after A starts a held-down timer. Secure Event Input stops the
+// fallback timer before queued releases are processed, while the equivalent HID hold
+// still produces X.
+
 {
     "000-rules": [
         [

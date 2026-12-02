@@ -1,3 +1,6 @@
+// Hold physical Shift while 1 generates a second Shift and the downstream rule consumes
+// shifted 1 as vk_none. Suppression alone adds no Shift transition to the HID reports.
+
 {
     "000-rules": [
         [

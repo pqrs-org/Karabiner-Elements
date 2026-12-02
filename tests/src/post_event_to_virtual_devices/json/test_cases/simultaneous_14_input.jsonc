@@ -1,3 +1,6 @@
+// Release button1 before button3 is pressed. The chord misses, so button1 uses its
+// fallback mapping to button5 and button2 posts independently.
+
 {
     "000-rules": [
         [

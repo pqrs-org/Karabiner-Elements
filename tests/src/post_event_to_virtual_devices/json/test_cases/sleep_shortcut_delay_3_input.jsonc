@@ -1,3 +1,6 @@
+// Simulate the login window becoming frontmost, then tap Escape. Verify that the
+// release is delayed.
+
 {
     "000-rules": [
         []

@@ -1,3 +1,6 @@
+// Hold F1 to enable the first from_event rule. Plain and shifted A are kept while the
+// flag is set; outside that interval A is remapped to 1.
+
 {
     "000-rules": [
         [

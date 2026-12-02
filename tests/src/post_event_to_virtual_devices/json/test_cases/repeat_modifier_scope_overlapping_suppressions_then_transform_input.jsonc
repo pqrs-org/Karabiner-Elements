@@ -1,3 +1,7 @@
+// Overlap the Right Shift tap and Left Shift-to-Option suppressions of generated
+// Control, then map Control to Command downstream. Ending the first suppression must
+// not reactivate Command.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Press slash in the same report that releases the Shift used to type tilde. Process
+// the Shift release first so slash posts unshifted.
+
 {
     "000-rules": [
         []

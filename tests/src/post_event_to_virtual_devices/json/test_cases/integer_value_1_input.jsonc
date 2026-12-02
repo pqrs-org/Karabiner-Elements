@@ -1,3 +1,6 @@
+// Match button3 by integer_value. Values 1, 2, and 4 select F1, F2, and F4
+// respectively, while value 5 remains a button event.
+
 {
     "000-rules": [
         [

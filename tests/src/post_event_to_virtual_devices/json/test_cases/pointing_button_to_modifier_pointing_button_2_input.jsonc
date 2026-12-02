@@ -1,3 +1,6 @@
+// Tap P while the mapped Command+button12 drag is active, then continue moving. Verify
+// the interleaving of keyboard reports with the still-held virtual button.
+
 {
     "000-rules": [
         [

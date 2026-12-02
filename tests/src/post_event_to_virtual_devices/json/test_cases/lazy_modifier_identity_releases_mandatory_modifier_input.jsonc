@@ -1,3 +1,6 @@
+// Release mandatory Command during a lazy Command+Control identity remap. The next F
+// matches the Control-only rule and emits Right Arrow.
+
 {
     "000-rules": [
         [

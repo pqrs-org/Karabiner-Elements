@@ -1,3 +1,6 @@
+// Move the pointer while the Up Arrow mapped from Control+P is held for repeat. The
+// pointing report preserves the repeat modifier state.
+
 {
     "000-rules": [
         [

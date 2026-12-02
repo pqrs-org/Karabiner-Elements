@@ -1,3 +1,6 @@
+// End the Control+F1 output sequence with vk_none after Control+Shift+A and Backspace.
+// Check that Backspace is tapped and Tab can be typed during the remaining source hold.
+
 {
     "000-rules": [
         [

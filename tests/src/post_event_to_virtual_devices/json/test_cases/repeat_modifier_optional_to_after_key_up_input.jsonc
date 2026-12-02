@@ -1,3 +1,7 @@
+// Map A to Shift+Control+B and then to X with optional modifiers. Release both
+// generated modifiers before the after-release Z and repeat with another device holding
+// physical Shift, which still applies to Z.
+
 {
     "000-rules": [
         [

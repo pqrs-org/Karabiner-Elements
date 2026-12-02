@@ -1,3 +1,7 @@
+// A lazy HID Shift re-press that never reaches HID leaves the earlier CGEventTap Shift
+// release pending. Contrast this with a synchronized re-press and a still-held HID
+// Shift across the Secure Event Input boundary.
+
 {
     "000-rules": [
         [

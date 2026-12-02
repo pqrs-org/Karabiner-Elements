@@ -1,3 +1,7 @@
+// Interleave the Right Control hold with CGEventTap pointing events. A button press and
+// scrolling cancel Escape, while a button release and motion leave the solo action
+// eligible.
+
 {
     "000-rules": [
         [

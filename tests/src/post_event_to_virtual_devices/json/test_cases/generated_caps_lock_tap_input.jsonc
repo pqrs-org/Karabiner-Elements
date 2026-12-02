@@ -1,3 +1,7 @@
+// Supply matching-only Caps Lock to B through both a held output and a tap. The
+// downstream rule emits C without HID Caps Lock toggles, and unrelated D presses pass
+// through.
+
 {
     "000-rules": [
         [

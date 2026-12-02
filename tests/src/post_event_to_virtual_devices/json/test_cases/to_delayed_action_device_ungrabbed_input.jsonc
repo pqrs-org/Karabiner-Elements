@@ -1,3 +1,7 @@
+// Disconnect a device unrelated to the pending delayed action and let B fire. In the
+// second sequence, a queued X before the source disconnect can still cancel the action
+// and emit C.
+
 {
     "000-rules": [
         [

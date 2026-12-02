@@ -1,3 +1,6 @@
+// Hold Right Shift for A, then press Tab to replace the held Shift with Left Command.
+// The following A still uses Command after Tab is released.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,7 @@
+// Hold C from a cross-device A+B chord. Disconnect B's device or start Secure Event
+// Input for B, then press X. The interrupted source cannot start C's downstream
+// replacement.
+
 {
     "000-rules": [
         [

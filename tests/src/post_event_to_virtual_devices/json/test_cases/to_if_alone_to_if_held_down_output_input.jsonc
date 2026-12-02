@@ -1,3 +1,6 @@
+// Hold F1 until it generates F2 during the Right Control hold. That delayed output
+// cancels Right Control's solo Escape action.
+
 {
     "000-rules": [
         [

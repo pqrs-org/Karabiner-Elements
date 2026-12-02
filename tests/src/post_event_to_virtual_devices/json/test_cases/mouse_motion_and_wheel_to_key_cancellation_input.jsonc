@@ -1,3 +1,7 @@
+// Start pointer windows and interrupt them with device disconnection, an all-released
+// event, or rule invalidation. Disconnection and invalidation cancel pending output;
+// the all-released event leaves the window active.
+
 {
     "000-rules": [
         // Fn xy comes first: up is plain and right adds command; optional modifiers are captured.

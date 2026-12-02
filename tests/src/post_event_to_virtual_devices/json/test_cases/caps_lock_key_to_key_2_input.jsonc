@@ -1,3 +1,6 @@
+// Turn Caps Lock on while holding the physical Caps Lock key. Verify that F9 maps to
+// F10 twice before the Caps Lock key is released.
+
 {
     "000-rules": [
         [

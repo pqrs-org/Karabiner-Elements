@@ -1,3 +1,7 @@
+// Tap Left Control from a Shift+A+B simultaneous match with key_up_when set to all.
+// Releasing A and notifying that its device is idle leaves Shift suppressed until B is
+// released.
+
 {
     "000-rules": [
         [

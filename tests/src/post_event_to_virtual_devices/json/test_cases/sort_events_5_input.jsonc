@@ -1,3 +1,6 @@
+// Deliver F5 before Left Shift with different timestamps. Their order is preserved, so
+// F5 misses the Shift+F5 rule.
+
 {
     "000-rules": [
         [

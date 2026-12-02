@@ -1,3 +1,6 @@
+// Hold Right Control as Command and press Spacebar, then release Control before
+// Spacebar. The solo Spacebar output uses the Command state captured at its press.
+
 {
     "000-rules": [
         [

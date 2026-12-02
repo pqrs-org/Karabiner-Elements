@@ -1,3 +1,7 @@
+// Open pointer windows on two devices at different times. Each device uses its own
+// total and deadline, and overdue outputs are emitted in deadline order when the
+// dispatcher advances.
+
 {
     "000-rules": [
         [

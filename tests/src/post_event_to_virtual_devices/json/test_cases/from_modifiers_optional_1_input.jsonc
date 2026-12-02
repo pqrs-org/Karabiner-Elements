@@ -1,3 +1,6 @@
+// Tap Control+P twice, then Tab while Control is still held and P once more after
+// releasing Control. Only the first two P taps become Up Arrow.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Press F12 with f11_pressed unset and cancel its delay with F10. The immediate B and
+// the canceled action's 2 branch are selected.
+
 {
     "000-rules": [
         [

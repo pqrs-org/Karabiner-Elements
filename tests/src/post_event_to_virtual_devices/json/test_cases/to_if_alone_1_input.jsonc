@@ -1,3 +1,6 @@
+// Map Right Control to Command with Escape on a solo release. Compare interruption by
+// Tab with isolated holds on either side of the tap timeout.
+
 {
     "000-rules": [
         [

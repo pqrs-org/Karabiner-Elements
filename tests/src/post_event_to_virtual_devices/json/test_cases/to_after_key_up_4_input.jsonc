@@ -1,3 +1,6 @@
+// Keep physical Left Shift held throughout Shift+F2. Both F3 and the after-release Tab
+// are posted with Shift.
+
 {
     "000-rules": [
         [

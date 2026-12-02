@@ -1,3 +1,7 @@
+// Schedule a delayed action from simultaneous A+B and release both keys first. An
+// unrelated disconnect leaves it active, while ending either source cancels it
+// regardless of press order.
+
 {
     "000-rules": [
         [

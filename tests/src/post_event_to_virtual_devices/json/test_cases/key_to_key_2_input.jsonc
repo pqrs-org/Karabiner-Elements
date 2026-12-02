@@ -1,3 +1,6 @@
+// Use the numeric key code 20000 as input and a single-object to definition. Verify
+// that its press and release post as Escape.
+
 {
     "000-rules": [
         [

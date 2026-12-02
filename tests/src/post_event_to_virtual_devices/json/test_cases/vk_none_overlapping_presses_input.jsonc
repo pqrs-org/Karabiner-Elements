@@ -1,3 +1,6 @@
+// Map overlapping A and B presses to vk_none. The downstream vk_none rule sees two
+// independent presses and queues its shell command twice.
+
 {
     "000-rules": [
         [

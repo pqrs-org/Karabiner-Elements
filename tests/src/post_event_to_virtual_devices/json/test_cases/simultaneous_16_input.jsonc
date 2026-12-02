@@ -1,3 +1,6 @@
+// Hold Z+X past the threshold. With only to_if_held_down configured, the chord posts 1
+// down.
+
 {
     "000-rules": [
         [

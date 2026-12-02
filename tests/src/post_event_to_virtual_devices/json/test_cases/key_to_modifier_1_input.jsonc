@@ -1,3 +1,6 @@
+// Use F2 as Left Shift for Tab, then release F2 while Tab remains held. Verify that
+// Shift is cleared independently.
+
 {
     "000-rules": [
         [

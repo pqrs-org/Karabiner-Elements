@@ -1,3 +1,6 @@
+// Move the pointer after releasing the Up Arrow mapped from Control+P. The HID motion
+// synchronizes the restored Control state.
+
 {
     "000-rules": [
         [

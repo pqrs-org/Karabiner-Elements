@@ -1,3 +1,6 @@
+// Map Left Command+F6 to Fn. Tap Tab during the second hold and again after releasing
+// F6 to check the transition back to Command.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Map Left Shift to Fn and tap Tab while Fn is held. Verify that the vendor Fn report
+// replaces the original Shift modifier.
+
 {
     "000-rules": [
         [

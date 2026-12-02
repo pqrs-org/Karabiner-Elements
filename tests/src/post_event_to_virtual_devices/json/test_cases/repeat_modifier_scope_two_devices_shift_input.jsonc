@@ -1,3 +1,6 @@
+// Hold Left Shift on two devices before pressing 1. The downstream 1-to-2 rule leaves
+// Shift in the report for 2, and Shift clears only after both physical releases.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,7 @@
+// Open separate pointer and horizontal wheel windows from one report while vertical
+// scroll passes immediately. Left Arrow is posted at the 50 ms wheel deadline and Right
+// Arrow at the 100 ms pointer deadline.
+
 {
     "000-rules": [
         [

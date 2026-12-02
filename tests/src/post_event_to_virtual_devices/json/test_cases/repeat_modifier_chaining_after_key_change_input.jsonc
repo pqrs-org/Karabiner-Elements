@@ -1,3 +1,6 @@
+// Use transformed Control to change 1 to B, then match B again downstream. The previous
+// rule consumed Control, so plain B produces F4.
+
 {
     "000-rules": [
         [

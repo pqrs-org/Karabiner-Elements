@@ -1,3 +1,6 @@
+// Match J then K with strict press order. The J-first rule emits 1 even though both
+// rules use the same two keys.
+
 {
     "000-rules": [
         [

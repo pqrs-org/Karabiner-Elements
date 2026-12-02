@@ -1,3 +1,5 @@
+// Map Right Shift to a held F1. Tab pressed during the hold posts without Right Shift.
+
 {
     "000-rules": [
         [

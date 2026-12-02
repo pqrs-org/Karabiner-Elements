@@ -1,3 +1,7 @@
+// Enable a variable-gated pointer rule when device 1 opens a window, then disable it
+// and send more motion from both devices. Only the existing window retains eligibility
+// until the condition is checked again.
+
 {
     "000-rules": [
         // With Fn, consume pointer motion and preserve wheel values.

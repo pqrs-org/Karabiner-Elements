@@ -1,3 +1,6 @@
+// Consume the Shift generated for 1 as vk_none in the middle stage. The downstream
+// plain 1 rule emits C.
+
 {
     "000-rules": [
         [

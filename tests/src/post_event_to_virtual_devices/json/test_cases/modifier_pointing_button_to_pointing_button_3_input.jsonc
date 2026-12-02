@@ -1,3 +1,6 @@
+// Hold Control+P on the keyboard before starting the button13 drag. The virtual
+// keyboard keeps P held when it drops Control for the pointing output.
+
 {
     "000-rules": [
         [

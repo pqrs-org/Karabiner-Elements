@@ -1,3 +1,6 @@
+// Tap Caps Lock, which posts Control while held. The solo action posts Caps Lock with a
+// 500 ms hold between its press and release.
+
 {
     "000-rules": [
         [

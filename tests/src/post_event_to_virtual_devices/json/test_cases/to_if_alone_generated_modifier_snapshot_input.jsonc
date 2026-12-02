@@ -1,3 +1,7 @@
+// Start a downstream solo B press through A's generated Shift. After D releases that
+// Shift upstream and is consumed as vk_none, releasing A still sends a shifted C tap. E
+// is plain afterward.
+
 {
     "000-rules": [
         [

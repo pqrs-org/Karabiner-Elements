@@ -1,3 +1,6 @@
+// Map Shift+F1 to F2 and tap Tab before releasing F1. Verify that Tab sees restored
+// Shift while F2 is held, and that the after-release Escape posts without Shift.
+
 {
     "000-rules": [
         [

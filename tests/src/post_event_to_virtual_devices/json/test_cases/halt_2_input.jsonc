@@ -1,3 +1,6 @@
+// Release F1 before the held-down sequence runs. Since its halt never executes, the
+// after-release F2 still taps.
+
 {
     "000-rules": [
         [

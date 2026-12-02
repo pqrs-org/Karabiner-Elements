@@ -1,3 +1,6 @@
+// Keep mandatory Shift held when the Shift+F13 delay expires. The action still taps
+// plain A and then Shift+A before restoring the held Shift.
+
 {
     "000-rules": [
         [

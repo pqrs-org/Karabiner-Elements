@@ -1,3 +1,6 @@
+// Replace Right Command+Right Control with Left Shift+Left Option. Tap Tab during the
+// replacement and afterward to verify restoration of Right Command.
+
 {
     "000-rules": [
         [

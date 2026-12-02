@@ -1,3 +1,7 @@
+// Generate Caps Lock for B through to.modifiers while a second device toggles physical
+// Caps Lock on and off. Also verify that an explicit to.key_code still posts a Caps
+// Lock tap.
+
 {
     "000-rules": [
         [

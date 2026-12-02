@@ -1,3 +1,6 @@
+// Map Left Shift+Right Control to Command and tap Tab during the hold. On release,
+// clear Command and send Escape with mandatory Shift suppressed.
+
 {
     "000-rules": [
         [

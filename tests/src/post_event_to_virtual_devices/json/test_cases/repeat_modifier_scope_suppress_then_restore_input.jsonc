@@ -1,3 +1,6 @@
+// Temporarily suppress generated Control while generated Shift taps X. When that tap
+// ends, the held source's Control is restored through the downstream remap to Command.
+
 {
     "000-rules": [
         [

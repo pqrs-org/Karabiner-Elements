@@ -1,3 +1,6 @@
+// Interleave a burst of A, B, and C transitions with pointing motion. Verify the
+// timestamps for consecutive keyboard releases and single pointing events.
+
 {
     "000-rules": [
         []

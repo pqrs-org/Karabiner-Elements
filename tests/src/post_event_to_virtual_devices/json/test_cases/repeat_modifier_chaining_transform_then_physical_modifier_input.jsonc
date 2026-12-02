@@ -1,3 +1,7 @@
+// Enable the Shift-to-Control transform for A's generated Shift, release A, then
+// disable the transform and press physical Shift. The new Shift press is independent of
+// the earlier remap.
+
 {
     "000-rules": [
         [

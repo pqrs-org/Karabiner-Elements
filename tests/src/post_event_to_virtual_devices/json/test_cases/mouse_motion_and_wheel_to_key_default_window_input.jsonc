@@ -1,3 +1,7 @@
+// Accumulate pointer deltas until the default 100 ms deadline, including reversals and
+// a zero report. Verify timing against keyboard markers, direction cancellation, and
+// that an unmapped direction adds no key output.
+
 {
     "000-rules": [
         // Fn xy comes first: up is plain and right adds command; optional modifiers are captured.

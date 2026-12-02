@@ -1,3 +1,6 @@
+// Map Right Option to a mouse-key speed multiplier of 0.5. A still receives Right
+// Option, and the multiplier alone produces no pointer motion when the timer runs.
+
 {
     "000-rules": [
         [

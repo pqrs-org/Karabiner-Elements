@@ -1,3 +1,7 @@
+// Use a short pointer window and a longer cooldown. Check the fixed expiry, independent
+// devices, continuation across condition changes, cleanup on disconnect, and windows
+// that emit no key and therefore do not start a cooldown.
+
 {
     "000-rules": [
         // Short sampling windows with a longer, fixed cooldown after output.

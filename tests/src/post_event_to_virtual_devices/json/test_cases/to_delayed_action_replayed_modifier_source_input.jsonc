@@ -1,3 +1,7 @@
+// Capture generated Shift from a cross-device chord and replay it for a delayed action
+// after it has been released. Ending one of its original devices cancels the timer,
+// while an unrelated disconnect leaves it pending.
+
 {
     "000-rules": [
         [

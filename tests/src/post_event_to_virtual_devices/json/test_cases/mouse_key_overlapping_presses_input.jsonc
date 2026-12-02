@@ -1,3 +1,7 @@
+// Hold two mouse keys mapped to the same horizontal movement. Unrelated cleanup and an
+// unmatched mouse-key release leave the action running at the same speed until both
+// real source presses end.
+
 {
     "000-rules": [
         [

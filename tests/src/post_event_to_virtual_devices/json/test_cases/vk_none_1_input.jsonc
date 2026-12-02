@@ -1,3 +1,6 @@
+// Use successive vk_none outputs to change the ordered modifier set for Escape. Only
+// the modifier changes reach HID, ending with the explicit Left Option held.
+
 {
     "000-rules": [
         [

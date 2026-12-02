@@ -1,3 +1,6 @@
+// Press F12 with f11_pressed unset. Only the B branch is emitted and its key remains
+// held even though a later entry in the output list was skipped.
+
 {
     "000-rules": [
         [

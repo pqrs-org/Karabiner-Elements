@@ -1,3 +1,7 @@
+// Use from.any to consume keyboard keys with Shift, consumer keys with Control, and
+// pointing buttons with Command. Under each modifier, check that the other two input
+// classes still pass through.
+
 {
     "000-rules": [
         [

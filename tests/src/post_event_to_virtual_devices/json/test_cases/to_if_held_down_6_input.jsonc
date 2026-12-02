@@ -1,3 +1,6 @@
+// Hold Shift+F3 until the output switches from F4 to F5. Check the posted modifiers
+// when Tab is pressed afterward.
+
 {
     "000-rules": [
         [

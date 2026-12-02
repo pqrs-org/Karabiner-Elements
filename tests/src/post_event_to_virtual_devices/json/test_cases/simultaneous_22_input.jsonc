@@ -1,3 +1,6 @@
+// Press U then I without mandatory Shift, leaving both held. Advancing manipulation
+// beyond the wait still posts the original keys rather than starting the chord.
+
 {
     "000-rules": [
         [

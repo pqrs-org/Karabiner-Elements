@@ -1,3 +1,6 @@
+// Ungrab device 1 while both keyboards hold A. Release device 1's unique keys and Shift
+// while device 2 keeps A and Escape held. Ungrabbing device 3 adds no HID report.
+
 {
     "000-rules": [
         []

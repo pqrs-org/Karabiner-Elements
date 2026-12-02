@@ -1,3 +1,6 @@
+// Press Tab during F1's wait. Tab cancels the held-down action before the dispatcher
+// reaches the deadline.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Replace the A+B chord's C with Q when D is pressed. With key_up_when set to all, Q
+// stays held after D and A are released and clears on B's release.
+
 {
     "000-rules": [
         [

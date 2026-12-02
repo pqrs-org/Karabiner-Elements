@@ -1,3 +1,6 @@
+// Start an upward-motion window while A generates Shift+1, then release A before the
+// deadline. The F5 tap must not replay the previously captured Shift.
+
 {
     "000-rules": [
         [

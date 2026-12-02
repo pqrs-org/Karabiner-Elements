@@ -1,3 +1,7 @@
+// Tap Spacebar for a space, then hold it past the threshold and type A and B with lazy
+// Shift. Release it and verify that C is unmodified and a fresh tap yields a space
+// again.
+
 {
     "000-rules": [
         [

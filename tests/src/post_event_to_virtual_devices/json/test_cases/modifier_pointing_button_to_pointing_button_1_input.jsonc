@@ -1,3 +1,6 @@
+// Replace Control+button12 with button13 for a drag. Suppress Control for the pointing
+// output and post button13 up when button12 is released.
+
 {
     "000-rules": [
         [

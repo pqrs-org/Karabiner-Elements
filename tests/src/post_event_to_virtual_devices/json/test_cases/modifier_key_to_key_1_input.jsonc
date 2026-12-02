@@ -1,3 +1,6 @@
+// Map Left Shift+F5 to Spacebar. Verify the suppression of Shift for the replacement
+// and how a Tab tap interleaves while F5 stays held.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Generate Control with both Shift keys. The Right Shift rule taps X, but ending that
+// suppression leaves Control suppressed by the Left Shift-to-Option rule.
+
 {
     "000-rules": [
         [

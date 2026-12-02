@@ -1,3 +1,6 @@
+// Pass Shift through two identity remaps. Suppress it for Shift+X, restore it for Z,
+// and track the two devices independently when both hold Shift.
+
 {
     "000-rules": [
         [

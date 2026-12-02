@@ -1,3 +1,6 @@
+// Hold Fn across two Up Arrow taps. Both become Page Up while a single generated Fn
+// state covers the output.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Release the mandatory Right Control before the trigger Right Option. Its release must
+// survive suppression so that the following Tab is unmodified.
+
 {
     "000-rules": [
         [

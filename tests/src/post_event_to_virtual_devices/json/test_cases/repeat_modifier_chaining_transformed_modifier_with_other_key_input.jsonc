@@ -1,3 +1,6 @@
+// Transform A's generated Shift to Control so 1 matches as Control+1. Press F while A
+// is held and verify that F matches the plain branch and emits F2.
+
 {
     "000-rules": [
         [

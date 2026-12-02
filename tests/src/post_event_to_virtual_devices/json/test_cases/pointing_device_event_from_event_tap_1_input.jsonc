@@ -1,3 +1,6 @@
+// Send a CGEventTap button press after releasing the Up Arrow mapped from Control+P. It
+// synchronizes restored Control without adding a virtual click.
+
 {
     "000-rules": [
         [

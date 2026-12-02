@@ -1,3 +1,6 @@
+// Send stop_keyboard_repeat twice while A is held, then release A physically. The
+// virtual keyboard posts the release once.
+
 {
     "000-rules": [
         []

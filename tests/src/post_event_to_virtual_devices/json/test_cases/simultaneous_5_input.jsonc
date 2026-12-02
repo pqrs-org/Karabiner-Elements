@@ -1,3 +1,6 @@
+// Match A+S once, then release and re-press S while A remains physically held. The new
+// S press is handled independently and does not reuse A to fire the chord again.
+
 {
     "000-rules": [
         [

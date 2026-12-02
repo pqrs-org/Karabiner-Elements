@@ -1,3 +1,6 @@
+// Verify the report spacing around Shift transitions with Escape presses and releases
+// at identical input timestamps while Tab remains held.
+
 {
     "000-rules": [
         []

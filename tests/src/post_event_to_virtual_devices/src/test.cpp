@@ -1,4 +1,3 @@
-#include "../../share/json_helper.hpp"
 #include "../../share/manipulator_helper.hpp"
 #include "caps_lock_led_override_manager.hpp"
 #include "dispatcher_utility.hpp"
@@ -17,7 +16,8 @@ int main() {
   "actual examples"_test = [] {
     auto helper = std::make_unique<krbn::unit_testing::manipulator_helper>();
 
-    helper->run_tests(krbn::unit_testing::json_helper::load_jsonc("json/tests.json"));
+    helper->run_tests("json/test_cases",
+                      krbn::unit_testing::manipulator_helper::result_type::virtual_device_reports);
 
     helper = nullptr;
   };

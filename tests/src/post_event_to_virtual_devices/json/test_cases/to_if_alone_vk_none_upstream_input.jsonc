@@ -1,3 +1,6 @@
+// Consume F4 in an upstream manager during a downstream Right Control hold. The
+// resulting vk_none preserves the downstream solo Escape action.
+
 {
     "000-rules": [
         [

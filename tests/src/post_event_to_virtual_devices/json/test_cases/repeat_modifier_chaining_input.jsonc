@@ -1,3 +1,6 @@
+// Map A to Shift+1, then use the generated Shift as a mandatory modifier in the next
+// stage so the same press produces B.
+
 {
     "000-rules": [
         [

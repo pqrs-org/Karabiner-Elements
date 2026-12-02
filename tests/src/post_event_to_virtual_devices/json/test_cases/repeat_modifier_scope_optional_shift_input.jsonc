@@ -1,3 +1,6 @@
+// Carry generated Shift from 1 into the downstream held 2 as an optional modifier.
+// Release that Shift for B even though 1 remains held.
+
 {
     "000-rules": [
         [

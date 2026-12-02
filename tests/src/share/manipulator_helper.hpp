@@ -8,9 +8,15 @@
 #include "manipulator/manipulator_manager.hpp"
 #include "manipulator/manipulator_managers_connector.hpp"
 #include "manipulator/manipulators/post_event_to_virtual_devices/post_event_to_virtual_devices.hpp"
+#include <algorithm>
 #include <boost/ut.hpp>
+#include <filesystem>
+#include <fstream>
+#include <nod/nod.hpp>
 #include <pqrs/json.hpp>
 #include <pqrs/thread_wait.hpp>
+#include <stdexcept>
+#include <string_view>
 
 namespace krbn::unit_testing {
 using namespace boost::ut;
@@ -34,19 +40,45 @@ public:
     });
   }
 
-  void run_tests(const nlohmann::json& json,
+  enum class result_type {
+    event_queue,
+    virtual_device_reports,
+  };
+
+  void run_tests(const std::filesystem::path& test_cases_directory,
+                 result_type expected_result_type,
                  bool overwrite_expected_results = false) {
     logger::get_logger()->info("krbn::unit_testing::manipulator_helper::run_tests");
 
-    for (const auto& test : json) {
-      logger::get_logger()->info("{0}", test["description"].get<std::string>());
+    constexpr std::string_view input_suffix = "_input.jsonc";
+    std::vector<std::filesystem::path> input_paths;
+    for (const auto& entry : std::filesystem::directory_iterator(test_cases_directory)) {
+      if (entry.is_regular_file() && entry.path().filename().string().ends_with(input_suffix)) {
+        input_paths.push_back(entry.path());
+      }
+    }
+    if (input_paths.empty()) {
+      throw std::runtime_error("No test inputs in " + test_cases_directory.string());
+    }
+    std::sort(input_paths.begin(), input_paths.end());
 
-      std::ifstream input_stream(test["input_event_queue"].get<std::string>());
-      expect(static_cast<bool>(input_stream));
+    for (const auto& input_path : input_paths) {
+      logger::get_logger()->info("{}", input_path.string());
+
+      auto result_path = input_path;
+      auto filename = input_path.filename().string();
+      filename.replace(filename.size() - input_suffix.size(), input_suffix.size(), "_result.json");
+      result_path.replace_filename(filename);
+
+      std::ifstream input_stream(input_path);
+      if (!input_stream) {
+        throw std::runtime_error("Could not read " + input_path.string());
+      }
       const auto input = json_utility::parse_jsonc(input_stream);
       const auto& rule_stages = input.at("000-rules").get_ref<const nlohmann::json::array_t&>();
       const auto& input_events = input.at("001-events").get_ref<const nlohmann::json::array_t&>();
 
+      now_ = absolute_time_point(0);
       pseudo_time_source_->set_now(pqrs::dispatcher::time_point(std::chrono::milliseconds(0)));
 
       auto core_configuration = std::make_shared<krbn::core_configuration::core_configuration>();
@@ -142,7 +174,7 @@ public:
         }
       }
 
-      if (pqrs::json::find<std::string>(test, "expected_post_event_to_virtual_devices_queue")) {
+      if (expected_result_type == result_type::virtual_device_reports) {
         post_event_to_virtual_devices_manipulator =
             std::make_shared<krbn::manipulator::manipulators::post_event_to_virtual_devices::post_event_to_virtual_devices>(
                 std::weak_ptr<krbn::console_user_server_peer>(),
@@ -162,7 +194,7 @@ public:
 
       // Run manipulators
 
-      auto input_event_arrived_connection = krbn_notification_center::get_instance().input_event_arrived.connect([this, core_configuration, connector] {
+      nod::scoped_connection input_event_arrived_connection = krbn_notification_center::get_instance().input_event_arrived.connect([this, core_configuration, connector] {
         connector->manipulate(now_,
                               core_configuration);
       });
@@ -275,38 +307,29 @@ public:
 
       // Test the result
 
-      if (auto s = pqrs::json::find<std::string>(test, "expected_event_queue")) {
-        if (overwrite_expected_results) {
-          std::ofstream ofs(*s);
-          expect(static_cast<bool>(ofs));
-          ofs << nlohmann::json(event_queues->back()->get_entries()).dump(4) << std::endl;
-        }
-
-        std::ifstream ifs(*s);
-        expect(static_cast<bool>(ifs));
-        auto expected = json_utility::parse_jsonc(ifs);
-
-        expect(event_queues->front()->get_entries().empty());
-        expect(nlohmann::json(event_queues->back()->get_entries()).dump() == expected.dump());
-
-      } else if (auto s = pqrs::json::find<std::string>(test, "expected_post_event_to_virtual_devices_queue")) {
-        if (overwrite_expected_results) {
-          std::ofstream ofs(*s);
-          expect(static_cast<bool>(ofs));
-          ofs << nlohmann::json(post_event_to_virtual_devices_manipulator->get_queue().get_events()).dump(4) << std::endl;
-        }
-
-        std::ifstream ifs(*s);
-        expect(static_cast<bool>(ifs));
-        auto expected = json_utility::parse_jsonc(ifs);
-
-        expect(post_event_to_virtual_devices_manipulator.get());
-        expect(nlohmann::json(post_event_to_virtual_devices_manipulator->get_queue().get_events()).dump() == expected.dump());
-
+      nlohmann::json actual;
+      if (post_event_to_virtual_devices_manipulator) {
+        actual = post_event_to_virtual_devices_manipulator->get_queue().get_events();
       } else {
-        logger::get_logger()->error("There are not expected results.");
-        expect(false);
+        expect(event_queues->front()->get_entries().empty()) << input_path.string();
+        actual = event_queues->back()->get_entries();
       }
+
+      if (overwrite_expected_results) {
+        std::ofstream ofs(result_path);
+        ofs << actual.dump(4) << '\n';
+        ofs.close();
+        if (!ofs) {
+          throw std::runtime_error("Could not write " + result_path.string());
+        }
+      }
+
+      std::ifstream ifs(result_path);
+      if (!ifs) {
+        throw std::runtime_error("Could not read " + result_path.string());
+      }
+      const auto expected = json_utility::parse_jsonc(ifs);
+      expect(actual.dump() == expected.dump()) << result_path.string();
 
       input_event_arrived_connection.disconnect();
 

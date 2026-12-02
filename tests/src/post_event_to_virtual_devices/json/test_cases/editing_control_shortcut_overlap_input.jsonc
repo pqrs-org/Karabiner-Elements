@@ -1,3 +1,7 @@
+// Start Option+Backspace with Control+W and overlap it with Control+F mapped to Right
+// Arrow. Releasing W and then Control lets later F presses use Control and then type
+// plain F.
+
 {
     "000-rules": [
         [

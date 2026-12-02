@@ -1,3 +1,6 @@
+// Have generated Control participate in the Shift-to-Option match. A later
+// Control-to-Command rule must respect that suppression while the remapped 1 is held.
+
 {
     "000-rules": [
         [

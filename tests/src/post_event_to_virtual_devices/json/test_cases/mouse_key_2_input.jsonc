@@ -1,3 +1,6 @@
+// Keep Right Shift+D held while pressing Spacebar. Spacebar posts with Right Shift
+// restored, and the mouse key continues issuing motion on the timer.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Enter the vi-mode variable with S then J, allowing a second J tap to emit Down Arrow
+// while S remains held. Releasing S clears the mode so the last J passes through.
+
 {
     "000-rules": [
         [

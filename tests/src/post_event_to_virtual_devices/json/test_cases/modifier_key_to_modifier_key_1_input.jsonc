@@ -1,3 +1,6 @@
+// Replace Right Option+F7 with Right Command+Spacebar. Compare Tab during the
+// replacement with Tab after F7 is released and Right Option is still held.
+
 {
     "000-rules": [
         [

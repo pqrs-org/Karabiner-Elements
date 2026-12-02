@@ -1,3 +1,6 @@
+// Press U then I without mandatory Shift and release U first. The strict Shift chord
+// does not match and the original key transitions pass through.
+
 {
     "000-rules": [
         [

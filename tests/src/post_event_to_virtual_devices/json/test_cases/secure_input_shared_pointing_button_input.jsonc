@@ -1,3 +1,7 @@
+// Start Secure Event Input while a CGEventTap remap and a physical drag both hold
+// button1, in both press orders. Also check overlapping remaps to button1 and cleanup
+// when CGEventTap is the sole owner.
+
 {
     "000-rules": [
         [

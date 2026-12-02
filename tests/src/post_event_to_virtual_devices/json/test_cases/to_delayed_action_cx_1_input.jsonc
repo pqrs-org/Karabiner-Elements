@@ -1,3 +1,6 @@
+// Use Control+X to set the C-x prefix. The first Control+F emits Command+O, and
+// cancellation clears the prefix so the next Control+F takes its normal path.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Batch F2 before F1 at the same timestamp. The generated Shift still posts before the
+// generated F2.
+
 {
     "000-rules": [
         [

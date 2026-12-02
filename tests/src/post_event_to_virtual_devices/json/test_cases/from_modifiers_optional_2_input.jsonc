@@ -1,3 +1,6 @@
+// Press Control+Option+P with a rule that allows optional Shift. The extra Option
+// prevents the Control+P remap.
+
 {
     "000-rules": [
         [

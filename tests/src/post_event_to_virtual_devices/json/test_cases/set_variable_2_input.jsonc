@@ -1,3 +1,6 @@
+// Set flag_b on B down and clear it through key_up_value. Tab becomes Spacebar only
+// while B is held.
+
 {
     "000-rules": [
         [

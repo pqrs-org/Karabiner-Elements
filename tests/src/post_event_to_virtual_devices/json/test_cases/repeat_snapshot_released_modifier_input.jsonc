@@ -1,3 +1,6 @@
+// Schedule F4 downstream from Shift+1. Release A before the timer fires so the delayed
+// output posts without the Shift from the captured snapshot.
+
 {
     "000-rules": [
         [

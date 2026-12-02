@@ -1,3 +1,7 @@
+// Require Fn for a pointer rule with an empty to. Pointer motion passes before Fn is
+// held; during the Fn window it is consumed without key output while wheel components
+// still pass through.
+
 {
     "000-rules": [
         // With Fn, consume pointer motion and preserve wheel values.

@@ -1,3 +1,6 @@
+// Disconnect A's device before B arrives from a different keyboard. The disconnected A
+// can no longer complete the A+B-to-C chord.
+
 {
     "000-rules": [
         [

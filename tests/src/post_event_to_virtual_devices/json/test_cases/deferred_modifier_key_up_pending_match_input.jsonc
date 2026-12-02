@@ -1,3 +1,7 @@
+// Queue A's generated Shift behind an unresolved X+Y match. V's delayed tap runs while
+// the queue waits. When processing resumes, Shift's deferred release still unwinds the
+// downstream Q press.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Map F3 to Command+Spacebar and press Tab during the second hold. Verify that Tab
+// interrupts the generated Command state and the independent Tab release.
+
 {
     "000-rules": [
         [

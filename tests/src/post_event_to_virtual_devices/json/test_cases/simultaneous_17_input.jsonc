@@ -1,3 +1,6 @@
+// Match Z+C with an immediate 2 and a solo 3. Releasing the chord without another key
+// sends the 3 tap after 2 is released.
+
 {
     "000-rules": [
         [

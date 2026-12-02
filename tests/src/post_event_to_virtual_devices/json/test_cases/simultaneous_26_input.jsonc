@@ -1,3 +1,6 @@
+// Press 3, then 1, then 4 with detect_key_down_uninterruptedly enabled. The 3+4 chord
+// can look past the intervening key down and produces 5 before 1 posts.
+
 {
     "000-rules": [
         [

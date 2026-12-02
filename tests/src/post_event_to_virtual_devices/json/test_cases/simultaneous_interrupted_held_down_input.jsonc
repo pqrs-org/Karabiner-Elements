@@ -1,3 +1,6 @@
+// Start the held-down timer for simultaneous A+B, then interrupt B with either a device
+// disconnect or Secure Event Input. X never fires even though A remains held.
+
 {
     "000-rules": [
         [

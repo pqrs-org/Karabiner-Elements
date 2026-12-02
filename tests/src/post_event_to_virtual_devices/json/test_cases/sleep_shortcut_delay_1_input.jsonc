@@ -1,3 +1,6 @@
+// Check the default hold time for the macOS sleep shortcuts Command+Option+Power and
+// Command+Option+Eject in the posted reports.
+
 {
     "000-rules": [
         []

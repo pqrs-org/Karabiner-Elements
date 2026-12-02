@@ -1,3 +1,6 @@
+// Press F5 during Shift+1. Its variable action consumes the press, leaving the repeat
+// modifier active for 1.
+
 {
     "000-rules": [
         [

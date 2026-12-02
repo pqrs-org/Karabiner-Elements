@@ -1,3 +1,7 @@
+// Generate Control from a cross-device A+B match, temporarily suppress it, and restore
+// it to start a delayed action. An unrelated disconnect leaves it pending, but
+// disconnecting B's device cancels it after key up.
+
 {
     "000-rules": [
         [

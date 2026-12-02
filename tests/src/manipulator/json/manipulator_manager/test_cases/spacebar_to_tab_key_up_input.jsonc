@@ -1,3 +1,6 @@
+// Pass through an unmatched Spacebar release when there was no press to start the Tab
+// remap.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Feed a lazy Control press followed by P. The lazy modifier is visible to the
+// Control+P match and is synchronized as needed for the HID output.
+
 {
     "000-rules": [
         [

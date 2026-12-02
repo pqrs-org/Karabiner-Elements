@@ -1,3 +1,7 @@
+// Calculate flag_c from flag_a on C down, then release A. Tab produces 1 from the
+// stored value. Releasing C reevaluates flag_c through key_up_expression and Tab
+// produces 2.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,5 @@
+// Send stop_keyboard_repeat while only Left Shift is held. The modifier stays pressed.
+
 {
     "000-rules": [
         []

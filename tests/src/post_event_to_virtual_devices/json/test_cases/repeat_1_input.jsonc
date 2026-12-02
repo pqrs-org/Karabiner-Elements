@@ -1,3 +1,6 @@
+// Press F1 mapped to F2 without a repeat setting. Only F2 down is posted, allowing the
+// host to repeat the held key.
+
 {
     "000-rules": [
         [

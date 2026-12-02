@@ -1,3 +1,6 @@
+// Press physical Shift before 1 generates Shift too. The downstream mandatory match
+// suppresses both for 2, and the physical Shift is available again for B.
+
 {
     "000-rules": [
         [

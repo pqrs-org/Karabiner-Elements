@@ -1,3 +1,6 @@
+// Press F1 on two keyboards and release the older press before the deadline. The newer
+// hold still produces F2 and its own release clears it.
+
 {
     "000-rules": [
         [

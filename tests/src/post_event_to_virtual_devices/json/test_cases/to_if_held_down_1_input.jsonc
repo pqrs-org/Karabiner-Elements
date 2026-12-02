@@ -1,3 +1,6 @@
+// Release F1 before its held-down deadline and advance the dispatcher. No F2 report is
+// posted.
+
 {
     "000-rules": [
         [

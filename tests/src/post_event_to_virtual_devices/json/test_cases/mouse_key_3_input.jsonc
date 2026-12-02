@@ -1,3 +1,6 @@
+// Release D after its initial mouse-key movement. The following CGEventTap click and
+// timer advance add no further motion, and Right Shift is restored.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Hold Shift+1 through A, then tap C to trigger F2 on release. The deferred F2 output
+// clears repeat Shift before posting.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,7 @@
+// Press B during A's hold to generate Shift+C for A's replacement and plain C from B
+// itself. The second C uses the unmodified downstream rule even though both outputs
+// share the same original event.
+
 {
     "000-rules": [
         [

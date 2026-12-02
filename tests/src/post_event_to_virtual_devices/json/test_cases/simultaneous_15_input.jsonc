@@ -1,3 +1,6 @@
+// Move the pointer between the second and third button presses. The motion still allows
+// the chord to match and posts with button4 held.
+
 {
     "000-rules": [
         [

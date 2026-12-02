@@ -1,3 +1,6 @@
+// Press S before A within the same window. The unordered match still produces D and F,
+// with F released when A is released.
+
 {
     "000-rules": [
         [

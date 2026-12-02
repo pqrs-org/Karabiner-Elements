@@ -1,3 +1,5 @@
+// Match K then J with strict press order. The reversed rule emits 2.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Tap F9 with Caps Lock off, then turn Caps Lock on through LED feedback. Verify that
+// F9 maps to F10 while Caps Lock is on, including after an all-released event.
+
 {
     "000-rules": [
         [

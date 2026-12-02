@@ -1,3 +1,7 @@
+// Choose the arrow from the accumulated pointer vector after reversing part of each
+// movement. Check dominant axes, ties resolved horizontally, and large positive and
+// negative totals.
+
 {
     "000-rules": [
         [

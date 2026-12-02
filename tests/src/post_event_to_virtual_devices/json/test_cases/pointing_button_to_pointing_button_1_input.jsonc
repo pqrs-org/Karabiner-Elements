@@ -1,3 +1,6 @@
+// Remap HID button10 to button11 and move the pointer while it is held. CGEventTap
+// button3 and motion notifications add no virtual pointing reports.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Use Shift+Control+F for shifted Right Arrow. Release Shift while keeping lazy
+// Control, then verify two plain Right Arrow actions.
+
 {
     "000-rules": [
         [

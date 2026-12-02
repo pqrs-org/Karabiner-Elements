@@ -1,3 +1,7 @@
+// Keep C held by A after B's device disconnects. C can no longer complete the pending
+// downstream simultaneous match with X, and the disconnect also terminates an upstream
+// wait.
+
 {
     "000-rules": [
         [

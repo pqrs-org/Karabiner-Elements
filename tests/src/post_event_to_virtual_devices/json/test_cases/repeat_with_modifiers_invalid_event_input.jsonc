@@ -1,3 +1,6 @@
+// Inject an invalid B press during Shift+1. It is skipped and Shift stays active for
+// the held 1 until A is released.
+
 {
     "000-rules": [
         [

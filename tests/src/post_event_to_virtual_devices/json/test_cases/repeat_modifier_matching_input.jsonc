@@ -1,3 +1,7 @@
+// Keep the Command+Right Arrow from Control+E held and press Control+F. F matches the
+// Control-only rule, and the shared Right Arrow is released only after both source
+// presses end.
+
 {
     "000-rules": [
         [

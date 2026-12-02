@@ -1,3 +1,6 @@
+// Set flag_a on A down and clear it with to_after_key_up. Tab becomes Escape only while
+// A is held.
+
 {
     "000-rules": [
         [

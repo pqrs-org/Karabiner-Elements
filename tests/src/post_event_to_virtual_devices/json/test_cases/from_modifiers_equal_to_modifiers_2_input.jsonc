@@ -1,3 +1,6 @@
+// Release physical Fn before releasing the second Up Arrow. The Fn+Page Up replacement
+// still unwinds when Up Arrow is released.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Swap pointer axes and flip the vertical wheel while A holds Shift+1. The transformed
+// motion posts without clearing Shift for the repeating key.
+
 {
     "000-rules": [
         [

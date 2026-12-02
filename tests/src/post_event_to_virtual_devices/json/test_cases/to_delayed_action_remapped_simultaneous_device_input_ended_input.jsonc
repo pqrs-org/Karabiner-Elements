@@ -1,3 +1,7 @@
+// Chain a simultaneous press through remaps before scheduling a delayed action. Ending
+// either contributing source cancels the action even after the source keys were
+// released.
+
 {
     "000-rules": [
         [

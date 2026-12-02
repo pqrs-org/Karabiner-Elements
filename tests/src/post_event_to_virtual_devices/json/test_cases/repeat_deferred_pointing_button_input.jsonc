@@ -1,3 +1,6 @@
+// Press a physical pointing button while A holds Shift+1. The click synchronizes the
+// release of the generated repeat Shift before the button report.
+
 {
     "000-rules": [
         [

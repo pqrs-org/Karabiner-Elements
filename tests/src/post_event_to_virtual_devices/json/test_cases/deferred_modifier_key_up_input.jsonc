@@ -1,3 +1,6 @@
+// Map A to Shift+B, then remap generated Shift to Q and B to C in separate stages.
+// Releasing A must release both Q and C.
+
 {
     "000-rules": [
         [

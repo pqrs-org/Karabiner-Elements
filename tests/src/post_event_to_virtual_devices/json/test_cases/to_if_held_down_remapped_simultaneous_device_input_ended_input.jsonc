@@ -1,3 +1,7 @@
+// Start the held-down action for C generated from simultaneous A and B. End a source
+// via disconnection or Secure Event Input to cancel it, and verify that unrelated
+// device transitions leave it pending.
+
 {
     "000-rules": [
         [

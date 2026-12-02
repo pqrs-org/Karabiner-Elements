@@ -1,3 +1,6 @@
+// Press F1 while Right Control is held, then repeat the Control hold with only F1's
+// release. The remapped F2 press cancels Escape, while its release does not.
+
 {
     "000-rules": [
         [

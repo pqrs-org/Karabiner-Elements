@@ -1,3 +1,6 @@
+// Invalidate the rules while a remapped Tab is held. Release that Tab on the original
+// Spacebar release and pass the next Spacebar press through.
+
 {
     "000-rules": [
         [

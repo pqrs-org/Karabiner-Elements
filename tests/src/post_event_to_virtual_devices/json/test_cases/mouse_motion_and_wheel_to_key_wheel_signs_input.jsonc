@@ -1,3 +1,7 @@
+// Accumulate signed deltas on both wheel axes. Reversing direction subtracts from the
+// total, including full cancellation, and both signs on each axis select the
+// corresponding arrows.
+
 {
     "000-rules": [
         // Fn xy comes first: up is plain and right adds command; optional modifiers are captured.

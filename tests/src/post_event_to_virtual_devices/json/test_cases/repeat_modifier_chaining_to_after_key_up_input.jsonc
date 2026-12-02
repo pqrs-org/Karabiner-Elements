@@ -1,3 +1,6 @@
+// Match the generated Shift on 1 in a downstream rule with only to_after_key_up.
+// Releasing A still produces the F2 tap from that rule.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Interleave keyboard presses on two devices, including overlapping A presses. The
+// virtual report lists A once alongside the other held keys.
+
 {
     "000-rules": [
         []

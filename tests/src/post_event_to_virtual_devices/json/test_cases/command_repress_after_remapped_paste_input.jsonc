@@ -1,3 +1,7 @@
+// Hold the V from a remapped Command+Shift+V, release both source modifiers, and
+// re-press Command for Copy. The fresh Command survives release of the remapped V and
+// clears before the final plain V.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,7 @@
+// Queue the matching-only Caps Lock assigned to B behind a simultaneous wait. Run V's
+// delay while waiting, then verify that B still matches with Caps Lock and that the
+// deferred release posts no lock toggle.
+
 {
     "000-rules": [
         [

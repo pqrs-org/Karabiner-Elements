@@ -1,3 +1,6 @@
+// Map Left Command to Fn+Right Option and tap Tab during the second hold. Both
+// generated modifiers stay active until Command is released.
+
 {
     "000-rules": [
         [

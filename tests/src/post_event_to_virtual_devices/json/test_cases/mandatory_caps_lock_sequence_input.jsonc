@@ -1,3 +1,7 @@
+// Consume mandatory Caps Lock for A and reapply it only to B, so the downstream rules
+// match B with Caps Lock and C without it. The lock state still applies to the next F
+// press.
+
 {
     "000-rules": [
         [

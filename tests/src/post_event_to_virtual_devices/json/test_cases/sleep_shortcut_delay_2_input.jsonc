@@ -1,3 +1,6 @@
+// Set the sleep shortcut delay to zero and verify normal report spacing for
+// Command+Option+Power.
+
 {
     "000-rules": [
         []

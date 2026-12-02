@@ -1,3 +1,6 @@
+// Press button1 and send an all-released event in place of its explicit key_up. Verify
+// that the virtual button is released.
+
 {
     "000-rules": [
         []

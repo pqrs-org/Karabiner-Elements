@@ -1,3 +1,6 @@
+// Remap both C presses from ordinary B and A's replacement to D in a downstream stage.
+// Test both release orders to verify that D stays held until both sources finish.
+
 {
     "000-rules": [
         [

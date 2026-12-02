@@ -1,3 +1,6 @@
+// Use Right Command+Right Option as F5. Tap Tab while F5 is held and again after
+// releasing Right Option to verify that Right Command is restored.
+
 {
     "000-rules": [
         [

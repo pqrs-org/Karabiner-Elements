@@ -1,3 +1,6 @@
+// Change the variable guarding the left-motion output after opening each window. The
+// variable value at the deadline decides whether the arrow is emitted.
+
 {
     "000-rules": [
         // Fn xy comes first: up is plain and right adds command; optional modifiers are captured.

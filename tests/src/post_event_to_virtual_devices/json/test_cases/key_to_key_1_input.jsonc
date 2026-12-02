@@ -1,3 +1,5 @@
+// Remap F1 to F2 and verify that both transitions are posted for F2.
+
 {
     "000-rules": [
         [

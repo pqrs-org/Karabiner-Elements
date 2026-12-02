@@ -1,3 +1,6 @@
+// Follow a shifted downstream 2 tap with vk_none. The consumed output does not keep
+// Shift active for B.
+
 {
     "000-rules": [
         [

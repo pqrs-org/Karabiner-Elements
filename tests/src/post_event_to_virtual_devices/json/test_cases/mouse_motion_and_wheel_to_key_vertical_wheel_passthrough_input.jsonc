@@ -1,3 +1,7 @@
+// Convert only the vertical component of a report with pointer motion and horizontal
+// scroll. The untouched components post immediately and the vertical delta emits its
+// mapped key at the deadline.
+
 {
     "000-rules": [
         // With Fn, consume pointer motion and preserve wheel values.

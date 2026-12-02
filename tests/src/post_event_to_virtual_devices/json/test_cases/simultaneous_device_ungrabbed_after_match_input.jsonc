@@ -1,3 +1,7 @@
+// Compare normal release of a cross-device A+B chord with disconnecting B's device. The
+// disconnect releases downstream W without firing its two key-up actions. With
+// key_up_when set to all, W waits for the surviving source.
+
 {
     "000-rules": [
         [

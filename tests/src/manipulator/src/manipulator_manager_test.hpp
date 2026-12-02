@@ -15,7 +15,8 @@ void run_manipulator_manager_test() {
 
   "manipulator.manipulator_manager"_test = [] {
     auto helper = std::make_unique<krbn::unit_testing::manipulator_helper>();
-    helper->run_tests(krbn::unit_testing::json_helper::load_jsonc("json/manipulator_manager/tests.json"));
+    helper->run_tests("json/manipulator_manager/test_cases",
+                      krbn::unit_testing::manipulator_helper::result_type::event_queue);
 
     helper = nullptr;
   };

@@ -1,3 +1,6 @@
+// Release Command+F12 before advancing the dispatcher to the deadline. Only the
+// immediate A transitions are posted in this fixture.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,5 @@
+// Release device 2's remapped Escape normally after device 1 has been ungrabbed.
+
 {
     "000-rules": [
         [

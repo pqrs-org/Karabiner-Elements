@@ -1,3 +1,6 @@
+// Start a shared wheel window from either axis. Evaluate horizontal and vertical
+// thresholds independently at its deadline, then reset both totals for the next window.
+
 {
     "000-rules": [
         // Fn xy comes first: up is plain and right adds command; optional modifiers are captured.

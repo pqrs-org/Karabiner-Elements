@@ -1,3 +1,7 @@
+// Suppress and restore Shift after replaying it from a cross-device snapshot. The
+// delayed action still recognizes both original sources and is canceled only when one
+// of them disconnects.
+
 {
     "000-rules": [
         [

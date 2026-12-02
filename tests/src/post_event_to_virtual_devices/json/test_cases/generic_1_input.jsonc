@@ -1,3 +1,6 @@
+// Post unmodified keyboard input from two devices alongside a button click and motion.
+// Include motion with the button held and after release.
+
 {
     "000-rules": [
         []

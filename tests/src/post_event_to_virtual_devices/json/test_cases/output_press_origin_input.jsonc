@@ -1,3 +1,6 @@
+// Carry generated Shift through a C-to-button1 remap and a D-to-Left Option remap. The
+// final stage still matches Shift for both transformed inputs and emits E and G.
+
 {
     "000-rules": [
         [

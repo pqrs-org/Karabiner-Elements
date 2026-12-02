@@ -1,3 +1,6 @@
+// Map Control+U to Control+Shift+A followed by Backspace. Verify tap order and the last
+// key's lifetime when Tab is interleaved and Control is released first.
+
 {
     "000-rules": [
         [

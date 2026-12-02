@@ -1,3 +1,6 @@
+// Use generated Shift to match the downstream 1-to-2 rule. Mandatory Shift is consumed
+// for 2 and remains cleared when Control and B arrive during the hold.
+
 {
     "000-rules": [
         [

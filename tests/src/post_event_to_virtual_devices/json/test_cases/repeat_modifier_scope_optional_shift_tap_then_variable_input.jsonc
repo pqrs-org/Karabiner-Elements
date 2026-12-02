@@ -1,3 +1,6 @@
+// Follow a shifted downstream 2 tap with set_variable. The variable action leaves the
+// tap's Shift cleared for the later B.
+
 {
     "000-rules": [
         [

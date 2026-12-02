@@ -1,3 +1,6 @@
+// Turn Caps Lock on and map F11 to Left Option+F12 with Caps Lock in to.modifiers.
+// Verify that the output preserves the existing lock state for the following Tab.
+
 {
     "000-rules": [
         [

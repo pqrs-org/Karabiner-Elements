@@ -1,3 +1,6 @@
+// Hold Left Shift on two keyboards and release only the first. The virtual keyboard
+// keeps Shift pressed for the second keyboard.
+
 {
     "000-rules": [
         []

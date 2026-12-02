@@ -1,3 +1,5 @@
+// Tap F5 alone. The solo F7 is marked halt and suppresses the after-release F6.
+
 {
     "000-rules": [
         [

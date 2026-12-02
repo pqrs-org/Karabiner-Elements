@@ -1,3 +1,6 @@
+// Press P while Control is suppressed for the button13 drag. Verify the keyboard report
+// with Control restored while button13 remains held.
+
 {
     "000-rules": [
         [

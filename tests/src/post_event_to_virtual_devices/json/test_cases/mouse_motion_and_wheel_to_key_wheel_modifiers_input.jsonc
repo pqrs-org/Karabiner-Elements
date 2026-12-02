@@ -1,3 +1,7 @@
+// Start a shared wheel window without modifiers, then press Shift before sending the
+// other axis. Both outputs use the first report's snapshot. The next window captures
+// Shift even if it is released before output.
+
 {
     "000-rules": [
         // Fn xy comes first: up is plain and right adds command; optional modifiers are captured.

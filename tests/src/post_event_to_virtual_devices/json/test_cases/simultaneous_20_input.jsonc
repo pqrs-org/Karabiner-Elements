@@ -1,3 +1,6 @@
+// Hold Left Shift, press U then I, and release I then U. The strict orders match,
+// sending 1, then 2 on the first release and 3 on completion of the chord.
+
 {
     "000-rules": [
         [

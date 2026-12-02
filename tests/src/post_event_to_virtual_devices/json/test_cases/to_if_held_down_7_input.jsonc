@@ -1,3 +1,7 @@
+// Map Shift+F4 to Right Shift initially and Right Control after the threshold. Compare
+// a Tab interruption with a long hold, then check that Left Shift is restored for the
+// last Tab.
+
 {
     "000-rules": [
         [

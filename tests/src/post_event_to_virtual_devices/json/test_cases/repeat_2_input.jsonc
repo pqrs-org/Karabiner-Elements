@@ -1,3 +1,6 @@
+// Press F3 mapped to F4 with repeat disabled. F4 posts an immediate press and release
+// while the source stays held.
+
 {
     "000-rules": [
         [

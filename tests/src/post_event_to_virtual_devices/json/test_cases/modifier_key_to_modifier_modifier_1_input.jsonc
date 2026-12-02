@@ -1,3 +1,6 @@
+// Replace Right Option+F8 with Right Command+Right Control. Tap Tab during the
+// replacement and after F8 is released to verify the modifier switch.
+
 {
     "000-rules": [
         [

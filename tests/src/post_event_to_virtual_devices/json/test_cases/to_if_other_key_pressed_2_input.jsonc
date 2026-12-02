@@ -1,3 +1,7 @@
+// Hold Right Shift on one device and trigger its Command replacement with Tab from
+// another. The second device's all-released notifications must preserve the modifier
+// owned by the first.
+
 {
     "000-rules": [
         [

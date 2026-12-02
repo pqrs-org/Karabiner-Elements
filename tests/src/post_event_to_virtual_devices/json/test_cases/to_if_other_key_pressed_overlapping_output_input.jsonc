@@ -1,3 +1,6 @@
+// Let B produce C both as ordinary output and as A's replacement. Test both release
+// orders so C stays held until its last owner releases it.
+
 {
     "000-rules": [
         [

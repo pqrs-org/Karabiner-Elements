@@ -1,3 +1,6 @@
+// Hold F2 to enable a shifted from_event override. Plain A still maps to 1, while
+// Shift+A is replayed as Left Option+A.
+
 {
     "000-rules": [
         [

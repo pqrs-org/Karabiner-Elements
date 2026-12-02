@@ -1,3 +1,6 @@
+// Press A on device 1 and trigger its replacement with the shifted B generated on
+// device 2. The replacement C inherits Shift for the downstream match that emits D.
+
 {
     "000-rules": [
         [

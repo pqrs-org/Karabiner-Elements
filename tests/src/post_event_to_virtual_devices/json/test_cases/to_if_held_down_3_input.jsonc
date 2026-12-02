@@ -1,3 +1,6 @@
+// Keep F1 held past the deadline. The held-down action posts F2 down, which stays held
+// at the end of the fixture.
+
 {
     "000-rules": [
         [

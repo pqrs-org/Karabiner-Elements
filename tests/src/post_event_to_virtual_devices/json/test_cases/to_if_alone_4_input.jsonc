@@ -1,3 +1,5 @@
+// With an empty to list, a solo F2 tap posts only the F3 tap from to_if_alone.
+
 {
     "000-rules": [
         [

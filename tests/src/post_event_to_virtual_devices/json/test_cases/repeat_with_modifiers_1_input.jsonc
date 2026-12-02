@@ -1,3 +1,6 @@
+// Press A mapped to Shift+1. Both Shift and 1 remain active at the end of the fixture
+// for host key repeat.
+
 {
     "000-rules": [
         [

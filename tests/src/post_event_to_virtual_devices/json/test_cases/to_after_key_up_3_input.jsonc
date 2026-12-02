@@ -1,3 +1,6 @@
+// Tap Spacebar while its main mapping posts Shift. On release, Shift clears first, then
+// the solo Spacebar tap precedes the after-release Tab tap.
+
 {
     "000-rules": [
         [

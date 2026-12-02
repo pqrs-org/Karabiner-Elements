@@ -1,3 +1,6 @@
+// Mark S's transitions invalid while processing a queued A+S sequence. The invalid key
+// cannot complete the chord and does not post by itself.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Generate Shift from CGEventTap A and start a separate B+C wait from a HID key. Secure
+// Event Input must release the fallback Shift without waiting for the chord timeout.
+
 {
     "000-rules": [
         [

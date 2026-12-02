@@ -1,3 +1,6 @@
+// Remap HID button11 to Command+button12 and drag. Verify that the generated modifier
+// and button reports are posted around the HID motion.
+
 {
     "000-rules": [
         [

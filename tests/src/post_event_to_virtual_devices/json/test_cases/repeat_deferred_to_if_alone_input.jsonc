@@ -1,3 +1,6 @@
+// Hold Shift+1 through A, then tap B for a solo F1. Clear repeat Shift before posting
+// the F1 tap.
+
 {
     "000-rules": [
         [

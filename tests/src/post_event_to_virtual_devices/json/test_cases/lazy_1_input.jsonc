@@ -1,3 +1,6 @@
+// Use F1 as lazy Shift for the Shift+F3 rule. F3 can match before Shift reaches HID,
+// while an isolated F1 tap posts no Shift report.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Batch F1 then F2 at different timestamps with reordering enabled. The generated F2
+// posts before the later Shift.
+
 {
     "000-rules": [
         [

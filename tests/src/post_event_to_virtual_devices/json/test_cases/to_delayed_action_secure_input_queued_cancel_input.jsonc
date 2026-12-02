@@ -1,3 +1,6 @@
+// Queue B before the Secure Event Input notification behind a simultaneous wait. B can
+// still run A's canceled branch when the queue resumes.
+
 {
     "000-rules": [
         [

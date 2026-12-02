@@ -1,3 +1,6 @@
+// Map 1+2 to Control with key_up_when set to all. Spacebar is modified after 1 is
+// released, and becomes plain after the remaining 2 is released.
+
 {
     "000-rules": [
         [

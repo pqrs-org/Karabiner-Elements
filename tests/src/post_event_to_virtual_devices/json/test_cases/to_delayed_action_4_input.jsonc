@@ -1,3 +1,6 @@
+// Cancel the Command+F12 delayed action with button1 from an ignored device. The click
+// still selects the D and Shift+E cancellation sequence.
+
 {
     "000-rules": [
         [

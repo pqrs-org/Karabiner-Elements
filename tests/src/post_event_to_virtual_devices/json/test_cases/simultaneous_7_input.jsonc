@@ -1,3 +1,6 @@
+// Press Q before Left Shift, then W. The mandatory modifier was absent when the match
+// started, so Q and W pass through.
+
 {
     "000-rules": [
         [

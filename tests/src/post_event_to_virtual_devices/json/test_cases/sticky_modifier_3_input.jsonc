@@ -1,3 +1,6 @@
+// Set sticky Shift and inject an all-released notification. The notification leaves
+// sticky Shift active without posting a release.
+
 {
     "000-rules": [
         [

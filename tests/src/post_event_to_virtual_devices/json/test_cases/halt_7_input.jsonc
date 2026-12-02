@@ -1,3 +1,6 @@
+// Tap Control+F16 alone to send F17 with mandatory Control suppressed. The halt skips
+// Shift+F18, and Control is restored for the following Tab.
+
 {
     "000-rules": [
         [

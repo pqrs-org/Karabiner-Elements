@@ -1,4 +1,3 @@
-#include "../../share/json_helper.hpp"
 #include "../../share/manipulator_helper.hpp"
 #include "dispatcher_utility.hpp"
 #include "manipulator/manipulators/post_event_to_virtual_devices/post_event_to_virtual_devices.hpp"
@@ -11,7 +10,9 @@ int main() {
 
   auto helper = std::make_unique<krbn::unit_testing::manipulator_helper>();
 
-  helper->run_tests(krbn::unit_testing::json_helper::load_jsonc("json/tests.json"), true);
+  helper->run_tests("json/test_cases",
+                    krbn::unit_testing::manipulator_helper::result_type::virtual_device_reports,
+                    true);
 
   helper = nullptr;
 

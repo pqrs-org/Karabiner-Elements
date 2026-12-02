@@ -1,3 +1,5 @@
+// Send stop_keyboard_repeat while A is held and verify that it posts A's release.
+
 {
     "000-rules": [
         []

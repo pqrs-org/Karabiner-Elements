@@ -1,3 +1,6 @@
+// Open a pointer window while Fn is held. Releasing or re-pressing Fn keeps that
+// window's selection, and the next window reevaluates Fn and can choose the plain rule.
+
 {
     "000-rules": [
         // Fn xy comes first: up is plain and right adds command; optional modifiers are captured.

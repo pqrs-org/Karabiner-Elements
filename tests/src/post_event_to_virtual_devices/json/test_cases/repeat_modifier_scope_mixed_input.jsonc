@@ -1,3 +1,7 @@
+// Generate Control+Shift+1 and match it downstream with mandatory Control and optional
+// Shift. The held 2 carries Shift, while the later Command and B do not restore the
+// generated Control.
+
 {
     "000-rules": [
         [

@@ -1,3 +1,6 @@
+// Hold Left Shift on two keyboards, release both, then press Shift again. The last
+// release clears Shift so the fresh press posts a new report.
+
 {
     "000-rules": [
         []

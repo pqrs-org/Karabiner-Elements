@@ -1,3 +1,6 @@
+// Release the mandatory Shift before the Shift+F13 delayed action runs. It taps plain A
+// and then explicitly shifted A.
+
 {
     "000-rules": [
         [

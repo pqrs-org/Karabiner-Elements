@@ -1,3 +1,6 @@
+// Hold F2 past the deadline. The immediate F3 is released before F4 from
+// to_if_held_down is pressed.
+
 {
     "000-rules": [
         [

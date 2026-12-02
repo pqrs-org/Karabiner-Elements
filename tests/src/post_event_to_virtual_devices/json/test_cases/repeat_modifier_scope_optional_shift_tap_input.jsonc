@@ -1,3 +1,6 @@
+// Tap the downstream 2 with optional generated Shift. The tap's Shift does not carry
+// over to B while 1 remains held.
+
 {
     "000-rules": [
         [

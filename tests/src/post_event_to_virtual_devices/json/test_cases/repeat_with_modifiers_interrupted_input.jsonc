@@ -1,3 +1,6 @@
+// Hold A as repeating Shift+1 and press B. The new key interrupts the generated Shift
+// state before B posts, even though 1 is still held.
+
 {
     "000-rules": [
         [

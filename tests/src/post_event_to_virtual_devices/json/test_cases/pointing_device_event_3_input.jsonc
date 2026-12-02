@@ -1,3 +1,6 @@
+// Move the pointer while Control+button1 is mapped to held button3. The motion report
+// retains button3 and leaves Control suppressed.
+
 {
     "000-rules": [
         [

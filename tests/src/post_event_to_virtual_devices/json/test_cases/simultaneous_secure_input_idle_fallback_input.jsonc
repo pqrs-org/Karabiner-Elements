@@ -1,3 +1,7 @@
+// Place Secure Event Input between HID B and C with the fallback idle, then with only a
+// delayed fallback action pending. Both chords still match, and the pending fallback
+// action is canceled.
+
 {
     "000-rules": [
         [

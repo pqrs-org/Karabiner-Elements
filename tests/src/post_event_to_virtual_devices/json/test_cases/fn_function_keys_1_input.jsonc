@@ -1,3 +1,6 @@
+// Send a physical F10 and an F10 generated from 0. The function-key stage converts the
+// unchanged F10 to Mute while the generated F10 remains a keyboard key.
+
 {
     "000-rules": [
         [
