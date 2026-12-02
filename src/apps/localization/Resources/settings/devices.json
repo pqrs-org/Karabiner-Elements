@@ -2,261 +2,313 @@
     "settings.devices.address": {
         "en": "Device Address"
         ,"ja": "デバイスアドレス"
+        ,"ru": "Адрес устройства"
         ,"zh-Hans": "设备地址"
     },
     "settings.devices.all": {
         "en": "For all devices"
         ,"ja": "すべてのデバイス"
+        ,"ru": "Для всех устройств"
         ,"zh-Hans": "所有设备通用设置"
     },
     "settings.devices.apple_pointing_unsupported": {
         "en": "Apple pointing devices are not supported"
         ,"ja": "Apple製ポインティングデバイスはサポートされていません"
+        ,"ru": "Указательные устройства Apple не поддерживаются"
         ,"zh-Hans": "不支持 Apple 指针设备"
     },
     "settings.devices.caps_lock_led": {
         "en": "Manipulate caps lock LED"
         ,"ja": "caps lock LEDを制御"
+        ,"ru": "Управлять индикатором Caps Lock"
         ,"zh-Hans": "控制大写锁定（Caps Lock）指示灯"
     },
     "settings.devices.disable_built_in": {
         "en": "Disable the built-in keyboard while this device is connected"
         ,"ja": "このデバイスの接続中は内蔵キーボードを無効にする"
+        ,"ru": "Отключать встроенную клавиатуру, пока это устройство подключено"
         ,"zh-Hans": "连接此设备时停用内建键盘"
     },
     "settings.devices.disconnected_count": {
         "en": "There are {count} other settings for devices that are not currently connected"
         ,"ja": "現在接続されていないデバイスの設定がほかに{count}件あります"
+        ,"ru": "Есть ещё {count} настроек для устройств, которые сейчас не подключены"
         ,"zh-Hans": "另有 {count} 项设置属于当前未连接的设备"
     },
     "settings.devices.fallback_hint": {
         "en": "Key events from this device are handled via the CGEventTap fallback"
         ,"ja": "このデバイスのキーイベントはCGEventTapフォールバックで処理されます"
+        ,"ru": "События клавиш с этого устройства обрабатываются с помощью резервного механизма CGEventTap"
         ,"zh-Hans": "此设备的按键事件由 CGEventTap 后备方案处理"
     },
     "settings.devices.gamepad.continued_interval": {
         "en": "Continued movement interval milliseconds:"
         ,"ja": "移動を継続する間隔（ミリ秒）:"
+        ,"ru": "Интервал непрерывного движения (мс):"
         ,"zh-Hans": "持续移动间隔（毫秒）："
     },
     "settings.devices.gamepad.continued_threshold": {
         "en": "Continued movement absolute magnitude threshold:"
         ,"ja": "移動を継続する絶対値のしきい値:"
+        ,"ru": "Порог абсолютной величины непрерывного движения:"
         ,"zh-Hans": "持续移动绝对幅度阈值："
     },
     "settings.devices.gamepad.deadzone": {
         "en": "deadzone:"
         ,"ja": "デッドゾーン:"
+        ,"ru": "Мёртвая зона:"
         ,"zh-Hans": "摇杆死区："
     },
     "settings.devices.gamepad.delta_threshold": {
         "en": "Delta magnitude detection threshold:"
         ,"ja": "変化量の検出しきい値:"
+        ,"ru": "Порог обнаружения изменения величины:"
         ,"zh-Hans": "增量幅度检测阈值："
     },
     "settings.devices.gamepad.horizontal_formula": {
         "en": "horizontal wheel formula"
         ,"ja": "横ホイールの式"
+        ,"ru": "Формула горизонтальной прокрутки"
         ,"zh-Hans": "水平滚动计算公式"
     },
     "settings.devices.gamepad.invalid_formula": {
         "en": "Invalid formula"
         ,"ja": "無効な式"
+        ,"ru": "Недопустимая формула"
         ,"zh-Hans": "无效公式"
     },
     "settings.devices.gamepad.others": {
         "en": "Others"
         ,"ja": "その他"
+        ,"ru": "Другие"
         ,"zh-Hans": "其他"
     },
     "settings.devices.gamepad.reset_formula": {
         "en": "Reset to the default formula"
         ,"ja": "デフォルトの式に戻す"
+        ,"ru": "Восстановить формулу по умолчанию"
         ,"zh-Hans": "恢复为默认公式"
     },
     "settings.devices.gamepad.swap_sticks": {
         "en": "Swap gamepad XY and wheels sticks"
         ,"ja": "ゲームパッドのXYスティックとホイール用スティックを交換"
+        ,"ru": "Поменять местами стик XY и стик колеса прокрутки"
         ,"zh-Hans": "交换手柄的指针摇杆（XY）与滚动摇杆"
     },
     "settings.devices.gamepad.vertical_formula": {
         "en": "vertical wheel formula"
         ,"ja": "縦ホイールの式"
+        ,"ru": "Формула вертикальной прокрутки"
         ,"zh-Hans": "垂直滚动计算公式"
     },
     "settings.devices.gamepad.wheels_stick": {
         "en": "Wheels stick"
         ,"ja": "ホイール用スティック"
+        ,"ru": "Стик для прокрутки"
         ,"zh-Hans": "滚动摇杆"
     },
     "settings.devices.gamepad.x_formula": {
         "en": "X formula"
         ,"ja": "X軸の式"
+        ,"ru": "Формула для оси X"
         ,"zh-Hans": "X 轴计算公式"
     },
     "settings.devices.gamepad.xy_stick": {
         "en": "XY stick"
         ,"ja": "XYスティック"
+        ,"ru": "Стик для осей XY"
         ,"zh-Hans": "指针摇杆（XY）"
     },
     "settings.devices.gamepad.y_formula": {
         "en": "Y formula"
         ,"ja": "Y軸の式"
+        ,"ru": "Формула для оси Y"
         ,"zh-Hans": "Y 轴计算公式"
     },
     "settings.devices.ignore_vendor_events": {
         "en": "Ignore vendor events"
         ,"ja": "ベンダー固有のイベントを無視"
+        ,"ru": "Игнорировать события производителя"
         ,"zh-Hans": "忽略厂商自定义事件"
     },
     "settings.devices.internal_keyboard_trackpad": {
         "en": "Apple Internal Keyboard / Trackpad"
         ,"ja": "Apple内蔵キーボード / トラックパッド"
+        ,"ru": "Встроенные клавиатура и трекпад Apple"
         ,"zh-Hans": "Apple 内建键盘 / 触控板"
     },
     "settings.devices.location_id": {
         "en": "Location ID"
         ,"ja": "ロケーションID"
+        ,"ru": "Идентификатор расположения"
         ,"zh-Hans": "位置 ID"
     },
     "settings.devices.logitech_hidpp_button_assignments": {
         "en": "Logitech HID++ button assignments"
         ,"ja": "Logitech HID++ ボタンの割り当て"
+        ,"ru": "Назначение кнопок Logitech HID++"
         ,"zh-Hans": "Logitech HID++ 按钮分配"
     },
     "settings.devices.modify_events": {
         "en": "Modify events"
         ,"ja": "イベントを変更"
+        ,"ru": "Изменить события"
         ,"zh-Hans": "修改事件"
     },
     "settings.devices.mouse.discard_horizontal_wheel": {
         "en": "Discard mouse horizontal wheel"
         ,"ja": "マウスの横ホイールを無視"
+        ,"ru": "Игнорировать горизонтальную прокрутку колёсика мыши"
         ,"zh-Hans": "忽略鼠标水平滚动"
     },
     "settings.devices.mouse.discard_vertical_wheel": {
         "en": "Discard mouse vertical wheel"
         ,"ja": "マウスの縦ホイールを無視"
+        ,"ru": "Игнорировать вертикальную прокрутку колёсика мыши"
         ,"zh-Hans": "忽略鼠标垂直滚动"
     },
     "settings.devices.mouse.discard_x": {
         "en": "Discard mouse X"
         ,"ja": "マウスのX軸の移動を無視"
+        ,"ru": "Игнорировать перемещение мыши по оси X"
         ,"zh-Hans": "忽略鼠标 X 轴移动"
     },
     "settings.devices.mouse.discard_y": {
         "en": "Discard mouse Y"
         ,"ja": "マウスのY軸の移動を無視"
+        ,"ru": "Игнорировать перемещение мыши по оси Y"
         ,"zh-Hans": "忽略鼠标 Y 轴移动"
     },
     "settings.devices.mouse.flags": {
         "en": "Mouse Flags"
         ,"ja": "マウスの動作設定"
+        ,"ru": "Флаги мыши"
         ,"zh-Hans": "鼠标行为设置"
     },
     "settings.devices.mouse.flip_horizontal_wheel": {
         "en": "Flip mouse horizontal wheel"
         ,"ja": "マウスの横ホイールを反転"
+        ,"ru": "Инвертировать горизонтальную прокрутку мыши"
         ,"zh-Hans": "反转鼠标水平滚动方向"
     },
     "settings.devices.mouse.flip_vertical_wheel": {
         "en": "Flip mouse vertical wheel"
         ,"ja": "マウスの縦ホイールを反転"
+        ,"ru": "Инвертировать вертикальную прокрутку мыши"
         ,"zh-Hans": "反转鼠标垂直滚动方向"
     },
     "settings.devices.mouse.flip_x": {
         "en": "Flip mouse X"
         ,"ja": "マウスのX軸を反転"
+        ,"ru": "Инвертировать направление движения мыши по оси X"
         ,"zh-Hans": "反转鼠标 X 轴移动方向"
     },
     "settings.devices.mouse.flip_y": {
         "en": "Flip mouse Y"
         ,"ja": "マウスのY軸を反転"
+        ,"ru": "Инвертировать направление движения мыши по оси Y"
         ,"zh-Hans": "反转鼠标 Y 轴移动方向"
     },
     "settings.devices.mouse.multiplier": {
         "en": "Multiplier"
         ,"ja": "倍率"
+        ,"ru": "Множитель"
         ,"zh-Hans": "倍率"
     },
     "settings.devices.mouse.swap_wheels": {
         "en": "Swap mouse wheels"
         ,"ja": "マウスの縦ホイールと横ホイールを交換"
+        ,"ru": "Поменять местами горизонтальную и вертикальную прокрутку мыши"
         ,"zh-Hans": "交换鼠标水平滚动与垂直滚动"
     },
     "settings.devices.mouse.swap_xy": {
         "en": "Swap mouse X and Y"
         ,"ja": "マウスのX軸とY軸を交換"
+        ,"ru": "Поменять местами оси X и Y мыши"
         ,"zh-Hans": "交换鼠标 X 轴与 Y 轴移动"
     },
     "settings.devices.mouse.wheels_multiplier": {
         "en": "Wheels multiplier:"
         ,"ja": "ホイールの倍率:"
+        ,"ru": "Множитель прокрутки:"
         ,"zh-Hans": "滚动倍率："
     },
     "settings.devices.mouse.xy_multiplier": {
         "en": "XY movement multiplier:"
         ,"ja": "XY移動の倍率:"
+        ,"ru": "Множитель перемещения по осям X и Y:"
         ,"zh-Hans": "鼠标指针移动倍率（XY）："
     },
     "settings.devices.no_manufacturer_name": {
         "en": "No manufacturer name"
         ,"ja": "メーカー名なし"
+        ,"ru": "Производитель не указан"
         ,"zh-Hans": "无制造商名称"
     },
     "settings.devices.no_product_name": {
         "en": "No product name"
         ,"ja": "製品名なし"
+        ,"ru": "Название продукта не указано"
         ,"zh-Hans": "无产品名称"
     },
     "settings.devices.open_gamepad_settings": {
         "en": "Open game pad settings"
         ,"ja": "ゲームパッド設定を開く"
+        ,"ru": "Открыть настройки игрового контроллера"
         ,"zh-Hans": "打开游戏手柄设置"
     },
     "settings.devices.open_mouse_settings": {
         "en": "Open mouse settings"
         ,"ja": "マウス設定を開く"
+        ,"ru": "Открыть настройки мыши"
         ,"zh-Hans": "打开鼠标设置"
     },
     "settings.devices.product_id": {
         "en": "Product ID"
         ,"ja": "製品ID"
+        ,"ru": "Идентификатор продукта"
         ,"zh-Hans": "产品 ID"
     },
     "settings.devices.remove_disconnected": {
         "en": "Remove settings for currently disconnected devices ({count})"
         ,"ja": "現在接続されていないデバイスの設定を削除（{count}件）"
+        ,"ru": "Удалить настройки отключённых устройств ({count})"
         ,"zh-Hans": "移除当前未连接设备的设置（{count} 项）"
     },
     "settings.devices.serial_number": {
         "en": "Serial Number"
         ,"ja": "シリアル番号"
+        ,"ru": "Серийный номер"
         ,"zh-Hans": "序列号"
     },
     "settings.devices.swap_iso_keys": {
         "en": "Swap ISO layout-specific keys (e.g., `~ / §± / ^° / ² ↔ \\| / <>)"
         ,"ja": "ISO配列固有のキーを交換（例: `~ / §± / ^° / ² ↔ \\| / <>）"
+        ,"ru": "Поменять местами клавиши, специфичные для раскладки ISO (например, `~ / §± / ^° / ² ↔ \\| / <>`)"
         ,"zh-Hans": "交换 ISO 键盘布局特定按键（例如：`~ / §± / ^° / ² ↔ \\| / <>）"
     },
     "settings.devices.transport": {
         "en": "Transport"
         ,"ja": "接続方式"
+        ,"ru": "Тип подключения"
         ,"zh-Hans": "连接方式"
     },
     "settings.devices.treat_as_built_in": {
         "en": "Treat as a built-in keyboard"
         ,"ja": "内蔵キーボードとして扱う"
+        ,"ru": "Считать встроенной клавиатурой"
         ,"zh-Hans": "视作内建键盘"
     },
     "settings.devices.vendor_events_hint": {
         "en": "It is recommended to enable \"Ignore vendor events\" for non-Apple devices"
         ,"ja": "Apple製以外のデバイスでは「ベンダー固有のイベントを無視」を有効にすることをおすすめします。"
+        ,"ru": "Рекомендуется включить параметр «Игнорировать события производителя» для сторонних устройств"
         ,"zh-Hans": "建议对非 Apple 设备启用“忽略厂商自定义事件”"
     },
     "settings.devices.vendor_id": {
         "en": "Vendor ID"
         ,"ja": "ベンダーID"
+        ,"ru": "Идентификатор производителя"
         ,"zh-Hans": "厂商 ID"
     }
 }

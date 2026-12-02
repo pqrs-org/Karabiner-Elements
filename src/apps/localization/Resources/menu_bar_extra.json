@@ -2,46 +2,55 @@
     "menu_bar_extra.check_for_beta_updates": {
         "en": "Check for beta updates…"
         ,"ja": "ベータ版のアップデートを確認…"
+        ,"ru": "Проверить наличие бета-обновлений…"
         ,"zh-Hans": "检查测试版更新…"
     },
     "menu_bar_extra.check_for_updates": {
         "en": "Check for updates…"
         ,"ja": "アップデートを確認…"
+        ,"ru": "Проверить наличие обновлений…"
         ,"zh-Hans": "检查更新…"
     },
     "menu_bar_extra.launch_event_viewer": {
         "en": "Launch EventViewer…"
         ,"ja": "イベントビューアを起動…"
+        ,"ru": "Запустить EventViewer…"
         ,"zh-Hans": "打开事件查看器（EventViewer）…"
     },
     "menu_bar_extra.multitouch_settings": {
         "en": "Multitouch Extension Settings…"
         ,"ja": "マルチタッチ拡張の設定…"
+        ,"ru": "Настройки расширения Multitouch…"
         ,"zh-Hans": "多点触控扩展设置…"
     },
     "menu_bar_extra.profiles": {
         "en": "Profiles"
         ,"ja": "プロファイル"
+        ,"ru": "Профили"
         ,"zh-Hans": "配置方案"
     },
     "menu_bar_extra.quit": {
         "en": "Quit Karabiner-Elements"
         ,"ja": "Karabiner-Elementsを終了"
+        ,"ru": "Завершить Karabiner-Elements"
         ,"zh-Hans": "退出 Karabiner-Elements"
     },
     "menu_bar_extra.quit_confirmation": {
         "en": "Are you sure you want to quit?"
         ,"ja": "終了してもよろしいですか？"
+        ,"ru": "Вы уверены, что хотите завершить работу?"
         ,"zh-Hans": "确定要退出吗？"
     },
     "menu_bar_extra.restart": {
         "en": "Restart Karabiner-Elements"
         ,"ja": "Karabiner-Elementsを再起動"
+        ,"ru": "Перезапустить Karabiner-Elements"
         ,"zh-Hans": "重启 Karabiner-Elements"
     },
     "menu_bar_extra.settings": {
         "en": "Settings…"
         ,"ja": "設定…"
+        ,"ru": "Настройки…"
         ,"zh-Hans": "设置…"
     }
 }

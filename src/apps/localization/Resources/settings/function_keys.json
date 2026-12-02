@@ -2,6 +2,7 @@
     "settings.function_keys.system_setting": {
         "en": "Use all F1, F2, etc. keys as standard function keys:"
         ,"ja": "F1、F2などのキーを標準のファンクションキーとして使用:"
+        ,"ru": "Использовать F1, F2 и т. д. как стандартные функциональные клавиши:"
         ,"zh-Hans": "将所有 F1、F2 等键用作标准功能键："
     }
 }

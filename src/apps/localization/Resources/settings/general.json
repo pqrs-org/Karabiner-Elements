@@ -2,11 +2,13 @@
     "settings.general.action.title": {
         "en": "Action"
         ,"ja": "操作"
+        ,"ru": "Действие"
         ,"zh-Hans": "操作"
     },
     "settings.general.defaults.value": {
         "en": "(Default: {value})"
         ,"ja": "（デフォルト: {value}）"
+        ,"ru": "(По умолчанию: {value})"
         ,"zh-Hans": "（默认值：{value}）"
     },
     "settings.general.modifier_mappings.reset_hint": {
@@ -26,6 +28,14 @@
             "2. Karabiner DriverKit VirtualHIDKeyboardを選択します。\n",
             "3.「デフォルトに戻す」をクリックします。"
         ]
+        ,"ru": [
+            "macOS также переназначает клавиши-модификаторы. ",
+            "Рекомендуется восстановить настройки по умолчанию, а затем настроить их через Karabiner-Elements.\n\n",
+            "Сбросить настройку macOS можно следующим образом:\n",
+            "1. Откройте «Системные настройки» и перейдите в раздел «Клавиатура» > «Сочетания клавиш…» > «Клавиши-модификаторы».\n",
+            "2. Выберите Karabiner DriverKit VirtualHIDKeyboard.\n",
+            "3. Нажмите кнопку «Восстановить значения по умолчанию»."
+        ]
         ,"zh-Hans": [
             "macOS 也可以修改修饰键映射。",
             "建议先恢复默认值，再通过 Karabiner-Elements 进行配置。\n\n",
@@ -38,31 +48,37 @@
     "settings.general.save.failed": {
         "en": "Save failed:\n{error}"
         ,"ja": "保存に失敗しました:\n{error}"
+        ,"ru": "Не удалось сохранить:\n{error}"
         ,"zh-Hans": "保存失败：\n{error}"
     },
     "settings.general.shared.reorder_hint": {
         "en": "Drag this icon to reorder the list"
         ,"ja": "アイコンをドラッグしてリストを並べ替えられます"
+        ,"ru": "Перетащите этот значок, чтобы изменить порядок элементов списка"
         ,"zh-Hans": "拖动此图标可调整列表顺序"
     },
     "settings.general.units.milliseconds": {
         "en": "milliseconds"
         ,"ja": "ミリ秒"
+        ,"ru": "Миллисекунды"
         ,"zh-Hans": "毫秒"
     },
     "settings.general.units.percent": {
         "en": "%"
         ,"ja": "%"
+        ,"ru": "%"
         ,"zh-Hans": "%"
     },
     "settings.general.units.points": {
         "en": "pt"
         ,"ja": "pt"
+        ,"ru": "pt"
         ,"zh-Hans": "pt"
     },
     "settings.general.window.title": {
         "en": "Karabiner-Elements Settings"
         ,"ja": "Karabiner-Elementsの設定"
+        ,"ru": "Настройки Karabiner-Elements"
         ,"zh-Hans": "Karabiner-Elements 设置"
     }
 }

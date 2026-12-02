@@ -2,31 +2,37 @@
     "settings.update.automatic": {
         "en": "Check for updates automatically"
         ,"ja": "アップデートを自動的に確認"
+        ,"ru": "Проверять наличие обновлений автоматически"
         ,"zh-Hans": "自动检查更新"
     },
     "settings.update.github": {
         "en": "Open GitHub (source code)"
         ,"ja": "GitHub（ソースコード）を開く"
+        ,"ru": "Открыть GitHub (исходный код)"
         ,"zh-Hans": "打开 GitHub（源代码）"
     },
     "settings.update.official_website": {
         "en": "Open official website"
         ,"ja": "公式サイトを開く"
+        ,"ru": "Открыть официальный сайт"
         ,"zh-Hans": "打开官方网站"
     },
     "settings.update.title": {
         "en": "Update"
         ,"ja": "アップデート"
+        ,"ru": "Обновление"
         ,"zh-Hans": "软件更新"
     },
     "settings.update.version": {
         "en": "Karabiner-Elements version {version}"
         ,"ja": "Karabiner-Elementsのバージョン: {version}"
+        ,"ru": "Версия Karabiner-Elements {version}"
         ,"zh-Hans": "Karabiner-Elements 版本 {version}"
     },
     "settings.update.websites": {
         "en": "Web sites"
         ,"ja": "Webサイト"
+        ,"ru": "Веб-сайты"
         ,"zh-Hans": "网站"
     }
 }

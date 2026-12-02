@@ -2,16 +2,19 @@
     "settings.virtual_keyboard.keyboard_type_v2": {
         "en": "Keyboard type"
         ,"ja": "キーボードの種類"
+        ,"ru": "Тип клавиатуры"
         ,"zh-Hans": "键盘类型"
     },
     "settings.virtual_keyboard.mouse_key": {
         "en": "Mouse key"
         ,"ja": "マウスキー"
+        ,"ru": "Клавиша мыши"
         ,"zh-Hans": "鼠标键"
     },
     "settings.virtual_keyboard.mouse_key_xy_scale": {
         "en": "Cursor speed:"
         ,"ja": "カーソル速度:"
+        ,"ru": "Скорость перемещения курсора:"
         ,"zh-Hans": "鼠标指针移动速度："
     }
 }

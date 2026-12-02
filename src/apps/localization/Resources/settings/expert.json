@@ -2,61 +2,73 @@
     "settings.expert.accessibility_monitoring": {
         "en": "Accessibility monitoring"
         ,"ja": "アクセシビリティ監視"
+        ,"ru": "Мониторинг универсального доступа"
         ,"zh-Hans": "辅助功能监控"
     },
     "settings.expert.accessibility_monitoring.focused_ui_element": {
         "en": "Monitor the focused UI element"
         ,"ja": "フォーカス中のUI要素を監視"
+        ,"ru": "Отслеживать элемент интерфейса в фокусе"
         ,"zh-Hans": "监控当前聚焦的界面元素"
     },
     "settings.expert.accessibility_monitoring.focused_ui_element_description": {
         "en": "Uses per-application Accessibility information to monitor changes to the focused UI element, including role, subrole, title, description, and identifier."
         ,"ja": "アプリケーションごとのアクセシビリティ情報を使用して、フォーカス中のUI要素の変更、およびrole・subrole・title・description・identifierを監視します。"
+        ,"ru": "Использует данные универсального доступа каждого приложения, чтобы отслеживать изменения элемента интерфейса в фокусе, включая его роль, подроль, заголовок, описание и идентификатор."
         ,"zh-Hans": "使用各应用程序的辅助功能信息来监控聚焦界面元素的变化以及 role、subrole、title、description 和 identifier。"
     },
     "settings.expert.accessibility_monitoring.focused_window": {
         "en": "Monitor the focused window"
         ,"ja": "フォーカス中のウインドウを監視"
+        ,"ru": "Отслеживать окно в фокусе"
         ,"zh-Hans": "监控当前聚焦的窗口"
     },
     "settings.expert.accessibility_monitoring.focused_window_description": {
         "en": "Uses per-application Accessibility information to monitor changes to the focused window, including its title, position, and size."
         ,"ja": "アプリケーションごとのアクセシビリティ情報を使用して、フォーカス中のウインドウの変更、およびタイトル・位置・サイズを監視します。"
+        ,"ru": "Использует данные универсального доступа каждого приложения, чтобы отслеживать изменения окна в фокусе, включая его заголовок, положение и размер."
         ,"zh-Hans": "使用各应用程序的辅助功能信息来监控聚焦窗口的变化以及标题、位置和大小。"
     },
     "settings.expert.accessibility_monitoring.frontmost_application": {
         "en": "Improve frontmost application detection using Accessibility"
         ,"ja": "アクセシビリティを使用して最前面アプリケーションの検出を補完"
+        ,"ru": "Улучшить определение приложения на переднем плане с помощью универсального доступа"
         ,"zh-Hans": "使用辅助功能改进最前端应用程序检测"
     },
     "settings.expert.accessibility_monitoring.frontmost_application_description": {
         "en": "Uses system-wide Accessibility information to detect system overlays such as Spotlight that ordinary application-switch detection may miss."
         ,"ja": "システム全体のアクセシビリティ情報を使用して、通常のアプリ切り替えでは検出できないことがあるSpotlightなどのシステムオーバーレイを検出します。"
+        ,"ru": "Использует системные данные универсального доступа для обнаружения системных оверлеев, таких как Spotlight, которые обычный механизм определения переключения приложений может не обнаружить."
         ,"zh-Hans": "使用系统范围的辅助功能信息来检测 Spotlight 等可能不会显示为普通应用切换的系统叠加层。"
     },
     "settings.expert.additional_device_identifier_fields": {
         "en": "Additional device identifier fields"
         ,"ja": "追加のデバイス識別フィールド"
+        ,"ru": "Дополнительные поля идентификатора устройства"
         ,"zh-Hans": "其他设备标识字段"
     },
     "settings.expert.additional_device_identifier_fields_description": {
         "en": "Selected fields become part of device identifiers. After changing this setting, you may need to configure device-specific settings again."
         ,"ja": "選択したフィールドがデバイス識別子の一部になります。この設定を変更した場合、デバイス固有設定を設定し直す必要があることがあります。"
+        ,"ru": "Выбранные поля становятся частью идентификаторов устройств. После изменения этого параметра может потребоваться повторно настроить параметры отдельных устройств."
         ,"zh-Hans": "所选字段将成为设备标识符的一部分。更改此设置后，可能需要重新配置特定于设备的设置。"
     },
     "settings.expert.cgeventtap_fallback": {
         "en": "CGEventTap fallback"
         ,"ja": "CGEventTapフォールバック"
+        ,"ru": "Резервный механизм CGEventTap"
         ,"zh-Hans": "CGEventTap 后备方案"
     },
     "settings.expert.delay_milliseconds_before_open_device": {
         "en": "Delay to grab device"
         ,"ja": "デバイスを占有するまでの遅延"
+        ,"ru": "Задержка перед захватом устройства"
         ,"zh-Hans": "接管设备前的延迟"
     },
     "settings.expert.delay_milliseconds_before_sleep_shortcut": {
         "en": "Delay before sending sleep shortcut key-down events"
         ,"ja": "スリープショートカットのキー押下イベントを送信するまでの遅延"
+        ,"ru": "Задержка перед отправкой событий нажатия клавиш для сочетания перехода в режим сна"
         ,"zh-Hans": "发送睡眠快捷键按下事件前的延迟"
     },
     "settings.expert.device_delay_warning": {
@@ -69,6 +81,11 @@
             "遅延が短すぎる場合（例：0）、Karabiner-Elementsの終了後にデバイスが使用できなくなります。\n",
             "（macOSの問題です。デバイスを抜き差しすると解消します。）"
         ]
+        ,"ru": [
+            "Слишком короткая задержка (например, 0) приведёт к тому, что устройство перестанет работать после завершения Karabiner-Elements.",
+            "\n",
+            "(Это проблема macOS. Её можно устранить, отключив устройство и подключив его снова.)"
+        ]
         ,"zh-Hans": [
             "延迟设置过短（例如 0）会导致退出 Karabiner-Elements 后设备无法使用。",
             "\n",
@@ -78,26 +95,31 @@
     "settings.expert.device_identifier_field.device_address": {
         "en": "Device address"
         ,"ja": "デバイスアドレス"
+        ,"ru": "Адрес устройства"
         ,"zh-Hans": "设备地址"
     },
     "settings.expert.device_identifier_field.location_id": {
         "en": "Location ID"
         ,"ja": "ロケーションID"
+        ,"ru": "Идентификатор расположения"
         ,"zh-Hans": "位置 ID"
     },
     "settings.expert.device_identifier_field.serial_number": {
         "en": "Serial number"
         ,"ja": "シリアル番号"
+        ,"ru": "Серийный номер"
         ,"zh-Hans": "序列号"
     },
     "settings.expert.device_identifier_field.transport": {
         "en": "Transport"
         ,"ja": "接続方式"
+        ,"ru": "Тип подключения"
         ,"zh-Hans": "连接方式"
     },
     "settings.expert.enable_cgeventtap_fallback": {
         "en": "Enable CGEventTap fallback"
         ,"ja": "CGEventTapフォールバックを有効にする"
+        ,"ru": "Включить резервный механизм CGEventTap"
         ,"zh-Hans": "启用 CGEventTap 后备方案"
     },
     "settings.expert.fallback_description": {
@@ -109,6 +131,11 @@
         ,"ja": [
             "この設定を有効にすると、HID入力の取得で処理できないデバイスに対して、",
             "Karabiner-Core-ServiceがCGEventTapを代替手段として使用します。"
+        ]
+        ,"ru": [
+            "Если этот параметр включён, ",
+            "Karabiner-Core-Service использует CGEventTap в качестве резервного механизма для устройств, ",
+            "которые не удаётся обрабатывать с помощью захвата ввода HID."
         ]
         ,"zh-Hans": [
             "启用此设置后，",
@@ -129,6 +156,12 @@
             "    - 何も押していなくても高頻度でオン・オフが送信され続けるボタンのイベント。\n",
             "    - スティックを動かしていなくてもランダムな方向の傾きが送信され続けるスティックのイベント。"
         ]
+        ,"ru": [
+            "Если этот параметр включён, будут игнорироваться следующие события:\n",
+            "- Контроллер Nintendo Switch Pro (подключён по USB):\n",
+            "    - События кнопок: сигналы нажатия и отпускания непрерывно отправляются с высокой частотой, даже когда кнопки не нажаты.\n",
+            "    - События наклона стиков: сигналы наклона в случайных направлениях непрерывно отправляются, даже когда стики совсем не двигаются."
+        ]
         ,"zh-Hans": [
             "启用此设置后，将忽略以下事件：\n",
             "- 任天堂 Pro 手柄（USB 连接）：\n",
@@ -139,6 +172,7 @@
     "settings.expert.filter_useless_events_from_specific_devices": {
         "en": "Filter useless events from specific devices"
         ,"ja": "特定のデバイスからの不要なイベントを除外"
+        ,"ru": "Фильтровать ненужные события от определённых устройств"
         ,"zh-Hans": "过滤特定设备的无用事件"
     },
     "settings.expert.modifier_order_hint": {
@@ -150,6 +184,10 @@
             "ハードウェアマクロに対応したキーボードで複数のキーを同時に送信したとき、",
             "修飾キーの順序が変わる場合は、この設定をオフにしてみてください。"
         ]
+        ,"ru": [
+            "Если ваша клавиатура поддерживает аппаратные макросы и отправляет несколько клавиш одновременно, ",
+            "и вы замечаете, что порядок клавиш-модификаторов меняется, попробуйте отключить этот параметр."
+        ]
         ,"zh-Hans": [
             "如果键盘使用硬件宏同时发送多个按键，",
             "且出现修饰键顺序变化，可尝试关闭此设置。"
@@ -158,21 +196,25 @@
     "settings.expert.modify_pointing_by_default": {
         "en": "Modify events for pointing devices by default"
         ,"ja": "ポインティングデバイスのイベントをデフォルトで変更する"
+        ,"ru": "Изменять события для устройств-указателей по умолчанию"
         ,"zh-Hans": "默认修改指针设备的事件"
     },
     "settings.expert.options": {
         "en": "Options"
         ,"ja": "オプション"
+        ,"ru": "Параметры"
         ,"zh-Hans": "选项"
     },
     "settings.expert.pointing_devices": {
         "en": "Pointing devices"
         ,"ja": "ポインティングデバイス"
+        ,"ru": "Устройства-указатели"
         ,"zh-Hans": "指针设备"
     },
     "settings.expert.reorder_same_timestamp_input_events_to_prioritize_modifiers": {
         "en": "Reorder same timestamp input events to prioritize modifiers"
         ,"ja": "同じタイムスタンプの入力イベントを並べ替えて修飾キーを優先"
+        ,"ru": "Изменять порядок событий ввода с одинаковой меткой времени, отдавая приоритет клавишам-модификаторам"
         ,"zh-Hans": "调整同一时间戳的输入事件顺序，优先处理修饰键"
     },
     "settings.expert.sleep_delay_description": {
@@ -186,6 +228,11 @@
             "（command+option+power、command+option+eject、またはログイン画面でのescape）\n",
             "これにより、キーを離したイベントでMacがすぐにスリープから復帰することを防ぎます。"
         ]
+        ,"ru": [
+            "Karabiner-Elements задерживает событие нажатия клавиш сочетания для перевода macOS в режим сна ",
+            "(Command+Option+Power, Command+Option+Eject или Esc на экране входа в систему)\n",
+            "Это предотвращает пробуждение Mac сразу после перехода в режим сна из-за событий отпускания клавиш."
+        ]
         ,"zh-Hans": [
             "Karabiner-Elements 会延迟发送 macOS 睡眠快捷键的按下事件",
             "（Command+Option+电源键、Command+Option+推出键，或登录窗口中的 Esc）。\n",
@@ -195,16 +242,19 @@
     "settings.expert.sleep_delay_disabled_hint": {
         "en": "0 disables delay"
         ,"ja": "0で遅延を無効化します"
+        ,"ru": "0 отключает задержку"
         ,"zh-Hans": "设为 0 可停用延迟"
     },
     "settings.expert.title": {
         "en": "Expert mode"
         ,"ja": "エキスパート向けモード"
+        ,"ru": "Режим эксперта"
         ,"zh-Hans": "专家模式"
     },
     "settings.expert.unsafe_banner": {
         "en": "The unsafe configuration is enabled, so the safeguard feature is currently inactive."
         ,"ja": "安全でない設定が有効になっているため、保護機能は現在無効です。"
+        ,"ru": "Включена небезопасная конфигурация, поэтому функция защиты сейчас неактивна."
         ,"zh-Hans": "已启用不安全配置，当前保护功能未生效。"
     },
     "settings.expert.unsafe_description": {
@@ -223,6 +273,14 @@
             "- デバイスタブでApple製ポインティングデバイスを有効にする。\n",
             "- 単純なキー変換タブで左クリックを変更する。"
         ]
+        ,"ru": [
+            "Небезопасная конфигурация отключает функцию защиты в интерфейсе настроек.\n",
+            "Не включайте небезопасную конфигурацию, если вы не готовы удалённо остановить Karabiner-Elements. ",
+            "(например, через функцию «Общий экран»)\n\n",
+            "Небезопасная конфигурация позволяет выполнять следующие действия:\n",
+            "- Включать устройства-указатели Apple на вкладке «Устройства».\n",
+            "- Изменять назначение левого щелчка на вкладке «Простые модификации»."
+        ]
         ,"zh-Hans": [
             "不安全配置会停用设置界面中的保护功能。\n",
             "除非已准备好通过另一台电脑远程停止 Karabiner-Elements，否则不要启用此选项。",
@@ -235,6 +293,7 @@
     "settings.expert.unsafe_ui": {
         "en": "Allow unsafe configuration"
         ,"ja": "安全保護を無効にした設定を許可"
+        ,"ru": "Разрешить небезопасную конфигурацию"
         ,"zh-Hans": "允许不安全配置"
     }
 }

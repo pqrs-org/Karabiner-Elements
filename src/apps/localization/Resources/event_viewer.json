@@ -2,61 +2,73 @@
     "event_viewer.capture.active": {
         "en": "Capturing input events"
         ,"ja": "入力イベントを取得中"
+        ,"ru": "Захват событий ввода"
         ,"zh-Hans": "正在捕获输入事件"
     },
     "event_viewer.capture.input_hint": {
         "en": "Type in the test input field to inspect input events."
         ,"ja": "入力イベントを確認するには、テスト用の入力欄に入力してください。"
+        ,"ru": "Введите текст в тестовое поле, чтобы просмотреть события ввода."
         ,"zh-Hans": "在测试输入框中输入，即可查看输入事件。"
     },
     "event_viewer.capture.input_start_hint": {
         "en": "Press Start capture to begin capturing input events."
         ,"ja": "「取得を開始」を押すと、入力イベントの取得が始まります。"
+        ,"ru": "Нажмите «Начать захват», чтобы начать запись событий ввода."
         ,"zh-Hans": "点击“开始捕获”，即可开始捕获输入事件。"
     },
     "event_viewer.capture.mouse_wheels": {
         "en": "Capture mouse wheels"
         ,"ja": "マウスホイールを取得"
+        ,"ru": "Захват событий прокрутки колёсика мыши"
         ,"zh-Hans": "捕获鼠标滚轮"
     },
     "event_viewer.capture.raw_events": {
         "en": "raw input events"
         ,"ja": "未加工の入力イベント"
+        ,"ru": "Исходные события ввода"
         ,"zh-Hans": "原始输入事件"
     },
     "event_viewer.capture.raw_events_active": {
         "en": "Capturing raw input events without Karabiner-Elements modifications."
         ,"ja": "Karabiner-Elementsによる変更を適用せずに入力イベントを取得中。"
+        ,"ru": "Захват исходных событий ввода без применения модификаций Karabiner-Elements."
         ,"zh-Hans": "正在捕获未经 Karabiner-Elements 修改的原始输入事件。"
     },
     "event_viewer.capture.raw_events_hint": {
         "en": "Type in the test input field to inspect raw input events."
         ,"ja": "未加工の入力イベントを確認するには、テスト用の入力欄に入力してください。"
+        ,"ru": "Введите текст в тестовое поле, чтобы просмотреть исходные события ввода."
         ,"zh-Hans": "在测试输入框中输入，即可查看原始输入事件。"
     },
     "event_viewer.capture.raw_events_select": {
         "en": "Select a device to start capturing raw input events."
         ,"ja": "未加工の入力イベントを取得するデバイスを選択してください。"
+        ,"ru": "Выберите устройство, чтобы начать захват исходных событий ввода."
         ,"zh-Hans": "选择设备，即可开始捕获原始输入事件。"
     },
     "event_viewer.capture.raw_records": {
         "en": "raw input records"
         ,"ja": "未加工の入力レコード"
+        ,"ru": "Записи исходных событий ввода"
         ,"zh-Hans": "原始输入记录"
     },
     "event_viewer.capture.raw_records_active": {
         "en": "Capturing raw input records without Karabiner-Elements modifications."
         ,"ja": "Karabiner-Elementsによる変更を適用せずに入力レコードを取得中。"
+        ,"ru": "Захват исходных записей событий ввода без применения модификаций Karabiner-Elements."
         ,"zh-Hans": "正在捕获未经 Karabiner-Elements 修改的原始输入记录。"
     },
     "event_viewer.capture.raw_records_empty": {
         "en": "No raw input records received."
         ,"ja": "未加工の入力レコードはまだ受信していません。"
+        ,"ru": "Исходные записи событий ввода не получены."
         ,"zh-Hans": "尚未收到原始输入记录。"
     },
     "event_viewer.capture.raw_records_select": {
         "en": "Select a device to start capturing raw input records."
         ,"ja": "未加工の入力レコードを取得するデバイスを選択してください。"
+        ,"ru": "Выберите устройство, чтобы начать захват исходных записей событий ввода."
         ,"zh-Hans": "选择设备，即可开始捕获原始输入记录。"
     },
     "event_viewer.capture.reports_description": {
@@ -70,6 +82,11 @@
             "Karabiner-Elementsが通常使用する入力値には含まれないイベントが見つかる場合があります。\n",
             "キーを押してここに変化が現れる場合、そのキーをKarabiner-Elementsでサポートできる可能性があります。"
         ]
+        ,"ru": [
+            "Отчёты о вводе позволяют просматривать сигналы, напрямую передаваемые HID-устройством. ",
+            "Они могут показывать события, отсутствующие в данных ввода, обычно используемых Karabiner-Elements.\n",
+            "Если при нажатии клавиши здесь обнаруживается изменение, возможно, Karabiner-Elements сможет поддерживать эту клавишу."
+        ]
         ,"zh-Hans": [
             "通过输入报告，可以直接观察 HID 硬件发送的信号。",
             "其中可能包含 Karabiner-Elements 通常使用的输入值未涵盖的事件。\n",
@@ -79,191 +96,229 @@
     "event_viewer.capture.select_device": {
         "en": "Select the device whose {subject} you want to inspect."
         ,"ja": "{subject}を確認するデバイスを選択してください。"
+        ,"ru": "Выберите устройство, чтобы просмотреть {subject}."
         ,"zh-Hans": "请选择要查看 {subject} 的设备。"
     },
     "event_viewer.capture.start": {
         "en": "Start capture"
         ,"ja": "取得を開始"
+        ,"ru": "Начать захват"
         ,"zh-Hans": "开始捕获"
     },
     "event_viewer.capture.start_hint": {
         "en": "Press Start capture to begin capturing {subject}."
         ,"ja": "「取得を開始」を押すと、{subject}の取得が始まります。"
+        ,"ru": "Нажмите «Начать захват», чтобы захватить {subject}."
         ,"zh-Hans": "点击“开始捕获”，即可开始捕获 {subject}。"
     },
     "event_viewer.capture.stop": {
         "en": "Stop capture"
         ,"ja": "取得を停止"
+        ,"ru": "Остановить захват"
         ,"zh-Hans": "停止捕获"
     },
     "event_viewer.capture.stop_escape": {
         "en": "Stop capture (Esc)"
         ,"ja": "取得を停止（Esc）"
+        ,"ru": "Остановить захват (Esc)"
         ,"zh-Hans": "停止捕获（Esc）"
     },
     "event_viewer.capture.test_input": {
         "en": "Type here to test input"
         ,"ja": "ここに入力して動作を確認"
+        ,"ru": "Введите текст здесь для проверки ввода"
         ,"zh-Hans": "在此输入进行测试"
     },
     "event_viewer.capture.unknown_events": {
         "en": "Capture unknown events"
         ,"ja": "未知のイベントを取得"
+        ,"ru": "Захват неизвестных событий"
         ,"zh-Hans": "捕获未知事件"
     },
     "event_viewer.capture.waiting": {
         "en": "Waiting for device access..."
         ,"ja": "デバイスへのアクセスを待機中..."
+        ,"ru": "Ожидание доступа к устройству..."
         ,"zh-Hans": "正在等待访问设备…"
     },
     "event_viewer.devices.empty": {
         "en": "No devices connected."
         ,"ja": "デバイスが接続されていません。"
+        ,"ru": "Нет подключённых устройств."
         ,"zh-Hans": "未连接任何设备。"
     },
     "event_viewer.events.from": {
         "en": "from {product}"
         ,"ja": "入力元: {product}"
+        ,"ru": "от {product}"
         ,"zh-Hans": "来源：{product}"
     },
     "event_viewer.events.integer_value": {
         "en": "integer value: "
         ,"ja": "整数値: "
+        ,"ru": "целочисленное значение: "
         ,"zh-Hans": "整数值："
     },
     "event_viewer.events.unsupported_usage": {
         "en": "Unsupported HID usage"
         ,"ja": "未対応のHID usage"
+        ,"ru": "Неподдерживаемый код HID"
         ,"zh-Hans": "不支持的 HID 用途（usage）"
     },
     "event_viewer.events.usage": {
         "en": "usage: "
         ,"ja": "usage: "
+        ,"ru": "код HID: "
         ,"zh-Hans": "用途（usage）："
     },
     "event_viewer.events.usage_page": {
         "en": "usage page: "
         ,"ja": "usage page: "
+        ,"ru": "Страница кодов HID: "
         ,"zh-Hans": "用途页（usage page）："
     },
     "event_viewer.frontmost.bundle_identifier": {
         "en": "Bundle Identifier: "
         ,"ja": "バンドル識別子: "
+        ,"ru": "Идентификатор пакета: "
         ,"zh-Hans": "应用标识符（Bundle Identifier）："
     },
     "event_viewer.frontmost.detection_source": {
         "en": "Detection Source: "
         ,"ja": "検出元: "
+        ,"ru": "Источник обнаружения: "
         ,"zh-Hans": "检测来源："
     },
     "event_viewer.frontmost.file_path": {
         "en": "File Path: "
         ,"ja": "ファイルパス: "
+        ,"ru": "Путь к файлу: "
         ,"zh-Hans": "文件路径："
     },
     "event_viewer.frontmost.hint": {
         "en": "Switch to the app whose bundle identifier you want to check."
         ,"ja": "バンドル識別子を確認したいアプリに切り替えてください。"
+        ,"ru": "Переключитесь на приложение, идентификатор пакета которого хотите проверить."
         ,"zh-Hans": "切换到目标应用，即可查看它的应用标识符。"
     },
     "event_viewer.input_monitoring.description": {
         "en": "Karabiner-EventViewer requires Input Monitoring permission to show input events."
         ,"ja": "イベントビューアで入力イベントを表示するには、入力監視の許可が必要です。"
+        ,"ru": "Для отображения событий ввода в Karabiner-EventViewer требуется разрешение на мониторинг ввода."
         ,"zh-Hans": "Karabiner-EventViewer 需要“输入监控”权限才能显示输入事件。"
     },
     "event_viewer.input_monitoring.hint": {
         "en": "Please allow on Privacy & Security System Settings."
         ,"ja": "システム設定の「プライバシーとセキュリティ」で許可してください。"
+        ,"ru": "Предоставьте разрешение в разделе «Конфиденциальность и безопасность» в Системных настройках."
         ,"zh-Hans": "请在“系统设置”的“隐私与安全”中授予该权限。"
     },
     "event_viewer.input_monitoring.open_settings": {
         "en": "Open Privacy & Security System Settings…"
         ,"ja": "「プライバシーとセキュリティ」を開く…"
+        ,"ru": "Открыть раздел «Конфиденциальность и безопасность» в Системных настройках…"
         ,"zh-Hans": "打开“隐私与安全”设置…"
     },
     "event_viewer.input_monitoring.title": {
         "en": "Please allow Karabiner-EventViewer to monitor input events"
         ,"ja": "イベントビューアによる入力イベントの監視を許可してください"
+        ,"ru": "Разрешите Karabiner-EventViewer отслеживать события ввода"
         ,"zh-Hans": "请允许 Karabiner-EventViewer 监控输入事件"
     },
     "event_viewer.macos_key_events.active": {
         "en": "Capturing macOS key events"
         ,"ja": "macOS キーイベントを取得中"
+        ,"ru": "Захват событий клавиатуры macOS"
         ,"zh-Hans": "正在捕获 macOS 键盘事件"
     },
     "event_viewer.macos_key_events.capture_repeats": {
         "en": "Capture key repeats"
         ,"ja": "キーリピートをキャプチャする"
+        ,"ru": "Захватывать повторные нажатия клавиш"
         ,"zh-Hans": "捕获按键重复事件"
     },
     "event_viewer.macos_key_events.description": {
         "en": "Shows the key events macOS sends to apps after Karabiner-Elements applies any remapping."
         ,"ja": "Karabiner-Elements による変換が適用されたあと、macOS がアプリに渡すキーイベントを表示します。"
+        ,"ru": "Показывает события клавиатуры, которые macOS отправляет приложениям после применения переназначений в Karabiner-Elements."
         ,"zh-Hans": "显示经过 Karabiner-Elements 重映射后，macOS 发送给应用的键盘事件。"
     },
     "event_viewer.macos_key_events.failed": {
         "en": "Could not start capturing macOS key events."
         ,"ja": "macOS キーイベントの取得を開始できませんでした。"
+        ,"ru": "Не удалось начать захват событий клавиатуры macOS."
         ,"zh-Hans": "无法开始捕获 macOS 键盘事件。"
     },
     "event_viewer.macos_key_events.flags": {
         "en": "Modifier Flags"
         ,"ja": "修飾フラグ"
+        ,"ru": "Флаги модификаторов"
         ,"zh-Hans": "修饰键标志"
     },
     "event_viewer.macos_key_events.interrupted_secure_input": {
         "en": "Secure Keyboard Entry was enabled. Some key events may be missing."
         ,"ja": "キーボード入力の保護が有効になりました。一部のキーイベントが記録されていない可能性があります。"
+        ,"ru": "Включён режим безопасного ввода с клавиатуры. Некоторые события клавиатуры могут отсутствовать."
         ,"zh-Hans": "安全键盘输入已启用，可能遗漏了部分键盘事件。"
     },
     "event_viewer.macos_key_events.interrupted_timeout": {
         "en": "The event tap timed out. Some key events may be missing."
         ,"ja": "イベントタップがタイムアウトしました。一部のキーイベントが記録されていない可能性があります。"
+        ,"ru": "Время ожидания перехватчика событий истекло. Некоторые события клавиатуры могут отсутствовать."
         ,"zh-Hans": "事件监听超时，可能遗漏了部分键盘事件。"
     },
     "event_viewer.macos_key_events.interrupted_user_input": {
         "en": "User input disabled the event tap. Some key events may be missing."
         ,"ja": "ユーザー入力によりイベントタップが無効になりました。一部のキーイベントが記録されていない可能性があります。"
+        ,"ru": "Пользовательский ввод отключил перехватчик событий. Некоторые события клавиатуры могут отсутствовать."
         ,"zh-Hans": "用户输入停用了事件监听，可能遗漏了部分键盘事件。"
     },
     "event_viewer.macos_key_events.key_code": {
         "en": "Key Code"
         ,"ja": "キーコード"
+        ,"ru": "Код клавиши"
         ,"zh-Hans": "键码"
     },
     "event_viewer.macos_key_events.repeat": {
         "en": "Repeat"
         ,"ja": "リピート"
+        ,"ru": "Повтор"
         ,"zh-Hans": "重复"
     },
     "event_viewer.macos_key_events.start_hint": {
         "en": "Press Start capture to begin."
         ,"ja": "「取得を開始」を押してください。"
+        ,"ru": "Нажмите «Начать захват» для записи событий."
         ,"zh-Hans": "点击“开始捕获”以开始。"
     },
     "event_viewer.macos_key_events.timestamp": {
         "en": "Timestamp (ns)"
         ,"ja": "タイムスタンプ（ns）"
+        ,"ru": "Метка времени (нс)"
         ,"zh-Hans": "时间戳（纳秒）"
     },
     "event_viewer.macos_key_events.type": {
         "en": "Event Type"
         ,"ja": "イベント種別"
+        ,"ru": "Тип события"
         ,"zh-Hans": "事件类型"
     },
     "event_viewer.records.data": {
         "en": "Data"
         ,"ja": "データ"
+        ,"ru": "Данные"
         ,"zh-Hans": "数据"
     },
     "event_viewer.records.report_id": {
         "en": "Report ID"
         ,"ja": "レポートID"
+        ,"ru": "Идентификатор отчёта"
         ,"zh-Hans": "报告 ID"
     },
     "event_viewer.records.timestamp": {
         "en": "Timestamp"
         ,"ja": "時刻"
+        ,"ru": "Метка времени"
         ,"zh-Hans": "时间戳"
     },
     "event_viewer.secure_input.cannot_capture": {
@@ -275,6 +330,10 @@
             "他のアプリでキーボード入力のセキュリティが保護されています。（パスワード入力欄が開いているなど）\n",
             "保護されている間はイベントビューアではイベントを取得できません。"
         ]
+        ,"ru": [
+            "В другом приложении включён режим безопасного ввода с клавиатуры (например, открыто поле ввода пароля).\n",
+            "Пока эта защита активна, EventViewer не может захватывать события."
+        ]
         ,"zh-Hans": [
             "其他应用已启用“安全键盘输入”（例如正在显示密码输入框）。\n",
             "此保护启用期间，事件查看器无法捕获输入事件。"
@@ -283,66 +342,79 @@
     "event_viewer.secure_input.title": {
         "en": "Secure Keyboard Entry is enabled in another application"
         ,"ja": "他のアプリでキーボード入力のセキュリティが保護されています。"
+        ,"ru": "В другом приложении включён режим безопасного ввода с клавиатуры"
         ,"zh-Hans": "其他应用已启用“安全键盘输入”"
     },
     "event_viewer.settings.stay_on_top": {
         "en": "Force EventViewer to stay on top of other windows"
         ,"ja": "イベントビューアを他のウィンドウより手前に表示"
+        ,"ru": "Закрепить окно EventViewer поверх остальных окон"
         ,"zh-Hans": "始终将事件查看器窗口置于其他窗口上方"
     },
     "event_viewer.sidebar.devices": {
         "en": "Devices"
         ,"ja": "デバイス"
+        ,"ru": "Устройства"
         ,"zh-Hans": "设备"
     },
     "event_viewer.sidebar.frontmost_application": {
         "en": "Frontmost App History"
         ,"ja": "最前面のアプリの履歴"
+        ,"ru": "История приложений на переднем плане"
         ,"zh-Hans": "前台应用历史"
     },
     "event_viewer.sidebar.input_events": {
         "en": "Capture Input Events"
         ,"ja": "入力イベントの取得"
+        ,"ru": "Захват событий ввода"
         ,"zh-Hans": "捕获输入事件"
     },
     "event_viewer.sidebar.macos_key_events": {
         "en": "Capture macOS Key Events"
         ,"ja": "macOS キーイベントの取得"
+        ,"ru": "Захват событий клавиатуры macOS"
         ,"zh-Hans": "捕获 macOS 键盘事件"
     },
     "event_viewer.sidebar.raw_input_events": {
         "en": "Capture Raw Input Events"
         ,"ja": "未加工の入力イベントの取得"
+        ,"ru": "Захват исходных событий ввода"
         ,"zh-Hans": "捕获原始输入事件"
     },
     "event_viewer.sidebar.raw_input_records": {
         "en": "Capture Raw Input Records"
         ,"ja": "未加工の入力レコードの取得"
+        ,"ru": "Захват исходных записей ввода"
         ,"zh-Hans": "捕获原始输入记录"
     },
     "event_viewer.sidebar.section.capture": {
         "en": "Capture"
         ,"ja": "キャプチャ"
+        ,"ru": "Захват"
         ,"zh-Hans": "捕获"
     },
     "event_viewer.sidebar.section.state": {
         "en": "State"
         ,"ja": "状態"
+        ,"ru": "Состояние"
         ,"zh-Hans": "状态"
     },
     "event_viewer.sidebar.variables": {
         "en": "Variables"
         ,"ja": "変数"
+        ,"ru": "Переменные"
         ,"zh-Hans": "变量"
     },
     "event_viewer.stay_on_top.status": {
         "en": "Stay on top: {value}"
         ,"ja": "常に手前に表示: {value}"
+        ,"ru": "Поверх остальных окон: {value}"
         ,"zh-Hans": "窗口置顶：{value}"
     },
     "event_viewer.variables.clear": {
         "en": "Clear user variables"
         ,"ja": "ユーザー変数を消去"
+        ,"ru": "Очистить пользовательские переменные"
         ,"zh-Hans": "清除用户变量"
     }
 }
