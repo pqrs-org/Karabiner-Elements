@@ -1,0 +1,14 @@
+[
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_command"] },               "time_stamp": 100,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_shift", "left_command"] }, "time_stamp": 200,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_command"] },               "time_stamp": 300,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "v" }],                        "modifiers": ["left_command"] },               "time_stamp": 305,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [ { "key_code": "v" }, { "key_code": "c" } ], "modifiers": ["left_command"] },               "time_stamp": 700,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "v" }],                        "modifiers": ["left_command"] },               "time_stamp": 800,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_command"] },               "time_stamp": 900,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "c" }],                        "modifiers": ["left_command"] },               "time_stamp": 1000, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": ["left_command"] },               "time_stamp": 1100, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": [] },                             "time_stamp": 1200, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "v" }],                        "modifiers": [] },                             "time_stamp": 1300, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                           "modifiers": [] },                             "time_stamp": 1400, "type": "keyboard_input" }
+]

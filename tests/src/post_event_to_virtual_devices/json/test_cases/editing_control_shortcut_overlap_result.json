@@ -1,0 +1,16 @@
+[
+    { "keyboard_input": { "keys": [],                                                                       "modifiers": ["left_control"] },                "time_stamp": 100,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                                                       "modifiers": [] },                              "time_stamp": 200,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                                                       "modifiers": ["left_option"] },                 "time_stamp": 205,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "delete_or_backspace" }],                                  "modifiers": ["left_option"] },                 "time_stamp": 210,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "delete_or_backspace" }],                                  "modifiers": ["left_control", "left_option"] }, "time_stamp": 300,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "delete_or_backspace" }],                                  "modifiers": ["left_control"] },                "time_stamp": 305,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "delete_or_backspace" }],                                  "modifiers": [] },                              "time_stamp": 310,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [ { "key_code": "delete_or_backspace" }, { "key_code": "right_arrow" } ], "modifiers": [] },                              "time_stamp": 315,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "right_arrow" }],                                          "modifiers": [] },                              "time_stamp": 400,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                                                       "modifiers": [] },                              "time_stamp": 500,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "right_arrow" }],                                          "modifiers": [] },                              "time_stamp": 600,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                                                       "modifiers": [] },                              "time_stamp": 700,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "f" }],                                                    "modifiers": [] },                              "time_stamp": 900,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                                                                       "modifiers": [] },                              "time_stamp": 1000, "type": "keyboard_input" }
+]

@@ -1,0 +1,98 @@
+{
+    "000-rules": [
+        [
+            {
+                "type": "basic",
+                "from": { "key_code": "left_control", "modifiers": { "mandatory": ["left_command"] } },
+                "to": [{ "key_code": "left_control", "modifiers": ["left_command"], "lazy": true }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "f", "modifiers": { "mandatory": ["command", "control"] } },
+                "to": [{ "key_code": "open_bracket", "modifiers": ["left_command", "left_shift"] }]
+            },
+            {
+                "type": "basic",
+                "from": { "key_code": "f", "modifiers": { "mandatory": ["control"], "optional": ["shift"] } },
+                "to": [{ "key_code": "right_arrow" }]
+            }
+        ]
+    ],
+    "001-events": [
+        // Press F with both modifiers held.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_command" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 100 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 200 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 300 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 400 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+
+        // Release Command and press F again while keeping Control held.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_command" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 500 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 600 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 700 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+
+        // Finish by typing a plain F.
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "left_control" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 800 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 900 },
+            "event_type": "key_down",
+            "lazy": false, "validity": true
+        },
+        {
+            "device_id": 1,
+            "event": { "momentary_switch_event": { "key_code": "f" }, "type": "momentary_switch_event" },
+            "event_time_stamp": { "time_stamp": 1000 },
+            "event_type": "key_up",
+            "lazy": false, "validity": true
+        }
+    ]
+}

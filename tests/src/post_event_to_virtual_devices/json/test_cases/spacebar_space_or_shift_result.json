@@ -1,0 +1,14 @@
+[
+    { "keyboard_input": { "keys": [{ "key_code": "spacebar" }], "modifiers": [] },             "time_stamp": 200,   "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                           "modifiers": [] },             "time_stamp": 205,   "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                           "modifiers": ["left_shift"] }, "time_stamp": 10400, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "a" }],        "modifiers": ["left_shift"] }, "time_stamp": 10405, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                           "modifiers": ["left_shift"] }, "time_stamp": 10500, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "b" }],        "modifiers": ["left_shift"] }, "time_stamp": 10600, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                           "modifiers": ["left_shift"] }, "time_stamp": 10700, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                           "modifiers": [] },             "time_stamp": 10900, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "c" }],        "modifiers": [] },             "time_stamp": 10905, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                           "modifiers": [] },             "time_stamp": 11000, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "spacebar" }], "modifiers": [] },             "time_stamp": 11200, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                           "modifiers": [] },             "time_stamp": 11205, "type": "keyboard_input" }
+]

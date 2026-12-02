@@ -1,0 +1,12 @@
+[
+    { "keyboard_input": { "keys": [{ "key_code": "escape" }], "modifiers": [] },               "time_stamp": 200,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                         "modifiers": [] },               "time_stamp": 205,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                         "modifiers": ["left_control"] }, "time_stamp": 400,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "c" }],      "modifiers": ["left_control"] }, "time_stamp": 405,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                         "modifiers": ["left_control"] }, "time_stamp": 600,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                         "modifiers": [] },               "time_stamp": 700,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "c" }],      "modifiers": [] },               "time_stamp": 705,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                         "modifiers": [] },               "time_stamp": 800,  "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [{ "key_code": "escape" }], "modifiers": [] },               "time_stamp": 1000, "type": "keyboard_input" },
+    { "keyboard_input": { "keys": [],                         "modifiers": [] },               "time_stamp": 1005, "type": "keyboard_input" }
+]

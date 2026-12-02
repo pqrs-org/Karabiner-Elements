@@ -315,6 +315,11 @@
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/modifier_pointing_button_to_modifier_pointing_button_1_result.json"
     },
     {
+        "description": "Tap Caps Lock for Escape and hold it for a Control shortcut",
+        "input_event_queue": "json/test_cases/caps_lock_escape_or_control_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/caps_lock_escape_or_control_result.json"
+    },
+    {
         "description": "to_if_alone_1",
         "input_event_queue": "json/test_cases/to_if_alone_1_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_alone_1_result.json"
@@ -418,6 +423,11 @@
         "description": "cancel a held-down action after a remapped simultaneous press loses a source device",
         "input_event_queue": "json/test_cases/to_if_held_down_remapped_simultaneous_device_input_ended_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/to_if_held_down_remapped_simultaneous_device_input_ended_result.json"
+    },
+    {
+        "description": "Tap Space or hold it to type uppercase letters",
+        "input_event_queue": "json/test_cases/spacebar_space_or_shift_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/spacebar_space_or_shift_result.json"
     },
     {
         "description": "to_if_held_down_1 (canceled by self)",
@@ -638,6 +648,26 @@
         "description": "lazy_2 (with to_if_alone)",
         "input_event_queue": "json/test_cases/lazy_2_input.jsonc",
         "expected_post_event_to_virtual_devices_queue": "json/test_cases/lazy_2_result.json"
+    },
+    {
+        "description": "Use Command+Control+F, then release Command and use Control+F",
+        "input_event_queue": "json/test_cases/editing_command_control_handoff_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/editing_command_control_handoff_result.json"
+    },
+    {
+        "description": "Release Shift between selection and movement with Control+F",
+        "input_event_queue": "json/test_cases/editing_shift_control_handoff_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/editing_shift_control_handoff_result.json"
+    },
+    {
+        "description": "Overlap Control+W with Control+F and return to plain typing",
+        "input_event_queue": "json/test_cases/editing_control_shortcut_overlap_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/editing_control_shortcut_overlap_result.json"
+    },
+    {
+        "description": "Press Command again for Copy while the remapped Paste key is held",
+        "input_event_queue": "json/test_cases/command_repress_after_remapped_paste_input.jsonc",
+        "expected_post_event_to_virtual_devices_queue": "json/test_cases/command_repress_after_remapped_paste_result.json"
     },
     {
         "description": "repeat_1",
