@@ -28,7 +28,7 @@ public:
 
   virtual bool needs_virtual_hid_pointing() const = 0;
 
-  [[nodiscard]] virtual bool uses_caps_lock_led_override() const = 0;
+  [[nodiscard]] virtual bool uses_led_override(led_type type) const = 0;
 
   virtual void handle_device_keys_and_pointing_buttons_are_released_event(const event_queue::entry&,
                                                                           event_queue::queue&) {

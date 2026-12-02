@@ -189,8 +189,9 @@ public:
     return false;
   }
 
-  [[nodiscard]] bool uses_caps_lock_led_override() const {
-    return event_definition_.get_type() == event_definition::type::set_caps_lock_led;
+  [[nodiscard]] bool uses_led_override(led_type type) const {
+    return type == led_type::caps_lock &&
+           event_definition_.get_type() == event_definition::type::set_caps_lock_led;
   }
 
   std::vector<momentary_switch_event> make_modifier_events() const {

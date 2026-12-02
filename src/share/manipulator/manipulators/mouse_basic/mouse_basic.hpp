@@ -189,7 +189,7 @@ public:
     return true;
   }
 
-  [[nodiscard]] bool uses_caps_lock_led_override() const override {
+  [[nodiscard]] bool uses_led_override(led_type) const override {
     return false;
   }
 
