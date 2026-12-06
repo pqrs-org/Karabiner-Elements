@@ -195,7 +195,7 @@ public:
   // Be careful calling `save` method.
   // If the configuration file is corrupted temporarily (user editing the configuration file in editor),
   // the user data will be lost by the `save` method.
-  // Thus, we should call the `save` method only when it is neccessary.
+  // Thus, we should call the `save` method only when it is necessary.
 
   void sync_save_to_file() {
     pqrs::osx::process_info::scoped_sudden_termination_blocker sudden_termination_blocker;
