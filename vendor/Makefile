@@ -1,16 +1,11 @@
-all:
-	rm -fr vendor
-	cmake -S . -B build
-	cmake --build build
-
-clean:
-	rm -fr build vendor
-	$(MAKE) -C duktape-src clean
+.PHONY: update build clean
 
 update:
-	git -C cpm-cmake-package-lock pull
-	$(MAKE) all
+	git submodule update --init --remote --checkout -- vendor-package-manager
+	node vendor-package-manager/src/cli.ts vendor
 
-.PHONY: build
 build:
 	$(MAKE) -C duktape-src
+
+clean:
+	$(MAKE) -C duktape-src clean

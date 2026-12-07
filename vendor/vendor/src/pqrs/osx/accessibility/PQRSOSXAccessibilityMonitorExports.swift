@@ -56,7 +56,8 @@ func PQRSOSXAccessibilityMonitorUnsetCallback(_ generation: UInt64) {
 
 @_cdecl("pqrs_osx_accessibility_monitor_trigger")
 func PQRSOSXAccessibilityMonitorTrigger(_ generation: UInt64) {
-  syncMainActorCall {
+  // Shutdown on the main thread can wait for the dispatcher to drain.
+  DispatchQueue.main.async {
     PQRSOSXAccessibility.Monitor.shared.trigger(generation: generation)
   }
 }

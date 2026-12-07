@@ -9,13 +9,17 @@
 #include "impl/impl.h"
 #include <atomic>
 #include <cstdlib>
+#include <dispatch/dispatch.h>
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <nod/nod.hpp>
 #include <optional>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
+#include <pqrs/signal_slot/signal.hpp>
+#include <utility>
+#include <variant>
 
 namespace pqrs::osx::accessibility {
 class monitor final : public dispatcher::extra::dispatcher_client {
@@ -43,17 +47,71 @@ public:
     bool operator==(const configuration&) const = default;
   };
 
+  using application_snapshot = pqrs::not_null_shared_ptr_t<const application>;
+  using focused_ui_element_snapshot = pqrs::not_null_shared_ptr_t<const focused_ui_element>;
+
+  struct handlers final {
+    std::function<void(application_snapshot)> frontmost_application_changed{};
+    std::function<void(focused_ui_element_snapshot)> focused_ui_element_changed{};
+  };
+
+  // Omitted handlers are ignored. Both handlers run on the dispatcher thread.
+  // Lvalues are copied. Rvalues are cleared when their handlers are taken.
+  // Stored captures are destroyed asynchronously on a background queue,
+  // including when an inactive monitor rejects the subscription.
+  // Keep the connection while notifications are needed and reset or destroy
+  // it outside its callbacks.
+  [[nodiscard]] signal_slot::scoped_connection connect(const handlers& callbacks) {
+    return connect(handlers(callbacks));
+  }
+
+  [[nodiscard]] signal_slot::scoped_connection connect(handlers&& callbacks) {
+    if (!callbacks.frontmost_application_changed && !callbacks.focused_ui_element_changed) {
+      return {};
+    }
+
+    auto stored = store_handlers(callbacks);
+    if (!active_.load()) {
+      return {};
+    }
+
+    auto connection = notifications_.connect([callbacks = std::move(stored)](const notification& event) {
+      if (const auto* snapshot = std::get_if<application_snapshot>(&event)) {
+        if (callbacks->frontmost_application_changed) {
+          callbacks->frontmost_application_changed(*snapshot);
+        }
+      } else if (callbacks->focused_ui_element_changed) {
+        callbacks->focused_ui_element_changed(std::get<focused_ui_element_snapshot>(event));
+      }
+    });
+
+    // Termination can disconnect the signal while this subscription is being registered.
+    if (!active_.load()) {
+      return {};
+    }
+    return connection;
+  }
+
 private:
+  using notification = std::variant<application_snapshot, focused_ui_element_snapshot>;
+
+  static std::shared_ptr<handlers> store_handlers(handlers& callbacks) {
+    std::shared_ptr<handlers> stored(new handlers, [](handlers* value) {
+      // A capture destructor can wait for MainActor or the dispatcher.
+      dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), value, [](void* context) {
+        delete static_cast<handlers*>(context);
+      });
+    });
+
+    // Moving a std::function can leave the source holding its target.
+    stored->frontmost_application_changed.swap(callbacks.frontmost_application_changed);
+    stored->focused_ui_element_changed.swap(callbacks.focused_ui_element_changed);
+    return stored;
+  }
+
   // Keep the guard first so member initialization failures also detach.
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
-public:
-  // Signals (invoked from the dispatcher thread)
-
-  nod::signal<void(pqrs::not_null_shared_ptr_t<application>)> frontmost_application_changed;
-  nod::signal<void(pqrs::not_null_shared_ptr_t<focused_ui_element>)> focused_ui_element_changed;
-
-private:
   monitor(const monitor&) = delete;
 
   monitor(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher)
@@ -86,6 +144,7 @@ private:
     unregister_callback();
 
     detach_from_dispatcher();
+    notifications_.unsafe_disconnect_all_slots();
   }
 
 public:
@@ -173,9 +232,10 @@ public:
     return shared_monitor_;
   }
 
-  // Retrieves a snapshot of the current state, then asynchronously invokes the signals.
-  // A typical use is to call this right after setting the signals.
-  void trigger() {
+  // Schedules snapshot retrieval on MainActor, then delivers the snapshot on
+  // the dispatcher. Requests are scoped to the current monitor generation.
+  // A typical use is to call this immediately after subscribing.
+  void async_trigger() {
     if (active_.load()) {
       pqrs_osx_accessibility_monitor_trigger(generation_);
     }
@@ -209,8 +269,8 @@ private:
     }
   }
 
-  static pqrs::not_null_shared_ptr_t<application> make_application(const pqrs_osx_accessibility_snapshot& snapshot) {
-    pqrs::not_null_shared_ptr_t<application> result(std::make_shared<application>());
+  static application_snapshot make_application(const pqrs_osx_accessibility_snapshot& snapshot) {
+    auto result = std::make_shared<application>();
 
     if (snapshot.application_name) {
       result->set_name(snapshot.application_name);
@@ -242,8 +302,8 @@ private:
     return result;
   }
 
-  static pqrs::not_null_shared_ptr_t<focused_ui_element> make_focused_ui_element(const pqrs_osx_accessibility_snapshot& snapshot) {
-    pqrs::not_null_shared_ptr_t<focused_ui_element> result(std::make_shared<focused_ui_element>());
+  static focused_ui_element_snapshot make_focused_ui_element(const pqrs_osx_accessibility_snapshot& snapshot) {
+    auto result = std::make_shared<focused_ui_element>();
 
     if (snapshot.role) {
       result->set_role(snapshot.role);
@@ -289,15 +349,15 @@ private:
     auto current_focused_ui_element = make_focused_ui_element(*snapshot);
 
     enqueue_to_dispatcher([this, forced, current_application, current_focused_ui_element] {
-      // `force` is non-zero when trigger() explicitly requests callbacks even if the snapshot is unchanged.
+      // `force` is non-zero when async_trigger() explicitly requests callbacks even if the snapshot is unchanged.
       if (forced || *last_application_ != *current_application) {
         last_application_ = current_application;
-        frontmost_application_changed(current_application);
+        notifications_(current_application);
       }
 
       if (forced || *last_focused_ui_element_ != *current_focused_ui_element) {
         last_focused_ui_element_ = current_focused_ui_element;
-        focused_ui_element_changed(current_focused_ui_element);
+        notifications_(current_focused_ui_element);
       }
     });
   }
@@ -307,8 +367,9 @@ private:
   // Distinguishes delayed operations from a previous shared monitor instance.
   static inline std::atomic_uint64_t next_generation_{1};
 
-  pqrs::not_null_shared_ptr_t<application> last_application_{std::make_shared<application>()};
-  pqrs::not_null_shared_ptr_t<focused_ui_element> last_focused_ui_element_{std::make_shared<focused_ui_element>()};
+  signal_slot::signal<void(const notification&)> notifications_;
+  application_snapshot last_application_{std::make_shared<const application>()};
+  focused_ui_element_snapshot last_focused_ui_element_{std::make_shared<const focused_ui_element>()};
   const uint64_t generation_{next_generation_.fetch_add(1)};
   std::atomic_bool active_{false};
 };

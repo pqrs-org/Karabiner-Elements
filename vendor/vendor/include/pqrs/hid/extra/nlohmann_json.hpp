@@ -24,17 +24,20 @@ template <typename T>
 inline void from_json(const nlohmann::json& j, T& value) {
   using underlying_type = type_safe::underlying_type<T>;
 
-  if constexpr (std::is_arithmetic_v<underlying_type>) {
+  if constexpr (std::is_integral_v<underlying_type>) {
+    value = T(json::get_checked_integer<underlying_type>(j, "json"));
+
+  } else if constexpr (std::is_arithmetic_v<underlying_type>) {
     json::requires_number(j, "json");
+    value = T(j.get<underlying_type>());
 
   } else if constexpr (std::is_same_v<underlying_type, std::string>) {
     json::requires_string(j, "json");
+    value = T(j.get<underlying_type>());
 
   } else {
     static_assert(always_false_v<underlying_type>, "unsupported strong_typedef underlying type");
   }
-
-  value = T(j.get<underlying_type>());
 }
 } // namespace detail
 

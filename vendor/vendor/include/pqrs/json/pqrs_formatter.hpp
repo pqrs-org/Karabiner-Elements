@@ -4,11 +4,12 @@
 // Distributed under the Boost Software License, Version 1.0.
 // (See https://www.boost.org/LICENSE_1_0.txt)
 
-#include <iomanip>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <sstream>
+#include <stdexcept>
 #include <unordered_set>
+#include <utility>
 
 namespace pqrs::json::pqrs_formatter {
 
@@ -62,16 +63,33 @@ namespace pqrs::json::pqrs_formatter {
 
 struct options {
   std::optional<int> indent_size;
-  std::optional<nlohmann::json::error_handler_t> error_handler;
+  // Only string values may be repaired. Object keys must be valid UTF-8
+  // because repairing them can cause distinct keys to serialize identically.
+  std::optional<nlohmann::json::error_handler_t> string_value_error_handler;
   std::unordered_set<std::string> force_multi_line_array_object_keys;
 };
 
 namespace impl {
 
+// Bound the width of each indentation so large documents can still be formatted.
+inline constexpr int max_indentation_width = 1024;
+
+template <typename T>
+inline void check_depth(const T& json, size_t remaining) {
+  if (remaining == 0) {
+    throw std::length_error("JSON formatting depth exceeded");
+  }
+  if (json.is_structured()) {
+    for (const auto& child : json) {
+      check_depth(child, remaining - 1);
+    }
+  }
+}
+
 template <typename T>
 [[nodiscard]] inline bool multi_line(const T& json,
                                      const options& options,
-                                     std::optional<std::string> parent_object_key) {
+                                     const typename T::string_t* parent_object_key) {
   if (json.is_object()) {
     if (json.empty()) {
       return false;
@@ -80,7 +98,7 @@ template <typename T>
     if (json.size() == 1) {
       return multi_line(json.begin().value(),
                         options,
-                        json.begin().key());
+                        &json.begin().key());
     }
 
     if (json.size() > 1) {
@@ -88,10 +106,8 @@ template <typename T>
     }
 
   } else if (json.is_array()) {
-    if (auto key = parent_object_key) {
-      if (options.force_multi_line_array_object_keys.contains(*key)) {
-        return true;
-      }
+    if (parent_object_key && options.force_multi_line_array_object_keys.contains(*parent_object_key)) {
+      return true;
     }
 
     if (json.empty()) {
@@ -101,7 +117,7 @@ template <typename T>
     if (json.size() == 1) {
       return multi_line(json[0],
                         options,
-                        std::nullopt);
+                        nullptr);
     }
 
     for (const auto& j : json) {
@@ -117,7 +133,16 @@ template <typename T>
 inline void indent(std::ostringstream& ss,
                    const options& options,
                    int indent_level) {
-  for (int i = 0; i < options.indent_size.value_or(4) * indent_level; ++i) {
+  const auto indent_size = options.indent_size.value_or(4);
+  if (indent_size <= 0 || indent_level <= 0) {
+    return;
+  }
+  if (indent_size > max_indentation_width / indent_level) {
+    throw std::length_error("JSON formatting indentation width exceeded");
+  }
+
+  const auto width = indent_size * indent_level;
+  for (int i = 0; i < width; ++i) {
     ss << ' ';
   }
 }
@@ -126,7 +151,7 @@ template <typename T>
 inline void format(std::ostringstream& ss,
                    const T& json,
                    const options& options,
-                   std::optional<std::string> parent_object_key,
+                   const typename T::string_t* parent_object_key,
                    int indent_level) {
   if (json.is_object()) {
     if (!multi_line(json, options, parent_object_key)) {
@@ -141,12 +166,13 @@ inline void format(std::ostringstream& ss,
 
         ss << "{ ";
 
-        ss << std::quoted(json.begin().key()) << ": ";
+        // Write the object key in strict mode to avoid collisions after UTF-8 repair.
+        ss << T(json.begin().key()).dump() << ": ";
 
         format(ss,
                json.begin().value(),
                options,
-               json.begin().key(),
+               &json.begin().key(),
                indent_level + 1);
 
         ss << " }";
@@ -170,11 +196,13 @@ inline void format(std::ostringstream& ss,
                options,
                indent_level + 1);
 
-        ss << std::quoted(k) << ": ";
+        // Write the object key in strict mode to avoid collisions after UTF-8 repair.
+        ss << T(k).dump() << ": ";
+
         format(ss,
                v,
                options,
-               k,
+               &k,
                indent_level + 1);
       }
 
@@ -204,7 +232,7 @@ inline void format(std::ostringstream& ss,
         format(ss,
                v,
                options,
-               std::nullopt,
+               nullptr,
                indent_level + 1);
       }
 
@@ -231,7 +259,7 @@ inline void format(std::ostringstream& ss,
         format(ss,
                v,
                options,
-               std::nullopt,
+               nullptr,
                indent_level + 1);
       }
 
@@ -247,7 +275,7 @@ inline void format(std::ostringstream& ss,
     ss << json.dump(0,
                     ' ',
                     false,
-                    options.error_handler.value_or(nlohmann::json::error_handler_t::strict));
+                    options.string_value_error_handler.value_or(nlohmann::json::error_handler_t::strict));
   }
 }
 
@@ -256,9 +284,12 @@ inline void format(std::ostringstream& ss,
 template <typename T>
 [[nodiscard]] inline std::string format(const T& json,
                                         const options& options) {
+  impl::check_depth(json, 128);
   std::ostringstream ss;
-  impl::format(ss, json, options, std::nullopt, 0);
-  return ss.str();
+  // A write failure must not return partial JSON to the caller.
+  ss.exceptions(std::ios_base::badbit | std::ios_base::failbit);
+  impl::format(ss, json, options, nullptr, 0);
+  return std::move(ss).str();
 }
 
 } // namespace pqrs::json::pqrs_formatter

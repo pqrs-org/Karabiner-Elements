@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths-ignore:
-      - vendor/cpm-cmake-package-lock
+      - vendor/vendor-package-manager
   pull_request:
 
 concurrency:

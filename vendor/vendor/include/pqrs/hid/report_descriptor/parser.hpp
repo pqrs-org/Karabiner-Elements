@@ -45,6 +45,7 @@ enum class parse_error_code {
   unclosed_delimiter,
   unclosed_global_state,
   unclosed_collection,
+  collection_path_budget_exceeded,
 };
 
 class parse_error final {
@@ -567,6 +568,9 @@ struct report_offset_key final {
   impl::local_state local;
   std::vector<impl::global_state> global_stack;
   std::vector<collection> collection_path;
+  // Bound the sum of path entries retained by all report fields.
+  constexpr size_t maximum_collection_path_entries = 65536;
+  size_t remaining_collection_path_entries = maximum_collection_path_entries;
   std::map<impl::report_offset_key, size_t> report_offsets;
   std::vector<report_field> report_fields;
   bool report_main_item_seen{false};
@@ -913,6 +917,12 @@ struct report_offset_key final {
             return std::unexpected(parse_error(parse_error_code::report_size_overflow,
                                                item_offset));
           }
+
+          if (collection_path.size() > remaining_collection_path_entries) {
+            return std::unexpected(parse_error(parse_error_code::collection_path_budget_exceeded,
+                                               item_offset));
+          }
+          remaining_collection_path_entries -= collection_path.size();
 
           report_fields.emplace_back(*field_report_type,
                                      report_id::value_t(global.report_id),
