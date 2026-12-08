@@ -4,8 +4,10 @@
 // Distributed under the Boost Software License, Version 1.0.
 // (See https://www.boost.org/LICENSE_1_0.txt)
 
-#include <mapbox/eternal.hpp>
+#include "impl/usage_map.hpp"
+#include <cstdint>
 #include <optional>
+#include <pqrs/hid.hpp>
 #include <pqrs/osx/iokit_types.hpp>
 
 namespace pqrs::osx::cg_event {
@@ -212,7 +214,7 @@ namespace impl {
 #define PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(name) \
   {hid::usage::keyboard_or_keypad::name, name}
 
-constexpr auto usage_page_keyboard_or_keypad_map = mapbox::eternal::map<hid::usage::value_t, value_t>({
+constexpr auto usage_page_keyboard_or_keypad_map = cg_event::impl::make_usage_map<value_t>({
     PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(keyboard_a),
     PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(keyboard_b),
     PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(keyboard_c),
@@ -394,7 +396,7 @@ constexpr auto usage_page_keyboard_or_keypad_map = mapbox::eternal::map<hid::usa
 #define PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(name) \
   {hid::usage::consumer::name, consumer_##name}
 
-constexpr auto usage_page_consumer_map = mapbox::eternal::map<hid::usage::value_t, value_t>({
+constexpr auto usage_page_consumer_map = cg_event::impl::make_usage_map<value_t>({
     PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(voice_command),
 });
 
@@ -407,7 +409,7 @@ constexpr auto usage_page_consumer_map = mapbox::eternal::map<hid::usage::value_
 #define PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(name) \
   {hid::usage::apple_vendor_keyboard::name, apple_vendor_keyboard_##name}
 
-constexpr auto usage_page_apple_vendor_keyboard_map = mapbox::eternal::map<hid::usage::value_t, value_t>({
+constexpr auto usage_page_apple_vendor_keyboard_map = cg_event::impl::make_usage_map<value_t>({
     PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(spotlight),
     PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(dashboard),
     PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(function),
@@ -424,7 +426,7 @@ constexpr auto usage_page_apple_vendor_keyboard_map = mapbox::eternal::map<hid::
 #define PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(name) \
   {hid::usage::apple_vendor_top_case::name, apple_vendor_top_case_##name}
 
-constexpr auto usage_page_apple_vendor_top_case_map = mapbox::eternal::map<hid::usage::value_t, value_t>({
+constexpr auto usage_page_apple_vendor_top_case_map = cg_event::impl::make_usage_map<value_t>({
     PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(keyboard_fn),
 });
 
@@ -437,45 +439,26 @@ constexpr auto usage_page_apple_vendor_top_case_map = mapbox::eternal::map<hid::
 #define PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(name) \
   {hid::usage::generic_desktop::name, generic_desktop_##name}
 
-constexpr auto usage_page_generic_desktop_map = mapbox::eternal::map<hid::usage::value_t, value_t>({
+constexpr auto usage_page_generic_desktop_map = cg_event::impl::make_usage_map<value_t>({
     PQRS_OSX_CG_EVENT_KEY_CODE_PAIR(do_not_disturb),
 });
 
 #undef PQRS_OSX_CG_EVENT_KEY_CODE_PAIR
-
-template <typename T>
-[[nodiscard]] inline std::optional<key_code::value_t> find(const T& map, hid::usage::value_t usage) noexcept {
-  auto it = map.find(usage);
-  if (it != std::end(map)) {
-    return it->second;
-  }
-  return std::nullopt;
-}
-
-template <typename T>
-[[nodiscard]] inline std::optional<hid::usage::value_t> find_usage(const T& map, key_code::value_t key_code) noexcept {
-  for (const auto& [usage, mapped_key_code] : map) {
-    if (mapped_key_code == key_code) {
-      return usage;
-    }
-  }
-  return std::nullopt;
-}
 } // namespace impl
 } // namespace key_code
 
 [[nodiscard]] inline std::optional<key_code::value_t> make_key_code(hid::usage_page::value_t usage_page,
                                                                     hid::usage::value_t usage) noexcept {
   if (usage_page == hid::usage_page::keyboard_or_keypad) {
-    return key_code::impl::find(key_code::impl::usage_page_keyboard_or_keypad_map, usage);
+    return impl::find_mapped_value(key_code::impl::usage_page_keyboard_or_keypad_map, usage);
   } else if (usage_page == hid::usage_page::consumer) {
-    return key_code::impl::find(key_code::impl::usage_page_consumer_map, usage);
+    return impl::find_mapped_value(key_code::impl::usage_page_consumer_map, usage);
   } else if (usage_page == hid::usage_page::apple_vendor_keyboard) {
-    return key_code::impl::find(key_code::impl::usage_page_apple_vendor_keyboard_map, usage);
+    return impl::find_mapped_value(key_code::impl::usage_page_apple_vendor_keyboard_map, usage);
   } else if (usage_page == hid::usage_page::apple_vendor_top_case) {
-    return key_code::impl::find(key_code::impl::usage_page_apple_vendor_top_case_map, usage);
+    return impl::find_mapped_value(key_code::impl::usage_page_apple_vendor_top_case_map, usage);
   } else if (usage_page == hid::usage_page::generic_desktop) {
-    return key_code::impl::find(key_code::impl::usage_page_generic_desktop_map, usage);
+    return impl::find_mapped_value(key_code::impl::usage_page_generic_desktop_map, usage);
   }
 
   return std::nullopt;
@@ -489,15 +472,15 @@ template <typename T>
   // - apple_vendor_top_case_keyboard_fn == key_code::value_t(0x3f)
   // - apple_vendor_keyboard_function    == key_code::value_t(0x3f)
 
-  if (auto usage = key_code::impl::find_usage(key_code::impl::usage_page_keyboard_or_keypad_map, key_code)) {
+  if (auto usage = impl::find_usage(key_code::impl::usage_page_keyboard_or_keypad_map, key_code)) {
     return hid::usage_pair(hid::usage_page::keyboard_or_keypad, *usage);
-  } else if (auto usage = key_code::impl::find_usage(key_code::impl::usage_page_consumer_map, key_code)) {
+  } else if (auto usage = impl::find_usage(key_code::impl::usage_page_consumer_map, key_code)) {
     return hid::usage_pair(hid::usage_page::consumer, *usage);
-  } else if (auto usage = key_code::impl::find_usage(key_code::impl::usage_page_apple_vendor_top_case_map, key_code)) {
+  } else if (auto usage = impl::find_usage(key_code::impl::usage_page_apple_vendor_top_case_map, key_code)) {
     return hid::usage_pair(hid::usage_page::apple_vendor_top_case, *usage);
-  } else if (auto usage = key_code::impl::find_usage(key_code::impl::usage_page_apple_vendor_keyboard_map, key_code)) {
+  } else if (auto usage = impl::find_usage(key_code::impl::usage_page_apple_vendor_keyboard_map, key_code)) {
     return hid::usage_pair(hid::usage_page::apple_vendor_keyboard, *usage);
-  } else if (auto usage = key_code::impl::find_usage(key_code::impl::usage_page_generic_desktop_map, key_code)) {
+  } else if (auto usage = impl::find_usage(key_code::impl::usage_page_generic_desktop_map, key_code)) {
     return hid::usage_pair(hid::usage_page::generic_desktop, *usage);
   }
 

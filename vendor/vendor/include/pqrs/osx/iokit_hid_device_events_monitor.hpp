@@ -1,598 +1,255 @@
 #pragma once
 
-// pqrs::osx::iokit_hid_device_events_monitor v5.3.0
+// pqrs::osx::iokit_hid_device_events_monitor v6.0.0
 
 // (C) Copyright Takayama Fumihiko 2018.
 // Distributed under the Boost Software License, Version 1.0.
 // (See https://www.boost.org/LICENSE_1_0.txt)
 
 #include <IOKit/hid/IOHIDDevice.h>
-#include <IOKit/hid/IOHIDQueue.h>
 #include <chrono>
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <mutex>
-#include <nod/nod.hpp>
 #include <optional>
 #include <pqrs/cf/run_loop_thread.hpp>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
 #include <pqrs/osx/chrono.hpp>
-#include <pqrs/osx/iokit_hid_device.hpp>
 #include <pqrs/osx/iokit_return.hpp>
-#include <pqrs/osx/iokit_types.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 #include <span>
-#include <string>
-#include <utility>
+#include <string_view>
 #include <vector>
 
 namespace pqrs::osx {
-class iokit_hid_device_events_monitor final : public dispatcher::extra::dispatcher_client {
-private:
-  // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
-
+class iokit_hid_device_events_monitor final {
 public:
-  //
-  // Signals (invoked from the dispatcher thread)
-  //
+  struct connection final {
+    // Unique within this monitor, including across reopens in the same mode.
+    uint64_t id;
+    IOOptionBits open_options;
 
-  nod::signal<void()> started;
-  nod::signal<void()> stopped;
-  nod::signal<void(not_null_shared_ptr_t<std::vector<cf::cf_ptr<IOHIDValueRef>>>)> input_values_arrived;
-  // The report span is valid only for the duration of the signal invocation.
-  nod::signal<void(uint32_t report_id,
-                   std::span<const uint8_t> report,
-                   chrono::absolute_time_point time_stamp)>
-      input_report_arrived;
-  nod::signal<void(const std::string&, iokit_return)> error_occurred;
+    [[nodiscard]] bool seized() const noexcept {
+      return (open_options & kIOHIDOptionsTypeSeizeDevice) != 0;
+    }
+  };
 
-  //
-  // Methods
-  //
+  struct started_event final {
+    connection opened;
+  };
 
-  iokit_hid_device_events_monitor(const iokit_hid_device_events_monitor&) = delete;
+  enum class stop_reason {
+    requested,
+    reopen,
+    device_removal,
+    shutdown,
+    input_overrun,
+  };
+
+  struct stopped_event final {
+    connection closed;
+    stop_reason reason;
+  };
+
+  enum class request_status {
+    started,
+    already_started,
+    stopped,
+    already_stopped,
+    deferred, // A single-attempt start was declined by can_open.
+    superseded,
+    device_removed, // A removed device cannot be opened again by this monitor.
+    shutdown,       // The monitor has already been shut down.
+    failed,
+  };
+
+  enum class error_source {
+    invalid_retry_interval,
+    open_retry_timer,
+    dispatcher_watch_timer,
+    report_size_limit,
+    can_open,
+    create_input_queue,
+    open_device,
+    input_report_filter_started,
+    input_report_filter,
+    can_close,
+    close_device,
+    input_overrun,
+    input_report_callback,
+  };
+
+  struct error_event final {
+    error_source source;
+    iokit_return code;
+
+    [[nodiscard]] std::string_view message() const noexcept {
+      switch (source) {
+        case error_source::invalid_retry_interval:
+          return "Invalid HID open retry interval";
+        case error_source::open_retry_timer:
+          return "Create HID open retry timer";
+        case error_source::dispatcher_watch_timer:
+          return "Create HID dispatcher watch timer";
+        case error_source::report_size_limit:
+          return "HID maximum input report size exceeds the monitor limit";
+        case error_source::can_open:
+          return "can_open";
+        case error_source::create_input_queue:
+          return "IOHIDQueueCreate";
+        case error_source::open_device:
+          return "IOHIDDeviceOpen";
+        case error_source::input_report_filter_started:
+          return "input_report_filter_started";
+        case error_source::input_report_filter:
+          return "input_report_filter";
+        case error_source::can_close:
+          return "can_close";
+        case error_source::close_device:
+          return "IOHIDDeviceClose";
+        case error_source::input_overrun:
+          return "HID input delivery backlog exceeded";
+        case error_source::input_report_callback:
+          return "input report callback";
+      }
+      return "Unknown HID monitor error";
+    }
+  };
+
+  struct request_result final {
+    request_status status;
+    // The published connection involved in the operation or still open
+    // after a failure. Cleaning up an unpublished IOKit open has no ID.
+    std::optional<connection> device_connection{};
+    std::optional<error_event> error{};
+  };
+
+  // An IOKit call already in progress can finish before a newer request
+  // takes effect. Start and stop requests can be superseded.
+  using completion_handler = std::function<void(const request_result&)>;
+
+  enum class submission_status {
+    accepted,     // Keep both workers and the monitor alive through completion.
+    cleanup_only, // Native cleanup can proceed, but no completion will be delivered.
+    shutdown,     // A shutdown was already requested. This request was not queued.
+  };
+
+  struct input_values final {
+    not_null_shared_ptr_t<const std::vector<cf::cf_ptr<IOHIDValueRef>>> values;
+    connection source;
+  };
+
+  struct input_report final {
+    uint32_t report_id;
+    not_null_shared_ptr_t<const std::vector<uint8_t>> report;
+    chrono::absolute_time_point time_stamp;
+    connection source;
+  };
 
   struct parameters final {
     bool observe_input_values{true};
+    // A device declaring a larger report than the monitor's input byte budget
+    // fails to start with kIOReturnMessageTooLarge.
     bool observe_input_reports{false};
 
-    // Invoked synchronously and serially in the supplied run_loop_thread.
-    // The same monitor instance never invokes this filter concurrently.
-    // The filter must not destroy this monitor synchronously.
-    std::function<bool(uint32_t report_id,
-                       std::span<const uint8_t> report)>
-        input_report_filter;
-
-    // Invoked synchronously in the supplied run_loop_thread after each
-    // successful device open and before the first input report is delivered.
-    // Use this callback to reset state retained by input_report_filter.
-    // It is never invoked concurrently with input_report_filter for the same
-    // monitor instance and must not destroy this monitor synchronously.
+    // These callbacks run synchronously on the device run loop. They may
+    // submit requests and must return without running a nested run loop or
+    // waiting for monitor work.
+    std::function<bool(uint32_t, std::span<const uint8_t>)> input_report_filter;
+    // Reset filter state after each native open. Throwing fails the start
+    // before the connection is published.
     std::function<void()> input_report_filter_started;
+    // Returning false preserves any existing connection.
+    std::function<bool(IOOptionBits)> can_open;
   };
-
-  // CFRunLoopRun may get stuck in rare cases if cf::run_loop_thread generation is repeated frequently in macOS 13.
-  // If such a condition occurs, cf::run_loop_thread detects it and calls abort to avoid it.
-  // However, to avoid the problem itself, cf::run_loop_thread should be provided externally instead of having it internally.
-  iokit_hid_device_events_monitor(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
-                                  not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread,
-                                  IOHIDDeviceRef device)
-      : iokit_hid_device_events_monitor(weak_dispatcher,
-                                        run_loop_thread,
-                                        device,
-                                        parameters{}) {
-  }
-
-  iokit_hid_device_events_monitor(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
-                                  not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread,
-                                  IOHIDDeviceRef device,
-                                  const parameters& parameters)
-      : dispatcher_client(weak_dispatcher),
-        run_loop_thread_(run_loop_thread),
-        hid_device_(device),
-        parameters_(parameters) {
-    dispatcher_client_constructor_exception_guard_.initialize(
-        [&] {
-          if (parameters_.observe_input_reports) {
-            constexpr size_t minimum_input_report_buffer_size = 1024;
-
-            auto size = minimum_input_report_buffer_size;
-            if (auto max_input_report_size = hid_device_.find_max_input_report_size()) {
-              if (*max_input_report_size > static_cast<int64_t>(size)) {
-                size = static_cast<size_t>(*max_input_report_size);
-              }
-            }
-            input_report_buffer_.resize(size);
-          }
-
-          // Schedule device
-
-          if (CFRunLoopGetCurrent() == run_loop_thread_->get_run_loop()) {
-            schedule_device();
-          } else {
-            auto wait = make_thread_wait();
-
-            run_loop_thread_->enqueue(^{
-              schedule_device();
-              wait->notify();
-            });
-
-            wait->wait_notice();
-          }
-        });
-  }
-
-  ~iokit_hid_device_events_monitor() override {
-    //
-    // dispatcher_client
-    //
-
-    detach_from_dispatcher();
-
-    //
-    // run_loop_thread
-    //
-
-    if (CFRunLoopGetCurrent() == run_loop_thread_->get_run_loop()) {
-      cleanup_device();
-    } else {
-      auto wait = make_thread_wait();
-
-      run_loop_thread_->enqueue(^{
-        cleanup_device();
-        wait->notify();
-      });
-
-      wait->wait_notice();
-    }
-  }
-
-  void async_start(IOOptionBits open_options,
-                   std::chrono::milliseconds open_timer_interval) {
-    {
-      std::lock_guard<std::mutex> lock(open_options_mutex_);
-
-      requested_open_options_ = open_options;
-      ++requested_open_options_generation_;
-    }
-
-    run_loop_thread_->enqueue(^{
-      open_timer_.start(
-          [this] {
-            run_loop_thread_->enqueue(^{
-              start();
-            });
-          },
-          open_timer_interval);
-    });
-  }
-
-  void async_stop() {
-    uint64_t requested_open_options_generation = 0;
-
-    {
-      std::lock_guard<std::mutex> lock(open_options_mutex_);
-
-      if (!requested_open_options_) {
-        return;
-      }
-
-      requested_open_options_ = std::nullopt;
-      requested_open_options_generation = ++requested_open_options_generation_;
-    }
-
-    run_loop_thread_->enqueue(^{
-      stop({.reason = stop_reason::async_stop,
-            .requested_open_options_generation = requested_open_options_generation});
-    });
-  }
-
-  [[nodiscard]] bool seized() const {
-    std::lock_guard<std::mutex> lock(open_options_mutex_);
-
-    return current_open_options_ != std::nullopt
-               ? (*current_open_options_ & kIOHIDOptionsTypeSeizeDevice)
-               : false;
-  }
 
 private:
-  void schedule_device() {
-    if (auto d = hid_device_.get_device()) {
-      if (!input_report_buffer_.empty()) {
-        IOHIDDeviceRegisterInputReportCallback(*d,
-                                               input_report_buffer_.data(),
-                                               static_cast<CFIndex>(input_report_buffer_.size()),
-                                               static_input_report_callback,
-                                               this);
-      }
+  struct delivery;
+  class run_loop_state;
+  struct start_request;
+  struct stop_request;
 
-      IOHIDDeviceRegisterRemovalCallback(*d,
-                                         static_device_removal_callback,
-                                         this);
+  std::shared_ptr<delivery> delivery_;
+  std::shared_ptr<run_loop_state> run_loop_state_;
 
-      IOHIDDeviceScheduleWithRunLoop(*d,
-                                     run_loop_thread_->get_run_loop(),
-                                     kCFRunLoopCommonModes);
-    }
-  }
-
-  void cleanup_device() {
-    stop({.reason = stop_reason::cleanup});
-
-    if (auto d = hid_device_.get_device()) {
-      if (!input_report_buffer_.empty()) {
-        IOHIDDeviceRegisterInputReportCallback(*d,
-                                               input_report_buffer_.data(),
-                                               static_cast<CFIndex>(input_report_buffer_.size()),
-                                               nullptr,
-                                               nullptr);
-      }
-
-      IOHIDDeviceUnscheduleFromRunLoop(*d,
-                                       run_loop_thread_->get_run_loop(),
-                                       kCFRunLoopCommonModes);
-    }
-  }
-
-  void start() {
-    bool needs_stop = false;
-    IOOptionBits open_options = kIOHIDOptionsTypeNone;
-
-    auto device = hid_device_.get_device();
-    if (!device) {
-      goto finish;
-    }
-
-    //
-    // Check requested_open_options_
-    //
-
-    {
-      std::lock_guard<std::mutex> lock(open_options_mutex_);
-
-      if (requested_open_options_ == std::nullopt ||
-          requested_open_options_ == current_open_options_) {
-        goto finish;
-      }
-
-      if (current_open_options_) {
-        needs_stop = true;
-      }
-
-      open_options = *requested_open_options_;
-    }
-
-    if (needs_stop) {
-      stop({.reason = stop_reason::reopen});
-    }
-
-    //
-    // Open the device
-    //
-
-    // Start queue before `IOHIDDeviceOpen` in order to avoid events drop.
-    if (parameters_.observe_input_values) {
-      start_input_values_queue();
-    }
-
-    {
-      iokit_return r = IOHIDDeviceOpen(*device,
-                                       open_options);
-      if (!r) {
-        if (last_open_error_ != r) {
-          last_open_error_ = r;
-          enqueue_to_dispatcher([this, r] {
-            error_occurred("IOHIDDeviceOpen is failed.", r);
-          });
-        }
-
-        // Retry
-        return;
-      }
-    }
-
-    last_open_error_ = kIOReturnSuccess;
-
-    {
-      std::lock_guard<std::mutex> lock(open_options_mutex_);
-
-      current_open_options_ = open_options;
-    }
-
-    if (!input_report_buffer_.empty() &&
-        parameters_.input_report_filter_started) {
-      try {
-        parameters_.input_report_filter_started();
-      } catch (...) {
-        // Ignore exceptions from the lifecycle callback.
-      }
-    }
-
-    enqueue_to_dispatcher([this] {
-      started();
-    });
-
-  finish:
-    open_timer_.stop();
-  }
-
-  enum class stop_reason {
-    async_stop,
-    reopen,
-    device_removal,
-    cleanup,
+public:
+  struct handlers final {
+    std::function<void(const started_event&)> started{};
+    std::function<void(const stopped_event&)> stopped{};
+    // Emitted once on removal, including when idle.
+    std::function<void()> device_removed{};
+    // Input delivery is bounded. On overrun the run loop attempts to close.
+    std::function<void(const input_values&)> input_values_arrived{};
+    std::function<void(const input_report&)> input_report_arrived{};
+    std::function<void(const error_event&)> error_occurred{};
   };
 
-  struct stop_arguments final {
-    stop_reason reason;
-    std::optional<uint64_t> requested_open_options_generation;
-  };
+  // The dispatcher invokes handlers. State notifications precede their
+  // corresponding completion. Omitted handlers are ignored.
+  // Reset or destroy the returned connection outside its callbacks.
+  // If a handler throws, delivery continues and the first exception is rethrown.
+  [[nodiscard]] signal_slot::scoped_connection connect(const handlers& callbacks);
+  [[nodiscard]] signal_slot::scoped_connection connect(handlers&& callbacks);
 
-  void stop(stop_arguments args) {
-    // Since `stop()` can be called from within `start()`,
-    // we must not stop `open_timer_` in `stop()` in order to preserve the retry when `IOHIDDeviceOpen` error.
+  iokit_hid_device_events_monitor(const iokit_hid_device_events_monitor&) = delete;
+  iokit_hid_device_events_monitor& operator=(const iokit_hid_device_events_monitor&) = delete;
 
-    std::optional<IOOptionBits> open_options;
-    bool should_emit_stopped = false;
+  // Reuse an external run loop so creating a monitor does not create a
+  // CFRunLoop thread per device (repeated initialization may hang on macOS 13).
+  // Keep the run loop alive through cleanup and the dispatcher alive through
+  // completion delivery. Shut down a monitor before reusing its device reference.
+  iokit_hid_device_events_monitor(std::weak_ptr<dispatcher::dispatcher> dispatcher,
+                                  not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread,
+                                  IOHIDDeviceRef device);
 
-    {
-      std::lock_guard<std::mutex> lock(open_options_mutex_);
+  iokit_hid_device_events_monitor(std::weak_ptr<dispatcher::dispatcher> dispatcher,
+                                  not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread,
+                                  IOHIDDeviceRef device,
+                                  const parameters& parameters);
 
-      switch (args.reason) {
-        case stop_reason::async_stop:
-          // Ignore this asynchronous stop if it has been superseded by a newer start or stop request.
-          if (requested_open_options_ ||
-              args.requested_open_options_generation != requested_open_options_generation_) {
-            return;
-          }
-          should_emit_stopped = true;
-          break;
+  // Best-effort cleanup is queued on the run loop. Pending notifications are canceled,
+  // and a callback already being dispatched may run after destruction.
+  ~iokit_hid_device_events_monitor();
 
-        case stop_reason::reopen:
-          should_emit_stopped = current_open_options_.has_value();
-          break;
+  // Zero means a single attempt. A positive interval retries retryable open
+  // errors and can_open deferrals until a newer request or device removal.
+  // A negative interval fails with kIOReturnBadArgument.
+  [[nodiscard]] submission_status async_start(IOOptionBits options,
+                                              std::chrono::milliseconds retry_interval,
+                                              completion_handler completion = {});
 
-        case stop_reason::device_removal:
-          should_emit_stopped = requested_open_options_.has_value() ||
-                                current_open_options_.has_value() ||
-                                input_values_queue_;
-          requested_open_options_ = std::nullopt;
-          ++requested_open_options_generation_;
-          break;
+  // An idle stop completes with already_stopped. A close failure preserves
+  // the monitor's connection state so the caller can try again.
+  [[nodiscard]] submission_status async_stop(completion_handler completion = {});
 
-        case stop_reason::cleanup:
-          requested_open_options_ = std::nullopt;
-          ++requested_open_options_generation_;
-          break;
-      }
+  // A seized connection stays open until delivery through the first input
+  // fence completes and can_close succeeds. New deliveries reevaluate the
+  // guard. Call async_reevaluate_stop when its external state changes.
+  // When the dispatcher stops accepting work, close can proceed without
+  // waiting for input delivery or the guard.
+  // The guard runs on the device run loop and follows the same restrictions
+  // as the callbacks in parameters.
+  [[nodiscard]] submission_status async_stop_when(std::function<bool()> can_close,
+                                                  completion_handler completion = {});
 
-      open_options = current_open_options_;
-    }
+  void async_reevaluate_stop();
 
-    //
-    // The stop request is valid at this point, so release the resources and close the device.
-    //
+  // Supersede pending work, then close and unregister the device. Once queued,
+  // shutdown rejects new start and stop requests. A shutdown can be retried
+  // after a close error. Wait for successful shutdown before terminating
+  // the workers if cleanup must be confirmed.
+  [[nodiscard]] submission_status async_shutdown(completion_handler completion = {});
 
-    // Stop value delivery before closing the device to prevent callbacks during IOHIDDeviceClose.
-    stop_input_values_queue();
+  // A snapshot of the current mode. Use the connection in an event when
+  // interpreting an asynchronously delivered notification. While seized,
+  // the run loop periodically checks the dispatcher and attempts to close
+  // the device if the dispatcher stops. It retries a failed automatic close
+  // a limited number of times. An explicit stop can still retry afterward.
+  [[nodiscard]] bool seized() const noexcept;
 
-    auto device = hid_device_.get_device();
-    if (device && open_options) {
-      IOHIDDeviceClose(*device,
-                       *open_options);
-    }
-
-    {
-      std::lock_guard<std::mutex> lock(open_options_mutex_);
-
-      current_open_options_ = std::nullopt;
-    }
-
-    if (should_emit_stopped) {
-      enqueue_to_dispatcher([this] {
-        stopped();
-      });
-    }
-  }
-
-  void start_input_values_queue() {
-    if (!input_values_queue_) {
-      const CFIndex depth = 1024;
-      input_values_queue_ = hid_device_.make_queue(depth);
-
-      if (input_values_queue_) {
-        for (const auto& e : hid_device_.make_elements()) {
-          IOHIDQueueAddElement(*input_values_queue_, *e);
-        }
-
-        IOHIDQueueRegisterValueAvailableCallback(*input_values_queue_,
-                                                 static_input_values_available_callback,
-                                                 this);
-
-        IOHIDQueueScheduleWithRunLoop(*input_values_queue_,
-                                      run_loop_thread_->get_run_loop(),
-                                      kCFRunLoopCommonModes);
-
-        IOHIDQueueStart(*input_values_queue_);
-      }
-    }
-  }
-
-  void stop_input_values_queue() {
-    if (input_values_queue_) {
-      IOHIDQueueStop(*input_values_queue_);
-
-      // IOHIDQueueUnscheduleFromRunLoop might cause SIGSEGV if it is not called in run_loop_thread_.
-
-      IOHIDQueueUnscheduleFromRunLoop(*input_values_queue_,
-                                      run_loop_thread_->get_run_loop(),
-                                      kCFRunLoopCommonModes);
-
-      input_values_queue_ = nullptr;
-    }
-  }
-
-  static void static_device_removal_callback(void* context,
-                                             IOReturn result,
-                                             void* sender) {
-    if (result != kIOReturnSuccess) {
-      return;
-    }
-
-    auto self = static_cast<iokit_hid_device_events_monitor*>(context);
-    if (!self) {
-      return;
-    }
-
-    self->device_removal_callback();
-  }
-
-  void device_removal_callback() {
-    stop({.reason = stop_reason::device_removal});
-  }
-
-  static void static_input_values_available_callback(void* context,
-                                                     IOReturn result,
-                                                     void* sender) {
-    if (result != kIOReturnSuccess) {
-      return;
-    }
-
-    auto self = static_cast<iokit_hid_device_events_monitor*>(context);
-    if (!self) {
-      return;
-    }
-
-    self->input_values_available_callback();
-  }
-
-  void input_values_available_callback() {
-    if (input_values_queue_) {
-      not_null_shared_ptr_t<std::vector<cf::cf_ptr<IOHIDValueRef>>> values = std::make_shared<std::vector<cf::cf_ptr<IOHIDValueRef>>>();
-
-      while (auto v = cf::adopt_cf_ptr(IOHIDQueueCopyNextValueWithTimeout(*input_values_queue_, 0.0))) {
-        values->emplace_back(std::move(v));
-      }
-
-      // macOS Catalina (10.15) call the `ValueAvailableCallback`
-      // even if `IOHIDDeviceOpen` is failed. (A bug of macOS)
-      // Thus, we should ignore the events when `IOHIDDeviceOpen` is failed.
-      // (== open_options_ == std::nullopt)
-
-      {
-        std::lock_guard<std::mutex> lock(open_options_mutex_);
-
-        if (!current_open_options_) {
-          return;
-        }
-      }
-
-      enqueue_to_dispatcher([this, values] {
-        input_values_arrived(values);
-      });
-    }
-  }
-
-  static void static_input_report_callback(void* context,
-                                           IOReturn result,
-                                           void* sender,
-                                           IOHIDReportType type,
-                                           uint32_t report_id,
-                                           uint8_t* report,
-                                           CFIndex report_length) {
-    auto self = static_cast<iokit_hid_device_events_monitor*>(context);
-    if (!self) {
-      return;
-    }
-
-    if (result != kIOReturnSuccess) {
-      self->input_report_error_callback(result);
-      return;
-    }
-
-    if (type != kIOHIDReportTypeInput ||
-        report == nullptr ||
-        report_length < 0) {
-      return;
-    }
-
-    self->input_report_callback(report_id,
-                                std::span<const uint8_t>(report,
-                                                         static_cast<size_t>(report_length)));
-  }
-
-  void input_report_error_callback(IOReturn result) {
-    // The input report callback is registered before IOHIDDeviceOpen and remains
-    // registered while the device is closed. Report errors should be emitted
-    // only while the device is successfully open.
-    {
-      std::lock_guard<std::mutex> lock(open_options_mutex_);
-
-      if (!current_open_options_) {
-        return;
-      }
-    }
-
-    iokit_return r = result;
-    enqueue_to_dispatcher([this, r] {
-      error_occurred("input report callback error", r);
-    });
-  }
-
-  void input_report_callback(uint32_t report_id,
-                             std::span<const uint8_t> report) {
-    // macOS may invoke callbacks even if IOHIDDeviceOpen failed. Apply the same
-    // guard used by input_values_available_callback.
-    {
-      std::lock_guard<std::mutex> lock(open_options_mutex_);
-
-      if (!current_open_options_) {
-        return;
-      }
-    }
-
-    // Capture the arrival time in run_loop_thread_ before filtering and
-    // dispatching, so dispatcher congestion does not change the event time.
-    auto time_stamp = chrono::mach_absolute_time_point();
-
-    // Run the filter before copying the borrowed IOKit buffer or enqueueing work
-    // to the dispatcher. The filter is invoked synchronously in run_loop_thread_.
-    if (parameters_.input_report_filter) {
-      try {
-        if (!parameters_.input_report_filter(report_id, report)) {
-          return;
-        }
-      } catch (...) {
-        // Treat filter exceptions as rejected reports.
-        return;
-      }
-    }
-
-    auto report_copy = std::make_shared<std::vector<uint8_t>>(report.begin(),
-                                                              report.end());
-
-    enqueue_to_dispatcher([this, report_id, report_copy, time_stamp] {
-      input_report_arrived(report_id,
-                           std::span<const uint8_t>(*report_copy),
-                           time_stamp);
-    });
-  }
-
-  not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread_;
-  iokit_hid_device hid_device_;
-  parameters parameters_;
-
-  std::optional<IOOptionBits> requested_open_options_;
-  uint64_t requested_open_options_generation_{0};
-  std::optional<IOOptionBits> current_open_options_;
-  mutable std::mutex open_options_mutex_;
-  iokit_return last_open_error_{kIOReturnSuccess};
-  cf::cf_ptr<IOHIDQueueRef> input_values_queue_;
-  std::vector<uint8_t> input_report_buffer_;
-
-  // Construct after potentially throwing members; destruction requires detach.
-  dispatcher::extra::timer open_timer_{*this};
+  [[nodiscard]] bool dispatcher_thread() const;
 };
 } // namespace pqrs::osx
+
+#include <pqrs/osx/iokit_hid_device_events_monitor/impl/iokit_hid_device_events_monitor.hpp>

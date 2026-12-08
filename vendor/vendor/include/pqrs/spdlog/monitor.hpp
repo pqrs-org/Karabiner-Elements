@@ -9,9 +9,10 @@
 #include "reader.hpp"
 #include "spdlog.hpp"
 #include <filesystem>
-#include <nod/nod.hpp>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
+#include <pqrs/signal_slot.hpp>
+#include <system_error>
 
 namespace pqrs::spdlog {
 class monitor final : public dispatcher::extra::dispatcher_client {
@@ -22,7 +23,8 @@ private:
 public:
   // Signals (invoked from the dispatcher thread)
 
-  nod::signal<void(pqrs::not_null_shared_ptr_t<std::deque<std::string>> lines)> log_file_updated;
+  // Keep the connection returned by connect() while updates are needed.
+  signal_slot::signal<void(pqrs::not_null_shared_ptr_t<std::deque<std::string>> lines)> log_file_updated;
 
   // Methods
 
@@ -64,6 +66,10 @@ public:
                     file_sizes_[monitored_file_path] = file_size;
                     updated = true;
                   }
+                } else if (error_code == std::errc::no_such_file_or_directory) {
+                  // Rotation can leave a path temporarily absent. Forget its
+                  // size so its reappearance triggers an update.
+                  file_sizes_.erase(monitored_file_path);
                 }
               }
             }

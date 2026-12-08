@@ -1,6 +1,6 @@
 #pragma once
 
-// pqrs::osx::iokit_service_monitor v6.5.0
+// pqrs::osx::iokit_service_monitor v7.0.0
 
 // (C) Copyright Takayama Fumihiko 2018.
 // Distributed under the Boost Software License, Version 1.0.
@@ -8,8 +8,8 @@
 
 // `pqrs::osx::iokit_service_monitor` can be used safely in a multi-threaded environment.
 
-#include <algorithm>
-#include <nod/nod.hpp>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <pqrs/cf/run_loop_thread.hpp>
 #include <pqrs/dispatcher.hpp>
@@ -19,22 +19,69 @@
 #include <pqrs/osx/iokit_registry_entry.hpp>
 #include <pqrs/osx/iokit_types.hpp>
 #include <pqrs/osx/kern_return.hpp>
-#include <unordered_set>
+#include <pqrs/signal_slot/scoped_connection.hpp>
+#include <vector>
 
 namespace pqrs::osx {
-class iokit_service_monitor final : dispatcher::extra::dispatcher_client {
-private:
-  // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+class iokit_service_monitor final {
+  struct dispatcher_state;
 
 public:
-  // Signals (invoked from the dispatcher thread)
+  enum class start_status {
+    started,
+    degraded, // One or both notifications failed to register. Periodic scanning fills in.
+    failed,
+    cancelled,
+  };
 
-  nod::signal<void(iokit_registry_entry_id::value_t, iokit_object_ptr)> service_matched;
-  nod::signal<void(iokit_registry_entry_id::value_t)> service_terminated;
-  nod::signal<void(const std::string&, kern_return)> error_occurred;
+  struct start_result final {
+    start_status status;
+    std::optional<kern_return> setup_error{};
+    std::optional<kern_return> match_registration_error{};
+    std::optional<kern_return> termination_registration_error{};
+    // First enumeration or registry entry ID error in the initial fallback scan.
+    std::optional<kern_return> initial_scan_error{};
+  };
 
-  // Methods
+  enum class stop_status {
+    stopped,
+    cancelled,
+  };
+
+  using start_completion_handler = std::function<void(start_result)>;
+  using stop_completion_handler = std::function<void(stop_status)>;
+  using shutdown_completion_handler = std::function<void()>;
+  using service_matched_handler = std::function<void(iokit_registry_entry_id::value_t, iokit_object_ptr)>;
+  using service_terminated_handler = std::function<void(iokit_registry_entry_id::value_t)>;
+  using error_handler = std::function<void(const std::string&, kern_return)>;
+
+  struct handlers final {
+    service_matched_handler service_matched{};
+    service_terminated_handler service_terminated{};
+    error_handler error_occurred{};
+
+  private:
+    friend struct dispatcher_state;
+
+    void swap(handlers& other) noexcept {
+      service_matched.swap(other.service_matched);
+      service_terminated.swap(other.service_terminated);
+      error_occurred.swap(other.error_occurred);
+    }
+  };
+
+  // Subscription handlers run on the dispatcher. If a handler destroys
+  // the monitor, that handler can finish and later handlers are skipped.
+  // If handlers throw, delivery continues and the first exception is rethrown
+  // on the dispatcher after delivery of the notification or the current scan.
+  // Once stored, subscription and completion handlers are destroyed on a
+  // background queue when their last reference is released. This includes
+  // handlers rejected because shutdown has already begun.
+  // Omitted handlers are ignored. The returned handle owns the whole subscription.
+  // Copy lvalue handlers and transfer rvalue handlers into the subscription.
+  // Reset or destroy the handle outside its callbacks to disconnect and wait for delivery.
+  [[nodiscard]] signal_slot::scoped_connection connect(const handlers& callbacks);
+  [[nodiscard]] signal_slot::scoped_connection connect(handlers&& callbacks);
 
   iokit_service_monitor(const iokit_service_monitor&) = delete;
 
@@ -43,280 +90,63 @@ public:
   // In that situation, cf::run_loop_thread terminates the process to avoid hanging indefinitely.
   // If monitor owned its own cf::run_loop_thread, repeated monitor construction would also repeatedly expose that failure path.
   // For that reason, cf::run_loop_thread is injected from the outside.
+  // Matching criteria must form a property list and remain unchanged during
+  // construction. The monitor takes an immutable deep copy and throws
+  // std::invalid_argument if the dictionary is not a property list.
   iokit_service_monitor(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
                         pqrs::not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread,
-                        CFDictionaryRef _Nonnull matching_dictionary)
-      : dispatcher_client(weak_dispatcher),
-        run_loop_thread_(run_loop_thread),
-        matching_dictionary_(matching_dictionary) {
-    dispatcher_client_constructor_exception_guard_.initialize();
-  }
+                        CFDictionaryRef _Nonnull matching_dictionary);
 
-  ~iokit_service_monitor() override {
-    // dispatcher_client
+  // Destruction disables delivery and schedules native cleanup without
+  // waiting for it. Before stopping either injected worker, complete
+  // async_shutdown while the monitor and both workers are still alive.
+  // This ordering also applies after async_stop, even without subscriptions
+  // or completion handlers.
+  ~iokit_service_monitor();
 
-    detach_from_dispatcher([this] {
-      scan_timer_.stop();
-    });
+  // Completion handlers are copied from lvalues and transferred from rvalues.
+  // They run on the dispatcher. Keep both worker threads
+  // running through completion. Shutdown cancels accepted start/stop requests
+  // whose completion has not begun delivery and reports cancelled on the
+  // dispatcher. Requests submitted after shutdown begins are ignored.
+  // Pending handlers are discarded if the monitor is destroyed or the
+  // dispatcher becomes unavailable.
+  //
+  // A non-cancelled start result follows registration attempts and delivery
+  // of initial matches. If match registration fails, the monitor first tries
+  // a fallback scan and reports any scan failure in initial_scan_error.
+  // Periodic scans continue even if the initial fallback scan fails.
+  void async_start(const start_completion_handler& completion);
+  void async_start(start_completion_handler&& completion = {});
 
-    // run_loop_thread
+  // A stopped result follows native notification unregistration and delivery
+  // or invalidation of queued notifications from that session.
+  void async_stop(const stop_completion_handler& completion);
+  void async_stop(stop_completion_handler&& completion = {});
 
-    run_loop_thread_->enqueue(^{
-      stop();
-    });
-
-    // Wait until all tasks are processed
-
-    auto wait = make_thread_wait();
-    run_loop_thread_->enqueue(^{
-      wait->notify();
-    });
-    wait->wait_notice();
-  }
-
-  void async_start() {
-    run_loop_thread_->enqueue(^{
-      start();
-    });
-  }
-
-  void async_stop() {
-    run_loop_thread_->enqueue(^{
-      stop();
-    });
-  }
+  // Permanently stop monitoring and disconnect subscriptions. Complete on the
+  // dispatcher after native cleanup and destruction of subscription and
+  // start/stop handlers accepted before shutdown. Further shutdown handlers
+  // observe the same completion.
+  //
+  // Keep the monitor, dispatcher, and run loop alive until completion. Do not
+  // synchronously wait for shutdown on either worker or in a capture destructor.
+  // Shutdown handlers themselves are outside this release barrier.
+  void async_shutdown(const shutdown_completion_handler& completion);
+  void async_shutdown(shutdown_completion_handler&& completion = {});
 
 private:
-  // This method is executed in run_loop_thread_.
-  void start() {
-    if (!notification_port_) {
-      notification_port_ = IONotificationPortCreate(type_safe::get(iokit_mach_port::null));
-      if (!notification_port_) {
-        enqueue_to_dispatcher([this] {
-          error_occurred("IONotificationPortCreate is failed.", kIOReturnError);
-        });
-        return;
-      }
+  struct run_loop_state;
 
-      if (auto loop_source = IONotificationPortGetRunLoopSource(notification_port_)) {
-        run_loop_thread_->add_source(loop_source);
-      } else {
-        IONotificationPortDestroy(notification_port_);
-        notification_port_ = nullptr;
+  iokit_service_monitor(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
+                        pqrs::not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread,
+                        cf::cf_ptr<CFDictionaryRef> matching_dictionary);
 
-        enqueue_to_dispatcher([this] {
-          error_occurred("IONotificationPortGetRunLoopSource is failed.", kIOReturnError);
-        });
-        return;
-      }
-    }
+  [[nodiscard]] static std::vector<iokit_registry_entry> make_services(const iokit_iterator& iterator);
 
-    // kIOMatchedNotification
-
-    if (!matched_notification_.get() &&
-        *matching_dictionary_) {
-      io_iterator_t it = IO_OBJECT_NULL;
-      CFRetain(*matching_dictionary_);
-      kern_return r = IOServiceAddMatchingNotification(notification_port_,
-                                                       kIOFirstMatchNotification,
-                                                       *matching_dictionary_,
-                                                       &static_matched_callback,
-                                                       static_cast<void*>(this),
-                                                       &it);
-      if (r) {
-        matched_notification_ = adopt_iokit_iterator(it);
-        matched_callback(make_services(matched_notification_));
-      } else {
-        enqueue_to_dispatcher([this, r] {
-          error_occurred("IOServiceAddMatchingNotification is failed.", r);
-        });
-      }
-    }
-
-    // kIOTerminatedNotification
-
-    if (!terminated_notification_.get() &&
-        *matching_dictionary_) {
-      io_iterator_t it = IO_OBJECT_NULL;
-      CFRetain(*matching_dictionary_);
-      kern_return r = IOServiceAddMatchingNotification(notification_port_,
-                                                       kIOTerminatedNotification,
-                                                       *matching_dictionary_,
-                                                       &static_terminated_callback,
-                                                       static_cast<void*>(this),
-                                                       &it);
-      if (r) {
-        terminated_notification_ = adopt_iokit_iterator(it);
-        terminated_callback(make_services(terminated_notification_));
-      } else {
-        enqueue_to_dispatcher([this, r] {
-          error_occurred("IOServiceAddMatchingNotification is failed.", r);
-        });
-      }
-    }
-
-    //
-    // Setup scan timer
-    //
-
-    enqueue_to_dispatcher([this] {
-      // There are rare cases where IOFirstMatchNotification and kIOTerminatedNotification are not triggered.
-      // In such cases, service_terminated is never called for the terminated service.
-      // To avoid this issue, periodic scans will be performed, and callbacks will be invoked for services that didn't receive the notification.
-
-      scan_timer_.start(
-          [this] {
-            if (!*matching_dictionary_) {
-              return;
-            }
-
-            io_iterator_t it = IO_OBJECT_NULL;
-            CFRetain(*matching_dictionary_);
-            kern_return r = IOServiceGetMatchingServices(type_safe::get(iokit_mach_port::null),
-                                                         *matching_dictionary_,
-                                                         &it);
-            if (r) {
-              auto services = make_services(adopt_iokit_iterator(it));
-
-              // Call service_matched
-
-              for (const auto& s : services) {
-                if (auto registry_entry_id = s.find_registry_entry_id()) {
-                  invoke_service_matched(*registry_entry_id, s);
-                }
-              }
-
-              // Call service_terminated
-
-              std::unordered_set<iokit_registry_entry_id::value_t> terminated_registry_entry_ids;
-
-              for (const auto stored_registry_entry_id : registry_entry_ids_) {
-                if (!std::ranges::any_of(services, [stored_registry_entry_id](const auto& s) {
-                      if (auto registry_entry_id = s.find_registry_entry_id()) {
-                        return stored_registry_entry_id == *registry_entry_id;
-                      }
-                      return false;
-                    })) {
-                  terminated_registry_entry_ids.insert(stored_registry_entry_id);
-                }
-              }
-
-              for (const auto terminated_registry_entry_id : terminated_registry_entry_ids) {
-                invoke_service_terminated(terminated_registry_entry_id);
-              }
-            } else {
-              enqueue_to_dispatcher([this, r] {
-                error_occurred("IOServiceGetMatchingServices is failed.", r);
-              });
-            }
-          },
-          std::chrono::milliseconds(3000));
-    });
-  }
-
-  // This method is executed in run_loop_thread_.
-  void stop() {
-    matched_notification_ = iokit_iterator();
-    terminated_notification_ = iokit_iterator();
-
-    if (notification_port_) {
-      if (auto loop_source = IONotificationPortGetRunLoopSource(notification_port_)) {
-        run_loop_thread_->remove_source(loop_source);
-      }
-
-      IONotificationPortDestroy(notification_port_);
-      notification_port_ = nullptr;
-    }
-
-    enqueue_to_dispatcher([this] {
-      scan_timer_.stop();
-      registry_entry_ids_.clear();
-    });
-  }
-
-  static void static_matched_callback(void* _Nonnull refcon, io_iterator_t iterator) {
-    auto self = static_cast<iokit_service_monitor*>(refcon);
-    if (!self) {
-      return;
-    }
-
-    auto services = make_services(iokit_iterator(iterator));
-
-    self->run_loop_thread_->enqueue(^{
-      self->matched_callback(services);
-    });
-  }
-
-  void matched_callback(const std::vector<iokit_registry_entry>& services) {
-    for (const auto& s : services) {
-      if (auto registry_entry_id = s.find_registry_entry_id()) {
-        enqueue_to_dispatcher([this, registry_entry_id, s] {
-          invoke_service_matched(*registry_entry_id, s);
-        });
-      }
-    }
-  }
-
-  // This method is executed in the dispatcher thread.
-  void invoke_service_matched(iokit_registry_entry_id::value_t registry_entry_id,
-                              iokit_registry_entry service) {
-    if (!registry_entry_ids_.contains(registry_entry_id)) {
-      registry_entry_ids_.insert(registry_entry_id);
-      service_matched(registry_entry_id, service.get());
-    }
-  }
-
-  static void static_terminated_callback(void* _Nonnull refcon, io_iterator_t iterator) {
-    auto self = static_cast<iokit_service_monitor*>(refcon);
-    if (!self) {
-      return;
-    }
-
-    auto services = make_services(iokit_iterator(iterator));
-
-    self->run_loop_thread_->enqueue(^{
-      self->terminated_callback(services);
-    });
-  }
-
-  void terminated_callback(const std::vector<iokit_registry_entry>& services) {
-    for (const auto& s : services) {
-      if (auto registry_entry_id = s.find_registry_entry_id()) {
-        enqueue_to_dispatcher([this, registry_entry_id] {
-          invoke_service_terminated(*registry_entry_id);
-        });
-      }
-    }
-  }
-
-  // This method is executed in the dispatcher thread.
-  void invoke_service_terminated(iokit_registry_entry_id::value_t registry_entry_id) {
-    if (registry_entry_ids_.contains(registry_entry_id)) {
-      registry_entry_ids_.erase(registry_entry_id);
-      service_terminated(registry_entry_id);
-    }
-  }
-
-  [[nodiscard]] static std::vector<iokit_registry_entry> make_services(const iokit_iterator& iterator) {
-    std::vector<iokit_registry_entry> services;
-
-    while (auto next = iterator.next()) {
-      services.emplace_back(iokit_registry_entry(next));
-    }
-
-    return services;
-  }
-
-  pqrs::not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread_;
-  cf::cf_ptr<CFDictionaryRef> matching_dictionary_;
-
-  IONotificationPortRef _Nullable notification_port_{nullptr};
-  iokit_iterator matched_notification_;
-  iokit_iterator terminated_notification_;
-
-  std::unordered_set<iokit_registry_entry_id::value_t> registry_entry_ids_;
-
-  // Construct after potentially throwing members; destruction requires detach.
-  pqrs::dispatcher::extra::timer scan_timer_{*this};
+  pqrs::not_null_shared_ptr_t<dispatcher_state> dispatcher_state_;
+  pqrs::not_null_shared_ptr_t<run_loop_state> run_loop_state_;
 };
 } // namespace pqrs::osx
+
+#include <pqrs/osx/iokit_service_monitor/impl/iokit_service_monitor.hpp>
