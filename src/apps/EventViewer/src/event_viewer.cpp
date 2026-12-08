@@ -288,7 +288,9 @@ private:
           break;
         case status::failed:
           // A failed close can leave the old capture open.
-          enqueue_to_dispatcher([this, device_id] { async_stop_monitor(device_id); },
+          enqueue_to_dispatcher([this, device_id] {
+            async_stop_monitor(device_id);
+          },
                                 when_now() + std::chrono::seconds(1));
           break;
         default:

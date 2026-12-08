@@ -90,7 +90,9 @@ inline int run(int interval) {
               [interval] {
                 return std::make_unique<components_manager>(interval);
               },
-          .termination_completion_handler = [termination_wait] { termination_wait->notify(); },
+          .termination_completion_handler = [termination_wait] {
+            termination_wait->notify();
+          },
       });
 
   termination_signal_monitor signal_monitor([&termination_signal](int signal_number) {

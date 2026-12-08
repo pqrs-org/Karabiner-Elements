@@ -145,13 +145,25 @@ struct discovery_phase final {
 };
 
 const std::vector<discovery_phase> discovery_phases = {
-    {[](hidpp::session& s) { s.start(); },
+    {[](hidpp::session& s) {
+       s.start();
+     },
      make_report({0x11, 0xff, 0xff, 0x00, 0x01, 0x02})},
-    {[](hidpp::session& s) { s.start(); input(s, feature_index_reply); },
+    {[](hidpp::session& s) {
+       s.start();
+       input(s, feature_index_reply);
+     },
      make_report({0x11, 0xff, 0xff, 0x0a, 0x01, 0x02})},
-    {[](hidpp::session& s) { s.start(); input(s, feature_index_reply); input(s, control_count_reply); input(s, control_info_replies[0]); },
+    {[](hidpp::session& s) {
+       s.start();
+       input(s, feature_index_reply);
+       input(s, control_count_reply);
+       input(s, control_info_replies[0]);
+     },
      make_report({0x11, 0xff, 0xff, 0x0a, 0x11, 0x02})},
-    {[](hidpp::session& s) { discover(s); },
+    {[](hidpp::session& s) {
+       discover(s);
+     },
      make_report({0x11, 0xff, 0xff, 0x0a, 0x21, 0x02})},
 };
 

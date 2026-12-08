@@ -21,8 +21,11 @@ public:
             settings_configuration_store::callbacks{
                 .updated = [callback](const auto& value) {
                   auto json = krbn::json_utility::dump(value);
-                  callback(json.data(), json.size()); },
-                .save = [](auto& configuration) { configuration.sync_save_to_file(); },
+                  callback(json.data(), json.size());
+                },
+                .save = [](auto& configuration) {
+                  configuration.sync_save_to_file();
+                },
             })),
         load_state_changed_callback_(load_state_changed_callback) {
     dispatcher_client_constructor_guard_.initialize();

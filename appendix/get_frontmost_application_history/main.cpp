@@ -79,7 +79,9 @@ int main() {
               [] {
                 return std::make_unique<components_manager>();
               },
-          .termination_completion_handler = [] { global_wait->notify(); },
+          .termination_completion_handler = [] {
+            global_wait->notify();
+          },
       });
 
   krbn::termination_signal_monitor signal_monitor([](int) {

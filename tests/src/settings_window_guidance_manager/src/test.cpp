@@ -45,7 +45,12 @@ struct manager_test_context final {
   manager_test_context(const initialization_parameters& parameters)
       : current_context(make_guidance_context(parameters.enabled,
                                               parameters.running)),
-        manager(pqrs::make_weak(dispatcher), [this] { return current_context; }, parameters.launch_settings_handler, [this] { return awake_time_now(); }) {
+        manager(pqrs::make_weak(dispatcher), [this] {
+          return current_context;
+        },
+                parameters.launch_settings_handler, [this] {
+                  return awake_time_now();
+                }) {
     time_source->set_now(pqrs::dispatcher::time_point(std::chrono::milliseconds(0)));
     awake_time_source->set_now(pqrs::dispatcher::time_point(std::chrono::milliseconds(0)));
   }

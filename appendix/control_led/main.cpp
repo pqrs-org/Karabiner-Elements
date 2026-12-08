@@ -64,7 +64,9 @@ public:
 
   void stop_and_wait() {
     auto stopped = pqrs::make_thread_wait();
-    if (hid_manager_->async_stop([stopped] { stopped->notify(); })) {
+    if (hid_manager_->async_stop([stopped] {
+          stopped->notify();
+        })) {
       stopped->wait_notice();
     }
   }

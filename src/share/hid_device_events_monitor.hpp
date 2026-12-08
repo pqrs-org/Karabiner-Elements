@@ -97,10 +97,12 @@ public:
                   input_report_handler_->reset();
                 }
 
-                started(event.opened.seized()); },
+                started(event.opened.seized());
+              },
               .stopped = [this](const auto&) {
                 started_ = false;
-                stopped(); },
+                stopped();
+              },
               .input_values_arrived = [this](const auto& input) {
                 auto hid_values = std::make_shared<std::vector<pqrs::osx::iokit_hid_value>>();
                 hid_values->reserve(input.values->size());
@@ -113,7 +115,8 @@ public:
                   physical_input_values_arrived();
                 }
 
-                input_values_arrived(hid_values, input.source.seized()); },
+                input_values_arrived(hid_values, input.source.seized());
+              },
               .input_report_arrived = [this](const auto& input) {
                 if (!input_report_handler_) {
                   return;
@@ -125,8 +128,11 @@ public:
                   return;
                 }
 
-                input_values_arrived(hid_values, input.source.seized()); },
-              .error_occurred = [this](const auto& error) { error_occurred(std::string(error.message()), error.code); },
+                input_values_arrived(hid_values, input.source.seized());
+              },
+              .error_occurred = [this](const auto& error) {
+                error_occurred(std::string(error.message()), error.code);
+              },
           });
         });
   }

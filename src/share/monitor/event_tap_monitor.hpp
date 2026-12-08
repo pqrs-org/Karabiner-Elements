@@ -196,7 +196,9 @@ private:
     captured_keys_.clear();
     fn_pressed_ = false;
     fn_modified_key_down_event_counts_.clear();
-    enqueue_to_dispatcher([this] { keyboard_capture_interrupted(); });
+    enqueue_to_dispatcher([this] {
+      keyboard_capture_interrupted();
+    });
   }
 
   using fn_modified_key_down_expirations = std::deque<std::chrono::steady_clock::time_point>;

@@ -284,7 +284,9 @@ public:
       const event_queue::entry* source = nullptr) {
     auto generated_flags = flags;
     const auto& regular = queue.get_regular_matching_modifier_flag_manager();
-    std::erase_if(generated_flags, [&](auto modifier) { return regular.is_pressed(modifier); });
+    std::erase_if(generated_flags, [&](auto modifier) {
+      return regular.is_pressed(modifier);
+    });
     auto generated_presses = queue.capture_output_only_modifier_presses(generated_flags, source);
     return {std::move(flags), std::move(generated_presses)};
   }
@@ -327,8 +329,12 @@ private:
 
       void remove_device_suppressions(const modifier_output_context& context) {
         const auto device = context.device_id;
-        std::erase_if(generated_suppressions, [device](const auto& value) { return value.device_id == device; });
-        std::erase_if(adjustments, [device](const auto& value) { return value.device_id == device; });
+        std::erase_if(generated_suppressions, [device](const auto& value) {
+          return value.device_id == device;
+        });
+        std::erase_if(adjustments, [device](const auto& value) {
+          return value.device_id == device;
+        });
         if (regular && regular->device_id == device) {
           // A later stage can still hold a remapped press on another device.
           if (regular->event.output_press_id) {
@@ -487,7 +493,9 @@ public:
     }
 
     void interrupt_active_sources_from_device(device_id device) {
-      if (std::ranges::any_of(from_events_, [&](const auto& source) { return source.has_source_device(device); })) {
+      if (std::ranges::any_of(from_events_, [&](const auto& source) {
+            return source.has_source_device(device);
+          })) {
         mark_source_interrupted();
       }
     }

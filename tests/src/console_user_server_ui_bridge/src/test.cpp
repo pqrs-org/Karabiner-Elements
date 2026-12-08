@@ -22,7 +22,9 @@ int main() {
       // Reading the cache from a signal handler must not deadlock.
       expect(bridge.get_resolved_ui_language() == language);
     });
-    bridge.profile_selection_requested.connect([&](auto) { completed.set_value(); });
+    bridge.profile_selection_requested.connect([&](auto) {
+      completed.set_value();
+    });
 
     bridge.async_set_resolved_ui_language("ja");
     bridge.async_set_resolved_ui_language("ja");

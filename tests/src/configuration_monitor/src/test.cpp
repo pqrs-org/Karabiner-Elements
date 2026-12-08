@@ -104,7 +104,9 @@ int main() {
       // Further retries must not publish a replacement for an already loaded configuration.
       monitor.async_retry_failed_load();
       std::promise<void> drained;
-      monitor.enqueue_to_dispatcher([&] { drained.set_value(); });
+      monitor.enqueue_to_dispatcher([&] {
+        drained.set_value();
+      });
       expect(drained.get_future().wait_for(std::chrono::seconds(5)) == std::future_status::ready);
       expect(updates.load() == 1_u);
     }

@@ -99,7 +99,9 @@ int main() {
     std::vector<nlohmann::json> responses;
     settings_configuration_store store({
         .updated = [](const auto&) {},
-        .save = [&](auto&) { ++saves; },
+        .save = [&](auto&) {
+          ++saves;
+        },
     });
     std::promise<void> done;
     store.enqueue_to_dispatcher([&] {
@@ -131,7 +133,9 @@ int main() {
     std::vector<nlohmann::json> responses;
     settings_configuration_store store({
         .updated = [](const auto&) {},
-        .save = [&](auto&) { ++saves; },
+        .save = [&](auto&) {
+          ++saves;
+        },
     });
     std::promise<void> done;
     store.enqueue_to_dispatcher([&] {
@@ -226,7 +230,9 @@ int main() {
     std::vector<nlohmann::json> responses;
     std::vector<nlohmann::json> notifications;
     settings_configuration_store store({
-        .updated = [&](const auto& value) { notifications.push_back(value); },
+        .updated = [&](const auto& value) {
+          notifications.push_back(value);
+        },
         .save = [](auto&) {},
     });
     std::promise<void> done;
@@ -298,7 +304,9 @@ int main() {
     int saves = 0;
     settings_configuration_store store({
         .updated = [](const auto&) {},
-        .save = [&](auto&) { ++saves; },
+        .save = [&](auto&) {
+          ++saves;
+        },
     });
     std::promise<void> done;
     store.enqueue_to_dispatcher([&] {
@@ -338,7 +346,9 @@ int main() {
     int saves = 0;
     settings_configuration_store store({
         .updated = [](const auto&) {},
-        .save = [&](auto&) { ++saves; },
+        .save = [&](auto&) {
+          ++saves;
+        },
     });
     std::promise<void> done;
     store.enqueue_to_dispatcher([&] {
@@ -469,7 +479,8 @@ int main() {
         .updated = [](const auto&) {},
         .save = [&](auto& configuration) {
           const auto& value = configuration.get_selected_profile().get_device(identifiers)->get_logitech_hidpp();
-          saved_logitech_hidpp = value ? std::optional(value->to_json()) : std::nullopt; },
+          saved_logitech_hidpp = value ? std::optional(value->to_json()) : std::nullopt;
+        },
     });
     const auto device = identifiers.to_normalized_json().dump();
 

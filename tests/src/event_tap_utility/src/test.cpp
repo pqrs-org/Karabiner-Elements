@@ -16,8 +16,12 @@ int main() {
         momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
                                pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
     std::unordered_set<momentary_switch_event> captured_keys;
-    const auto capture = [] { return true; };
-    const auto pass_through = [] { return false; };
+    const auto capture = [] {
+      return true;
+    };
+    const auto pass_through = [] {
+      return false;
+    };
     int capture_checks = 0;
     const auto count_capture_check = [&] {
       ++capture_checks;

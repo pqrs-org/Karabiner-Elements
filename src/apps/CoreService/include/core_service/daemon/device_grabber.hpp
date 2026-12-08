@@ -128,7 +128,9 @@ public:
           });
           virtual_hid_devices_->keyboard_recreation_requested.connect([this] {
             wait_for_native_keyboard_release_ = false;
-            keyboard_input_release_check_.debounce_after([this] { release_input_for_keyboard_recreation(); },
+            keyboard_input_release_check_.debounce_after([this] {
+              release_input_for_keyboard_recreation();
+            },
                                                          std::chrono::milliseconds(0));
           });
           virtual_hid_devices_->keyboard_recreation_started.connect([this] {
@@ -988,7 +990,9 @@ private:
     // Lock press from an exclusively opened device still has to be released.
     if (input_press_tracker_.has_press_other_than(device_id(0), momentary_switch_event(modifier_flag::caps_lock)) ||
         post_event_to_virtual_devices_manipulator_->get_queue().has_pending_hid_reports()) {
-      keyboard_input_release_check_.debounce_after([this] { release_input_for_keyboard_recreation(); },
+      keyboard_input_release_check_.debounce_after([this] {
+        release_input_for_keyboard_recreation();
+      },
                                                    std::chrono::milliseconds(100));
       return;
     }
@@ -1025,7 +1029,9 @@ private:
       if (attempt_finished) {
         try_releasing_physical_hid_for_keyboard_recreation();
       }
-      keyboard_input_release_check_.debounce_after([this] { finish_releasing_input_for_keyboard_recreation(); },
+      keyboard_input_release_check_.debounce_after([this] {
+        finish_releasing_input_for_keyboard_recreation();
+      },
                                                    std::chrono::milliseconds(25));
       return;
     }
@@ -1051,7 +1057,9 @@ private:
     if (manipulator_managers_connector_.min_input_event_time_stamp() ||
         post_event_to_virtual_devices_manipulator_->get_queue().has_pending_hid_reports() ||
         !virtual_hid_devices_->get_state().get_virtual_hid_keyboard_ready()) {
-      keyboard_input_release_check_.debounce_after([this, attempt] { finish_keyboard_recreation_input_cleanup(attempt); },
+      keyboard_input_release_check_.debounce_after([this, attempt] {
+        finish_keyboard_recreation_input_cleanup(attempt);
+      },
                                                    std::chrono::milliseconds(10));
       return;
     }
@@ -1069,7 +1077,9 @@ private:
     // checks again before opening, including when IOKit retries the open.
     if (device_grabber_details::entry::native_input_is_down() ||
         !virtual_hid_devices_->get_state().get_virtual_hid_keyboard_ready()) {
-      keyboard_input_release_check_.debounce_after([this] { resume_remapping_after_keyboard_recreation(); },
+      keyboard_input_release_check_.debounce_after([this] {
+        resume_remapping_after_keyboard_recreation();
+      },
                                                    std::chrono::milliseconds(50));
       return;
     }

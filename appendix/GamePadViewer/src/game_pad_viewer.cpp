@@ -49,8 +49,12 @@ public:
           pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
           *device_ptr);
       auto subscription = monitor->connect({
-          .started = [](const auto&) { hid_value_monitor_observed = true; },
-          .input_values_arrived = [this](const auto& input) { values_arrived(*input.values); },
+          .started = [](const auto&) {
+            hid_value_monitor_observed = true;
+          },
+          .input_values_arrived = [this](const auto& input) {
+            values_arrived(*input.values);
+          },
       });
       if (monitor->async_start(kIOHIDOptionsTypeNone, std::chrono::milliseconds(3000)) ==
           pqrs::osx::iokit_hid_device_events_monitor::submission_status::accepted) {

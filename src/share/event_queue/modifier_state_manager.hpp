@@ -128,7 +128,9 @@ public:
           // modifier state without a tracked press.
           const auto adjustment = std::find_if(state.adjustment_sources.rbegin(),
                                                state.adjustment_sources.rend(),
-                                               [&](const auto& press) { return press.first == modifier; });
+                                               [&](const auto& press) {
+                                                 return press.first == modifier;
+                                               });
           result.push_back({origin,
                             modifier,
                             std::nullopt,
@@ -265,7 +267,9 @@ private:
         state.released_while_suppressed.clear();
       }
     }
-    std::erase_if(output_only_states_, [](const auto& entry) { return entry.second.empty(); });
+    std::erase_if(output_only_states_, [](const auto& entry) {
+      return entry.second.empty();
+    });
   }
 
   [[nodiscard]] std::unordered_set<modifier_flag> make_associated_modifier_flags(const entry& entry) const {
@@ -809,8 +813,12 @@ public:
       const auto transition = apply_generated_modifier_transition(
           entry,
           press ? &*press : nullptr,
-          [&](tracked_modifier_press started) { press.emplace(std::move(started)); },
-          [&](bool) { press.reset(); });
+          [&](tracked_modifier_press started) {
+            press.emplace(std::move(started));
+          },
+          [&](bool) {
+            press.reset();
+          });
       return transition.applies_rules;
     }
 

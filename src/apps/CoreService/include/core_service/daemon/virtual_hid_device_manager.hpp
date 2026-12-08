@@ -229,15 +229,21 @@ private:
           const auto start_retry = pending_caps_lock_delay_services_.empty();
           pending_caps_lock_delay_services_.insert(registry_entry_id);
           if (start_retry) {
-            caps_lock_delay_retry_.start([this] { apply_pending_caps_lock_delay_overrides(); },
+            caps_lock_delay_retry_.start([this] {
+              apply_pending_caps_lock_delay_overrides();
+            },
                                          std::chrono::seconds(3));
-          } },
+          }
+        },
         .service_terminated = [this](auto registry_entry_id) {
           if (pending_caps_lock_delay_services_.erase(registry_entry_id) != 0 &&
               pending_caps_lock_delay_services_.empty()) {
             caps_lock_delay_retry_.stop();
-          } },
-        .error_occurred = [](const auto& message, auto kern_return) { logger::get_logger()->error("hid_event_system_monitor {0} {1}", message, kern_return); },
+          }
+        },
+        .error_occurred = [](const auto& message, auto kern_return) {
+          logger::get_logger()->error("hid_event_system_monitor {0} {1}", message, kern_return);
+        },
     });
     caps_lock_delay_monitor_->async_start();
   }

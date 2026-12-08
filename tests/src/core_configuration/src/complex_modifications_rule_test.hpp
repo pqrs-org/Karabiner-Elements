@@ -349,7 +349,9 @@ main();
       expect(rule.get_manipulators().empty());
       expect(rule.get_description() == "Disabled script");
       expect(rule.to_json() == json);
-      expect(throws([&] { rule.set_enabled(true); }));
+      expect(throws([&] {
+        rule.set_enabled(true);
+      }));
       expect(!rule.get_enabled());
       expect(rule.to_json() == json);
     }
