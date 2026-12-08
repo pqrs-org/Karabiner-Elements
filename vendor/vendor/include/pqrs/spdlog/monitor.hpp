@@ -8,23 +8,44 @@
 
 #include "reader.hpp"
 #include "spdlog.hpp"
+#include <cstdio>
+#include <exception>
 #include <filesystem>
+#include <functional>
+#include <memory>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
 #include <pqrs/signal_slot.hpp>
 #include <system_error>
+#include <utility>
 
 namespace pqrs::spdlog {
 class monitor final : public dispatcher::extra::dispatcher_client {
 private:
+  using log_lines = pqrs::not_null_shared_ptr_t<const std::deque<std::string>>;
+  using log_file_updated_signal = signal_slot::signal<void(log_lines)>;
+
   // Keep the guard first so member initialization failures also detach.
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
-  // Signals (invoked from the dispatcher thread)
+  struct handlers final {
+    std::function<void(log_lines)> log_file_updated{};
+  };
 
-  // Keep the connection returned by connect() while updates are needed.
-  signal_slot::signal<void(pqrs::not_null_shared_ptr_t<std::deque<std::string>> lines)> log_file_updated;
+  // Read-only log snapshots are delivered on the dispatcher. Keep the returned
+  // connection while updates are needed, and reset or destroy it outside its callback.
+  // Handler exceptions are reported to stderr and delivery continues.
+  [[nodiscard]] signal_slot::scoped_connection connect(const handlers& callbacks) {
+    // Copying a callable can destroy this monitor.
+    auto weak = pqrs::make_weak(log_file_updated_);
+    return subscribe(weak, callbacks);
+  }
+
+  [[nodiscard]] signal_slot::scoped_connection connect(handlers&& callbacks) {
+    auto weak = pqrs::make_weak(log_file_updated_);
+    return subscribe(weak, std::move(callbacks));
+  }
 
   // Methods
 
@@ -75,9 +96,9 @@ public:
             }
 
             if (updated) {
-              auto lines = read_log_files(target_file_paths_,
-                                          max_line_count_);
-              log_file_updated(lines);
+              log_lines lines = read_log_files(target_file_paths_,
+                                               max_line_count_);
+              (*log_file_updated_)(lines);
             }
           },
           interval);
@@ -85,6 +106,29 @@ public:
   }
 
 private:
+  static signal_slot::scoped_connection subscribe(const std::weak_ptr<log_file_updated_signal>& weak,
+                                                  handlers callbacks) {
+    if (!callbacks.log_file_updated) {
+      return {};
+    }
+
+    if (auto signal = weak.lock()) {
+      return signal->connect([callback = std::move(callbacks.log_file_updated)](log_lines lines) {
+        try {
+          callback(std::move(lines));
+        } catch (const std::exception& error) {
+          std::fprintf(stderr, "cpp-spdlog: log_file_updated handler threw: %s\n", error.what());
+        } catch (...) {
+          std::fputs("cpp-spdlog: log_file_updated handler threw an unknown exception\n", stderr);
+        }
+      });
+    }
+
+    return {};
+  }
+
+  const pqrs::not_null_shared_ptr_t<log_file_updated_signal> log_file_updated_ = std::make_shared<log_file_updated_signal>();
+
   std::vector<::spdlog::filename_t> target_file_paths_;
   size_t max_line_count_;
 

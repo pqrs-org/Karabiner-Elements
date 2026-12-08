@@ -14,6 +14,7 @@
 #include <optional>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/osx/xpc.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 #include <string>
 #include <utility>
 #include <vector>
@@ -94,75 +95,69 @@ public:
               },
           }));
 
-      client_->peer_ready.connect([this](const auto& context) {
-        peer_id_ = context.id;
-        logger::get_logger()->debug("{0} is connected.",
-                                    parameters_.client_name);
+      client_connection_ = client_->connect({
+          .client_recovery_required = [this, client_generation](const auto& request) {
+            logger::get_logger()->debug("{0} recovery required: {1}",
+                                        parameters_.client_name,
+                                        request.error.message());
 
-        enqueue_to_dispatcher([this] {
-          connected();
-        });
-      });
+            handle_client_recovery_request(request,
+                                           client_generation);
+          },
+          .connection_retry_scheduled = [this](const auto& error_code) {
+            logger::get_logger()->debug("{0} connect_failed: {1}",
+                                        parameters_.client_name,
+                                        error_code.message());
 
-      client_->connection_retry_scheduled.connect([this](const auto& error_code) {
-        logger::get_logger()->debug("{0} connect_failed: {1}",
-                                    parameters_.client_name,
-                                    error_code.message());
+            enqueue_to_dispatcher([this, error_code] {
+              connect_failed(error_code);
+            });
+          },
+          .peer_ready = [this](const auto& context) {
+            peer_id_ = context.id;
+            logger::get_logger()->debug("{0} is connected.",
+                                        parameters_.client_name);
 
-        enqueue_to_dispatcher([this, error_code] {
-          connect_failed(error_code);
-        });
-      });
+            enqueue_to_dispatcher([this] {
+              connected();
+            });
+          },
+          .peer_interrupted = [this](const auto& context) {
+            logger::get_logger()->debug("{0} is interrupted.",
+                                        parameters_.client_name);
 
-      client_->peer_interrupted.connect([this](const auto& context) {
-        logger::get_logger()->debug("{0} is interrupted.",
-                                    parameters_.client_name);
+            handle_peer_closed(context.id);
+          },
+          .peer_invalidated = [this](const auto& context, const auto& error_code) {
+            logger::get_logger()->debug("{0} peer_invalidated: {1}",
+                                        parameters_.client_name,
+                                        error_code.message());
 
-        handle_peer_closed(context.id);
-      });
+            handle_peer_closed(context.id);
+          },
+          .message_received = [this](const auto&, auto&& buffer) {
+            enqueue_to_dispatcher([this, buffer] {
+              if (!buffer->empty()) {
+                handle_message(buffer);
+              }
+            });
+          },
+          .request_received = [this](const auto& context, auto&& buffer) {
+            // Reply before handling the message, since some handlers run synchronous helper commands
+            // such as service registration, which may exceed the request timeout and close the peer.
+            // This response means the request has been accepted, not fully processed.
+            if (client_) {
+              client_->async_reply(
+                  context.reply,
+                  std::make_shared<const std::vector<uint8_t>>(nlohmann::json::to_msgpack(nlohmann::json{
+                      {"operation_type", operation_type::none},
+                  })));
+            }
 
-      client_->peer_invalidated.connect([this](const auto& context,
-                                               const auto& error_code) {
-        logger::get_logger()->debug("{0} peer_invalidated: {1}",
-                                    parameters_.client_name,
-                                    error_code.message());
-
-        handle_peer_closed(context.id);
-      });
-
-      client_->client_recovery_required.connect([this, client_generation](const auto& request) {
-        logger::get_logger()->debug("{0} recovery required: {1}",
-                                    parameters_.client_name,
-                                    request.error.message());
-
-        handle_client_recovery_request(request,
-                                       client_generation);
-      });
-
-      client_->message_received.connect([this](const auto&, auto&& buffer) {
-        enqueue_to_dispatcher([this, buffer] {
-          if (!buffer->empty()) {
-            handle_message(buffer);
-          }
-        });
-      });
-
-      client_->request_received.connect([this](const auto& context,
-                                               auto&& buffer) {
-        // Reply before handling the message, since some handlers run synchronous helper commands
-        // such as service registration, which may exceed the request timeout and close the peer.
-        // This response means the request has been accepted, not fully processed.
-        if (client_) {
-          client_->async_reply(
-              context.reply,
-              std::make_shared<const std::vector<uint8_t>>(nlohmann::json::to_msgpack(nlohmann::json{
-                  {"operation_type", operation_type::none},
-              })));
-        }
-
-        if (!buffer->empty()) {
-          handle_message(buffer);
-        }
+            if (!buffer->empty()) {
+              handle_message(buffer);
+            }
+          },
       });
 
       client_->async_start();
@@ -240,6 +235,7 @@ private:
           }
 
           peer_id_.reset();
+          client_connection_.reset();
           client_ = nullptr;
 
           if (action == xpc::client_recovery_action::correct_configuration) {
@@ -293,6 +289,7 @@ private:
     }
 
     peer_id_.reset();
+    client_connection_.reset();
     client_ = nullptr;
 
     logger::get_logger()->debug("{0} is stopped.",
@@ -305,5 +302,6 @@ private:
   std::uint64_t client_generation_{0};
   bool running_{false};
   std::once_flag unregister_callbacks_and_detach_once_;
+  pqrs::signal_slot::scoped_connection client_connection_;
 };
 } // namespace krbn

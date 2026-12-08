@@ -10,15 +10,23 @@
 #include <atomic>
 #include <cerrno>
 #include <csignal>
-#include <nod/nod.hpp>
+#include <cstdio>
+#include <exception>
+#include <expected>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <poll.h>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/gsl.hpp>
+#include <pqrs/signal_slot.hpp>
 #include <spawn.h>
 #include <string>
 #include <sys/wait.h>
+#include <system_error>
 #include <thread>
 #include <unistd.h>
+#include <utility>
 #include <vector>
 
 #ifdef __APPLE__
@@ -26,19 +34,38 @@ extern char** environ;
 #endif
 
 namespace pqrs::process {
-// Capture the data using a signal for commands like top -l that produce output at regular intervals.
+// Capture output from commands such as top -l as it arrives.
 class process final : public dispatcher::extra::dispatcher_client {
 private:
+  friend struct process_test_access;
+
+  using output_buffer = std::shared_ptr<const std::vector<uint8_t>>;
+
   // Keep the guard first so member initialization failures also detach.
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
-  // Signals (invoked from the dispatcher thread)
+  struct handlers final {
+    std::function<void(output_buffer)> stdout_received{};
+    std::function<void(output_buffer)> stderr_received{};
+    std::function<void()> run_failed{};
+    std::function<void(int)> exited{};
+    // Terminal notification when the wait status is unavailable.
+    std::function<void(const std::error_code&)> wait_failed{};
+  };
 
-  nod::signal<void(std::shared_ptr<std::vector<uint8_t>>)> stdout_received;
-  nod::signal<void(std::shared_ptr<std::vector<uint8_t>>)> stderr_received;
-  nod::signal<void()> run_failed;
-  nod::signal<void(int)> exited;
+  // Handlers run on the dispatcher. The connection owns all supplied handlers.
+  // Output buffers are read-only. Reset or destroy the connection outside its callbacks.
+  // Handler exceptions are reported to stderr and delivery continues.
+  [[nodiscard]] signal_slot::scoped_connection connect(const handlers& callbacks) {
+    // Copying a callable can destroy this process.
+    auto weak = pqrs::make_weak(notifications_);
+    return subscribe(weak, handlers(callbacks));
+  }
+
+  [[nodiscard]] signal_slot::scoped_connection connect(handlers&& callbacks) {
+    return subscribe(pqrs::make_weak(notifications_), std::move(callbacks));
+  }
 
   // Methods
 
@@ -81,29 +108,37 @@ private:
   }
 
 public:
+  // An exception while starting the polling thread is propagated after reaping the child.
   void run() {
+    run_impl([](auto&& function) {
+      return std::thread(std::move(function));
+    });
+  }
+
+private:
+  template <typename StartThread>
+  void run_impl(StartThread&& start_thread) {
     // `process` is a one-shot object. The pipes and file actions are created
     // in the constructor and consumed by the first run, so subsequent runs fail.
     if (run_started_.exchange(true)) {
       enqueue_to_dispatcher([this] {
-        run_failed();
+        notify<&handlers::run_failed>();
       });
       return;
     }
 
-    killed_ = false;
-
     //
-    // Run failed immediately if no argv is specified.
+    // Run fails when no argv is specified or an output pipe is unavailable.
     //
     // Note:
     // `argv_` is assembled by `make_argv`, which always appends a trailing `nullptr`,
     // so its size is `1` when the original argv is empty.
     //
 
-    if (argv_.size() <= 1 || !argv_[0]) {
+    if (argv_.size() <= 1 || !argv_[0] ||
+        !stdout_pipe_->get_read_end() || !stderr_pipe_->get_read_end()) {
       enqueue_to_dispatcher([this] {
-        run_failed();
+        notify<&handlers::run_failed>();
       });
       return;
     }
@@ -112,15 +147,22 @@ public:
     // Spawn a process
     //
 
+    std::lock_guard<std::mutex> lock(thread_mutex_);
+
     pid_t pid;
-    if (posix_spawn(&pid,
-                    argv_[0],
-                    file_actions_->get_actions(),
-                    nullptr,
-                    &(argv_[0]),
-                    environ) != 0) {
+    int spawn_error;
+    {
+      std::lock_guard spawn_lock(pipe::spawn_mutex_);
+      spawn_error = posix_spawn(&pid,
+                                argv_[0],
+                                file_actions_->get_actions(),
+                                nullptr,
+                                &(argv_[0]),
+                                environ);
+    }
+    if (spawn_error != 0) {
       enqueue_to_dispatcher([this] {
-        run_failed();
+        notify<&handlers::run_failed>();
       });
       return;
     }
@@ -132,10 +174,8 @@ public:
 
     // Start polling thread
 
-    {
-      std::lock_guard<std::mutex> lock(thread_mutex_);
-
-      thread_ = std::make_shared<std::thread>([this] {
+    try {
+      thread_ = start_thread([this, pid] {
         std::vector<pollfd> poll_file_descriptors;
         const auto stdout_fd = stdout_pipe_->get_read_end();
         const auto stderr_fd = stderr_pipe_->get_read_end();
@@ -171,7 +211,7 @@ public:
               break;
             } else if (poll_result == 0) {
               // timeout
-              if (killed_) {
+              if (stop_polling_on_timeout_) {
                 break;
               }
               continue;
@@ -214,15 +254,15 @@ public:
                 break;
               }
 
-              const auto b = std::make_shared<std::vector<uint8_t>>(std::begin(buffer), std::begin(buffer) + n);
+              const auto b = std::make_shared<const std::vector<uint8_t>>(std::begin(buffer), std::begin(buffer) + n);
 
               if (stdout_fd && poll_file_descriptor.fd == *stdout_fd) {
                 enqueue_to_dispatcher([this, b] {
-                  stdout_received(b);
+                  notify<&handlers::stdout_received>(b);
                 });
               } else if (stderr_fd && poll_file_descriptor.fd == *stderr_fd) {
                 enqueue_to_dispatcher([this, b] {
-                  stderr_received(b);
+                  notify<&handlers::stderr_received>(b);
                 });
               }
 
@@ -236,51 +276,112 @@ public:
           }
         }
 
-        // Wait process
-
-        if (const auto pid = get_pid()) {
-          int stat;
-          pid_t waitpid_result;
-          do {
-            waitpid_result = waitpid(*pid, &stat, 0);
-          } while (waitpid_result == -1 && errno == EINTR);
-
-          if (waitpid_result == *pid) {
-            set_pid(std::nullopt);
-
-            enqueue_to_dispatcher([this, stat] {
-              exited(stat);
-            });
-          }
+        if (auto status = reap_child(pid)) {
+          enqueue_to_dispatcher([this, stat = *status] {
+            notify<&handlers::exited>(stat);
+          });
+        } else {
+          enqueue_to_dispatcher([this, error = status.error()] {
+            notify<&handlers::wait_failed>(error);
+          });
         }
       });
+    } catch (...) {
+      // The polling thread never started, so this thread owns the child cleanup.
+      kill(SIGKILL);
+      reap_child(pid);
+      stdout_pipe_->close_read_end();
+      stderr_pipe_->close_read_end();
+      throw;
     }
   }
 
+public:
   void kill(int signal) {
-    killed_ = true;
-
-    if (const auto pid = get_pid()) {
-      ::kill(*pid, signal);
+    std::lock_guard<std::mutex> lock(pid_mutex_);
+    if (pid_ && ::kill(*pid_, signal) == 0 && signal == SIGKILL) {
+      // Descendants can hold the pipes open after the child is killed.
+      stop_polling_on_timeout_ = true;
     }
   }
 
+  // Waits for the polling thread to finish and the child to be reaped.
+  // Notifications may still be queued on the dispatcher.
   void wait() {
-    std::shared_ptr<std::thread> t;
-
-    {
-      std::lock_guard<std::mutex> lock(thread_mutex_);
-
-      t = std::move(thread_);
-    }
-
-    if (t && t->joinable()) {
-      t->join();
+    std::lock_guard<std::mutex> lock(thread_mutex_);
+    if (thread_.joinable()) {
+      thread_.join();
     }
   }
 
 private:
+  std::expected<int, std::error_code> reap_child(pid_t pid) {
+    // Wait without consuming the status so kill() can still signal the child.
+    siginfo_t info{};
+    int observed;
+    do {
+      observed = waitid(P_PID, static_cast<id_t>(pid), &info, WEXITED | WNOWAIT);
+    } while (observed == -1 && errno == EINTR);
+    int error = observed == -1 ? errno : 0;
+
+    // Serialize reaping and clearing the PID with signal delivery.
+    std::lock_guard<std::mutex> lock(pid_mutex_);
+    int status = 0;
+    if (observed == 0) {
+      pid_t reaped;
+      do {
+        reaped = waitpid(pid, &status, 0);
+      } while (reaped == -1 && errno == EINTR);
+      if (reaped == -1) {
+        error = errno;
+      }
+    }
+    pid_.reset();
+
+    if (error != 0) {
+      return std::unexpected(std::error_code(error, std::generic_category()));
+    }
+
+    return status;
+  }
+
+  using notification = std::function<void(const handlers&)>;
+  using notification_signal = signal_slot::signal<void(const notification&)>;
+
+  static signal_slot::scoped_connection subscribe(const std::weak_ptr<notification_signal>& weak,
+                                                  handlers&& callbacks) {
+    if (!callbacks.stdout_received && !callbacks.stderr_received &&
+        !callbacks.run_failed && !callbacks.exited && !callbacks.wait_failed) {
+      return {};
+    }
+
+    auto stored = std::make_shared<handlers>(std::move(callbacks));
+    if (auto notifications = weak.lock()) {
+      return notifications->connect([stored = std::move(stored)](const notification& deliver) {
+        try {
+          deliver(*stored);
+        } catch (const std::exception& error) {
+          std::fprintf(stderr, "cpp-process: handler threw: %s\n", error.what());
+        } catch (...) {
+          std::fputs("cpp-process: handler threw an unknown exception\n", stderr);
+        }
+      });
+    }
+
+    return {};
+  }
+
+  template <auto Member, typename... Args>
+  void notify(const Args&... args) {
+    (*notifications_)([&](const handlers& callbacks) {
+      if (const auto& callback = callbacks.*Member) {
+        callback(args...);
+      }
+    });
+  }
+
   void cleanup_process_resources() {
+    stop_polling_on_timeout_ = true;
     kill(SIGKILL);
     wait();
 
@@ -340,6 +441,8 @@ private:
     return actions;
   }
 
+  const pqrs::not_null_shared_ptr_t<notification_signal> notifications_ = std::make_shared<notification_signal>();
+
   std::vector<std::vector<char>> argv_buffer_;
 
   std::vector<char*> argv_{make_argv(argv_buffer_)};
@@ -352,10 +455,10 @@ private:
   std::optional<pid_t> pid_;
   mutable std::mutex pid_mutex_;
 
-  std::shared_ptr<std::thread> thread_;
-  mutable std::mutex thread_mutex_;
+  std::thread thread_;
+  std::mutex thread_mutex_;
 
-  std::atomic<bool> killed_{false};
+  std::atomic<bool> stop_polling_on_timeout_{false};
   std::atomic<bool> run_started_{false};
 };
 } // namespace pqrs::process

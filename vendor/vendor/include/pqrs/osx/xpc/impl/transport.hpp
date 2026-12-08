@@ -19,13 +19,14 @@
 #include <chrono>
 #include <cstdio>
 #include <dispatch/dispatch.h>
+#include <exception>
 #include <expected>
 #include <functional>
 #include <memory>
-#include <nod/nod.hpp>
 #include <optional>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
+#include <pqrs/signal_slot.hpp>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -46,31 +47,73 @@ struct transport_role_storage<client_options> final {
 };
 
 template <typename Options>
+struct transport_handlers;
+
+template <>
+struct transport_handlers<listener_options> final {
+  std::function<void()> listener_started{};
+  std::function<void(const listener_recovery_request&)> listener_recovery_required{};
+  std::function<void(const peer_context&)> peer_ready{};
+  std::function<void(const peer_context&)> peer_interrupted{};
+  std::function<void(const peer_context&, const std::error_code&)> peer_invalidated{};
+  std::function<void(const peer_context&, std::shared_ptr<const std::vector<uint8_t>>)> message_received{};
+  std::function<void(const request_context&, std::shared_ptr<const std::vector<uint8_t>>)> request_received{};
+
+  [[nodiscard]] bool empty() const noexcept {
+    return !listener_started &&
+           !listener_recovery_required &&
+           !peer_ready &&
+           !peer_interrupted &&
+           !peer_invalidated &&
+           !message_received &&
+           !request_received;
+  }
+};
+
+template <>
+struct transport_handlers<client_options> final {
+  std::function<void(const client_recovery_request&)> client_recovery_required{};
+  std::function<void(const std::error_code&)> connection_retry_scheduled{};
+  std::function<void(const peer_context&)> peer_ready{};
+  std::function<void(const peer_context&)> peer_interrupted{};
+  std::function<void(const peer_context&, const std::error_code&)> peer_invalidated{};
+  std::function<void(const peer_context&, std::shared_ptr<const std::vector<uint8_t>>)> message_received{};
+  std::function<void(const request_context&, std::shared_ptr<const std::vector<uint8_t>>)> request_received{};
+
+  [[nodiscard]] bool empty() const noexcept {
+    return !client_recovery_required &&
+           !connection_retry_scheduled &&
+           !peer_ready &&
+           !peer_interrupted &&
+           !peer_invalidated &&
+           !message_received &&
+           !request_received;
+  }
+};
+
+template <typename Options>
 class transport : public pqrs::dispatcher::extra::dispatcher_client {
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard constructor_guard_{*this};
 
 public:
-  // All signals and completions run on the supplied dispatcher.
-  // started means activated locally, not that launchd has confirmed registration.
-  // Terminal failure: this transport stops processing work. Pending operations
-  // are abandoned; the owner must follow the emitted recovery request.
-  // Handlers must not throw and must enqueue destruction/reinitialization, rather
-  // than destroying this transport during signal emission.
-  nod::signal<void(const client_recovery_request&)> client_recovery_required;
-  nod::signal<void()> listener_started;
-  // Terminal listener failure. This transport cannot be started again.
-  // recommended_action tells the owner how to restore the service after
-  // deferring this transport's destruction until signal delivery has returned.
-  nod::signal<void(const listener_recovery_request&)> listener_recovery_required;
-  // The client could not establish or re-establish a ready peer session and
-  // will retry automatically. Terminal failures require owner recovery instead.
-  // peer_invalidated is also emitted when a created peer is invalidated.
-  nod::signal<void(const std::error_code&)> connection_retry_scheduled;
-  nod::signal<void(const peer_context&)> peer_ready;
-  nod::signal<void(const peer_context&)> peer_interrupted;
-  nod::signal<void(const peer_context&, const std::error_code&)> peer_invalidated;
-  nod::signal<void(const peer_context&, std::shared_ptr<const std::vector<uint8_t>>)> message_received;
-  nod::signal<void(const request_context&, std::shared_ptr<const std::vector<uint8_t>>)> request_received;
+  using handlers = transport_handlers<Options>;
+
+  // All handlers and completions run on the supplied dispatcher. Empty handlers
+  // are skipped. Keep the connection alive while its handlers are needed.
+  // Reset it and destroy or recreate the transport outside signal delivery.
+  // If a handler throws, the remaining subscribers receive that notification
+  // before the first exception is reported to the recovery path.
+  // Terminal failures stop processing, abandon pending operations, and report
+  // the recommended recovery action.
+  [[nodiscard]] signal_slot::scoped_connection connect(const handlers& callbacks) {
+    // Copying a callable can destroy this transport.
+    auto weak = pqrs::make_weak(notifications_);
+    return subscribe(weak, handlers(callbacks));
+  }
+
+  [[nodiscard]] signal_slot::scoped_connection connect(handlers&& callbacks) {
+    return subscribe(pqrs::make_weak(notifications_), std::move(callbacks));
+  }
 
   transport(std::weak_ptr<pqrs::dispatcher::dispatcher> dispatcher,
             const Options& options)
@@ -322,13 +365,13 @@ private:
                 .error = make_error_code(errc::unexpected_exception),
                 .recommended_action = listener_recovery_action::recreate_listener,
             };
-            listener_recovery_required(request);
+            notify<&handlers::listener_recovery_required>(request);
           } else {
             client_recovery_request request{
                 .error = make_error_code(errc::unexpected_exception),
                 .recommended_action = client_recovery_action::recreate_client,
             };
-            client_recovery_required(request);
+            notify<&handlers::client_recovery_required>(request);
           }
         } catch (...) {
           std::fputs("XPC transport error creation or notification threw an exception\n",
@@ -388,7 +431,7 @@ private:
     };
 
     enqueue_notification([this, request] {
-      listener_recovery_required(request);
+      notify<&handlers::listener_recovery_required>(request);
     });
   }
 
@@ -417,8 +460,47 @@ private:
     };
 
     enqueue_notification([this, request] {
-      client_recovery_required(request);
+      notify<&handlers::client_recovery_required>(request);
     });
+  }
+
+  using notification = std::function<void(const handlers&)>;
+  using notification_signal = signal_slot::signal<void(const notification&, std::exception_ptr&)>;
+
+  static signal_slot::scoped_connection subscribe(const std::weak_ptr<notification_signal>& weak,
+                                                  handlers&& callbacks) {
+    if (callbacks.empty()) {
+      return {};
+    }
+
+    auto stored = std::make_shared<handlers>(std::move(callbacks));
+    if (auto notifications = weak.lock()) {
+      return notifications->connect([stored = std::move(stored)](const notification& deliver, std::exception_ptr& first_error) {
+        try {
+          deliver(*stored);
+        } catch (...) {
+          if (!first_error) {
+            first_error = std::current_exception();
+          }
+        }
+      });
+    }
+
+    return {};
+  }
+
+  template <auto Member, typename... Args>
+  void notify(const Args&... args) {
+    std::exception_ptr first_error;
+    (*notifications_)([&](const handlers& callbacks) {
+      if (const auto& callback = callbacks.*Member) {
+        callback(args...);
+      }
+    },
+                      first_error);
+    if (first_error) {
+      std::rethrow_exception(first_error);
+    }
   }
 
   template <typename Function>
@@ -585,7 +667,7 @@ private:
     listener.resume();
 
     enqueue_notification([this] {
-      listener_started();
+      notify<&handlers::listener_started>();
     });
   }
 
@@ -596,7 +678,7 @@ private:
                                                 queue_);
     if (!connection.get()) {
       enqueue_notification([this] {
-        connection_retry_scheduled(make_error_code(errc::connection_invalid));
+        notify<&handlers::connection_retry_scheduled>(make_error_code(errc::connection_invalid));
       });
 
       reconnect_at_ = std::chrono::steady_clock::now() + reconnect_interval();
@@ -663,7 +745,7 @@ private:
 
     auto context = peer.make_context(id);
     enqueue_notification([this, context] {
-      peer_ready(context);
+      notify<&handlers::peer_ready>(context);
     });
   }
 
@@ -753,15 +835,15 @@ private:
       };
 
       enqueue_notification([this, context, data] {
-        request_received(context,
-                         data);
+        notify<&handlers::request_received>(context,
+                                            data);
       });
 
     } else {
       auto context = target_peer.make_context(id);
       enqueue_notification([this, context, data] {
-        message_received(context,
-                         data);
+        notify<&handlers::message_received>(context,
+                                            data);
       });
     }
   }
@@ -949,20 +1031,20 @@ private:
         if (!stopped_ &&
             !was_ready_for_communication) {
           enqueue_notification([this, error] {
-            connection_retry_scheduled(error);
+            notify<&handlers::connection_retry_scheduled>(error);
           });
         }
       }
 
       if (action == peer_failure_action::interrupt) {
         enqueue_notification([this, context] {
-          peer_interrupted(context);
+          notify<&handlers::peer_interrupted>(context);
         });
 
       } else {
         enqueue_notification([this, context, error] {
-          peer_invalidated(context,
-                           error);
+          notify<&handlers::peer_invalidated>(context,
+                                              error);
         });
 
         if (!is_listener() &&
@@ -1025,6 +1107,7 @@ private:
   pqrs::not_null_shared_ptr_t<std::atomic<bool>> failed_{std::make_shared<std::atomic<bool>>(false)};
   bool stopped_{false}; // only accessed on queue_; set after a terminal failure
   bool started_{false};
+  const pqrs::not_null_shared_ptr_t<notification_signal> notifications_ = std::make_shared<notification_signal>();
   [[no_unique_address]] transport_role_storage<Options> role_storage_;
   peers peers_;
   uint64_t next_request_id_{0};

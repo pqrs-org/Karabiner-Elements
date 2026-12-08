@@ -20,6 +20,7 @@
 #include <pqrs/osx/system_preferences.hpp>
 #include <pqrs/osx/system_preferences/extra/nlohmann_json.hpp>
 #include <pqrs/osx/xpc.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -77,39 +78,27 @@ public:
                   },
               }));
 
-          server_->listener_started.connect([] {
-            logger::get_logger()->debug("receiver: listener_started");
-          });
+          server_connection_ = server_->connect({
+              .listener_started = [] {
+                logger::get_logger()->debug("receiver: listener_started");
+              },
+              .listener_recovery_required = [this](const auto& request) {
+                listener_recovery_required(request);
+              },
+              .peer_interrupted = [this](const auto& context) {
+                handle_peer_closed(context.id);
+              },
+              .peer_invalidated = [this](const auto& context, const auto& error_code) {
+                logger::get_logger()->debug("receiver: peer_invalidated ({0}): {1}",
+                                            context.id,
+                                            error_code.message());
 
-          server_->listener_recovery_required.connect([this](const auto& request) {
-            listener_recovery_required(request);
-          });
-
-          server_->peer_ready.connect([](const auto&) {
-            // Do nothing
-          });
-
-          server_->peer_interrupted.connect([this](const auto& context) {
-            handle_peer_closed(context.id);
-          });
-
-          server_->peer_invalidated.connect([this](const auto& context,
-                                                   const auto& error_code) {
-            logger::get_logger()->debug("receiver: peer_invalidated ({0}): {1}",
-                                        context.id,
-                                        error_code.message());
-
-            handle_peer_closed(context.id);
-          });
-
-          server_->message_received.connect([](const auto&, auto&&) {
-            // Do nothing
-          });
-
-          server_->request_received.connect([this](const auto& context,
-                                                   auto&& buffer) {
-            handle_request(context,
-                           buffer);
+                handle_peer_closed(context.id);
+              },
+              .request_received = [this](const auto& context, auto&& buffer) {
+                handle_request(context,
+                               buffer);
+              },
           });
 
           server_->async_start();
@@ -137,6 +126,7 @@ public:
 
 private:
   void cleanup() {
+    server_connection_.reset();
     core_service_daemon_state_manager_connection_.disconnect();
     console_user_server_peer_id_ = std::nullopt;
     console_user_server_peer_ = nullptr;
@@ -852,5 +842,6 @@ private:
   focused_ui_element focused_ui_element_;
   std::optional<pqrs::osx::accessibility::monitor::configuration> accessibility_monitoring_;
   pqrs::osx::input_source::properties input_source_properties_;
+  pqrs::signal_slot::scoped_connection server_connection_;
 };
 } // namespace krbn::core_service::daemon

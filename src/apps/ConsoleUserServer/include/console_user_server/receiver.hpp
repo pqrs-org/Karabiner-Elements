@@ -14,6 +14,7 @@
 #include <pqrs/osx/input_source_selector.hpp>
 #include <pqrs/osx/input_source_selector/extra/nlohmann_json.hpp>
 #include <pqrs/osx/xpc.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 
 namespace krbn::console_user_server {
 namespace xpc = pqrs::osx::xpc;
@@ -57,37 +58,22 @@ public:
                   },
               }));
 
-          server_->listener_started.connect([] {
-            logger::get_logger()->debug("receiver: listener_started");
-          });
-
-          server_->listener_recovery_required.connect([this](const auto& request) {
-            listener_recovery_required(request);
-          });
-
-          server_->peer_ready.connect([](const auto&) {
-            // Do nothing
-          });
-
-          server_->peer_interrupted.connect([](const auto&) {
-            // Do nothing
-          });
-
-          server_->peer_invalidated.connect([](const auto& context,
-                                               const auto& error_code) {
-            logger::get_logger()->debug("receiver: peer_invalidated ({0}): {1}",
-                                        context.id,
-                                        error_code.message());
-          });
-
-          server_->message_received.connect([](const auto&, auto&&) {
-            // Do nothing
-          });
-
-          server_->request_received.connect([this](const auto& context,
-                                                   auto&& buffer) {
-            handle_request(context,
-                           buffer);
+          server_connection_ = server_->connect({
+              .listener_started = [] {
+                logger::get_logger()->debug("receiver: listener_started");
+              },
+              .listener_recovery_required = [this](const auto& request) {
+                listener_recovery_required(request);
+              },
+              .peer_invalidated = [](const auto& context, const auto& error_code) {
+                logger::get_logger()->debug("receiver: peer_invalidated ({0}): {1}",
+                                            context.id,
+                                            error_code.message());
+              },
+              .request_received = [this](const auto& context, auto&& buffer) {
+                handle_request(context,
+                               buffer);
+              },
           });
 
           server_->async_start();
@@ -175,6 +161,7 @@ public:
 
 private:
   void cleanup() {
+    server_connection_.reset();
     input_source_selector_ = nullptr;
     shell_command_handler_ = nullptr;
     send_user_command_handler_ = nullptr;
@@ -262,5 +249,6 @@ private:
   std::unique_ptr<shell_command_handler> shell_command_handler_;
   std::unique_ptr<send_user_command_handler> send_user_command_handler_;
   std::shared_ptr<xpc::listener> server_;
+  pqrs::signal_slot::scoped_connection server_connection_;
 };
 } // namespace krbn::console_user_server

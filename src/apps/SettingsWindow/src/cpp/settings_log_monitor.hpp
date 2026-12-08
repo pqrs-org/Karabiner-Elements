@@ -59,11 +59,13 @@ public:
                                                        targets,
                                                        250);
 
-    log_file_updated_connection_ = monitor_->log_file_updated.connect([this](auto&& lines) {
-      lines_ = lines;
+    log_file_updated_connection_ = monitor_->connect({
+        .log_file_updated = [this](const auto& lines) {
+          lines_ = lines;
 
-      auto json_string = make_lines_json_string();
-      callback_(json_string.data(), json_string.size());
+          auto json_string = make_lines_json_string();
+          callback_(json_string.data(), json_string.size());
+        },
     });
 
     monitor_->async_start(std::chrono::milliseconds(1000));
@@ -122,7 +124,7 @@ private:
   }
 
   std::unique_ptr<pqrs::spdlog::monitor> monitor_;
-  std::shared_ptr<std::deque<std::string>> lines_;
+  std::shared_ptr<const std::deque<std::string>> lines_;
   const krbn_log_messages_updated_t callback_;
   std::once_flag unregister_callbacks_and_detach_once_;
   pqrs::signal_slot::scoped_connection log_file_updated_connection_;
