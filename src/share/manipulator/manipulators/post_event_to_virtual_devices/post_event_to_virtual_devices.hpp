@@ -404,6 +404,14 @@ public:
     virtual_hid_keyboard_pressed_keys_manager_->clear();
   }
 
+  void set_virtual_hid_keyboard_reports_enabled(bool enabled) {
+    queue_.set_keyboard_reports_enabled(enabled);
+  }
+
+  void set_virtual_hid_pointing_reports_enabled(bool enabled) {
+    queue_.set_pointing_reports_enabled(enabled);
+  }
+
   [[nodiscard]] const queue& get_queue() const {
     return queue_;
   }

@@ -214,6 +214,9 @@ public:
         changed |= apply_value<bool>(virtual_hid_keyboard_json,
                                      "indicate_sticky_modifier_keys_state",
                                      [&](auto value) { virtual_hid_keyboard->set_indicate_sticky_modifier_keys_state(value); });
+        changed |= apply_value<bool>(virtual_hid_keyboard_json,
+                                     "disable_caps_lock_delay",
+                                     [&](auto value) { virtual_hid_keyboard->set_disable_caps_lock_delay(value); });
       }
     }
 

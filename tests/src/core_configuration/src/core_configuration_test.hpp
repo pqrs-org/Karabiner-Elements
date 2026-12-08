@@ -1946,6 +1946,7 @@ void run_core_configuration_test() {
       auto json = nlohmann::json::object();
       krbn::core_configuration::details::virtual_hid_keyboard virtual_hid_keyboard(json,
                                                                                    krbn::core_configuration::error_handling::strict);
+      expect(!virtual_hid_keyboard.get_disable_caps_lock_delay());
       expect(json == virtual_hid_keyboard.to_json()) << UT_SHOW_LINE;
     }
     {
@@ -1956,6 +1957,7 @@ void run_core_configuration_test() {
                                                                                    krbn::core_configuration::error_handling::strict);
       virtual_hid_keyboard.set_keyboard_type_v2("iso");
       virtual_hid_keyboard.set_mouse_key_xy_scale(50);
+      virtual_hid_keyboard.set_disable_caps_lock_delay(true);
 
       auto expected = R"(
 
@@ -1964,11 +1966,16 @@ void run_core_configuration_test() {
     "keep_me": true
   },
   "keyboard_type_v2": "iso",
-  "mouse_key_xy_scale": 50
+  "mouse_key_xy_scale": 50,
+  "disable_caps_lock_delay": true
 }
 
       )"_json;
       expect(expected == virtual_hid_keyboard.to_json()) << UT_SHOW_LINE;
+      krbn::core_configuration::details::virtual_hid_keyboard reloaded(expected,
+                                                                       krbn::core_configuration::error_handling::strict);
+      expect(reloaded.get_disable_caps_lock_delay());
+      expect(virtual_hid_keyboard == reloaded);
     }
   };
 }

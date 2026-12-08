@@ -23,6 +23,7 @@
 #include <pqrs/osx/cg_event_tap.hpp>
 #include <pqrs/osx/chrono.hpp>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace krbn {
 class event_tap_monitor final : pqrs::dispatcher::extra::dispatcher_client {
@@ -33,6 +34,7 @@ public:
 
   nod::signal<void(event_type, event_queue::event)> keyboard_event_arrived;
   nod::signal<void(event_type, event_queue::event)> pointing_device_event_arrived;
+  nod::signal<void()> keyboard_capture_interrupted;
 
   // Methods
 
@@ -74,12 +76,21 @@ public:
     virtual_hid_keyboard_is_iso_.store(value);
   }
 
+  [[nodiscard]] bool captures_keyboard() const {
+    return cgeventtap_fallback_enabled_;
+  }
+
+  void async_reset_keyboard_capture() {
+    cf_run_loop_thread_->enqueue(^{
+      reset_keyboard_capture();
+    });
+  }
+
   void async_stop(std::function<void()> completion) {
-    // The owner of event_tap_monitor may be destroyed while the run loop is
-    // finishing a callback. Disconnect the signals first so that callbacks
-    // already queued on the dispatcher cannot call the owner afterward.
+    // Pass through new input while the run loop finishes any callback already
+    // in progress. A keyboard event already intercepted must still be delivered.
+    stopping_.store(true);
     pointing_device_event_arrived.disconnect_all_slots();
-    keyboard_event_arrived.disconnect_all_slots();
 
     // EventTap callbacks and this cleanup run serially on the same run loop.
     // If a callback is in progress, this block runs after it returns. Performing
@@ -97,7 +108,10 @@ public:
       // Deliver completion on the shared dispatcher. The completion retains
       // this instance until the run loop has stopped, and releasing it there
       // keeps a potentially slow callback from blocking the dispatcher.
-      enqueue_to_dispatcher(completion);
+      enqueue_to_dispatcher([this, completion] {
+        keyboard_event_arrived.disconnect_all_slots();
+        completion();
+      });
     });
   }
 
@@ -176,6 +190,15 @@ public:
   }
 
 private:
+  // Run on the tap's run loop so the interruption follows earlier keyboard
+  // events and reaches the dispatcher before any newly captured events.
+  void reset_keyboard_capture() {
+    captured_keys_.clear();
+    fn_pressed_ = false;
+    fn_modified_key_down_event_counts_.clear();
+    enqueue_to_dispatcher([this] { keyboard_capture_interrupted(); });
+  }
+
   using fn_modified_key_down_expirations = std::deque<std::chrono::steady_clock::time_point>;
   static constexpr CGEventFlags modifier_event_flags_mask =
       kCGEventFlagMaskShift |
@@ -347,10 +370,18 @@ private:
   }
 
   CGEventRef _Nullable callback(CGEventTapProxy _Nullable proxy, CGEventType type, CGEventRef _Nullable event) {
+    if (stopping_.load()) {
+      return event;
+    }
+
     switch (type) {
       case kCGEventTapDisabledByTimeout:
       case kCGEventTapDisabledByUserInput: {
         std::lock_guard<std::mutex> lock(event_tap_mutex_);
+
+        if (cgeventtap_fallback_enabled_) {
+          reset_keyboard_capture();
+        }
 
         logger::get_logger()->debug("Re-enable event_tap_");
 
@@ -398,8 +429,16 @@ private:
           }
 
           if (cgeventtap_fallback_enabled_) {
-            if (keyboard_fallback_loop_guard_.should_suspend(normalized_keyboard_event.second,
-                                                             std::chrono::steady_clock::now())) {
+            const auto auto_repeat = type == kCGEventKeyDown &&
+                                     CGEventGetIntegerValueField(event, kCGKeyboardEventAutorepeat) != 0;
+            if (!event_tap_utility::track_keyboard_capture(captured_keys_,
+                                                           pair->second,
+                                                           pair->first,
+                                                           auto_repeat,
+                                                           [&] {
+                                                             return !keyboard_fallback_loop_guard_.should_suspend(normalized_keyboard_event.second,
+                                                                                                                  std::chrono::steady_clock::now());
+                                                           })) {
               return event;
             }
 
@@ -461,6 +500,7 @@ private:
   std::unique_ptr<pqrs::cf::run_loop_thread> cf_run_loop_thread_;
   bool cgeventtap_fallback_enabled_;
   // Written by the dispatcher and read by the event tap run-loop thread.
+  std::atomic<bool> stopping_{false};
   std::atomic<bool> virtual_hid_keyboard_is_iso_{false};
   pqrs::not_null_shared_ptr_t<pressed_keys_manager> virtual_hid_keyboard_pressed_keys_manager_;
   pqrs::not_null_shared_ptr_t<keyboard_suppression> keyboard_suppression_;
@@ -470,6 +510,7 @@ private:
   bool event_tap_cleanup_completed_ = false;
   bool fn_pressed_{false};
   keyboard_fallback_loop_guard keyboard_fallback_loop_guard_;
+  std::unordered_set<momentary_switch_event> captured_keys_;
   static constexpr auto fn_modified_key_down_event_ttl_ = std::chrono::seconds(30);
   std::unordered_map<momentary_switch_event, fn_modified_key_down_expirations> fn_modified_key_down_event_counts_;
 };

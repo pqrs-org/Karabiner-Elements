@@ -130,6 +130,7 @@ int main() {
     virtual_hid_keyboard_patch["keyboard_type_v2"] = "jis";
     virtual_hid_keyboard_patch["mouse_key_xy_scale"] = 150;
     virtual_hid_keyboard_patch["indicate_sticky_modifier_keys_state"] = false;
+    virtual_hid_keyboard_patch["disable_caps_lock_delay"] = true;
 
     // Apply the patch and verify that it is recognized as a change.
     expect(settings_configuration_updater::apply_patch(patch, core_configuration));
@@ -153,6 +154,7 @@ int main() {
     expect(virtual_hid_keyboard->get_keyboard_type_v2() == "jis");
     expect(virtual_hid_keyboard->get_mouse_key_xy_scale() == 150_i);
     expect(!virtual_hid_keyboard->get_indicate_sticky_modifier_keys_state());
+    expect(virtual_hid_keyboard->get_disable_caps_lock_delay());
   };
 
   "settings_configuration_updater.apply_patch updates device settings"_test = [] {

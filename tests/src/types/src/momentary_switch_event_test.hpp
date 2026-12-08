@@ -237,6 +237,14 @@ void run_momentary_switch_event_test() {
       auto json = nlohmann::json::object({{"key_code", "mission_control"}});
       expect(json.get<krbn::momentary_switch_event>() == expected);
     }
+    {
+      // This legacy alias takes precedence over the keyboard-page mute usage.
+      auto json = nlohmann::json::object({{"key_code", "mute"}});
+      auto event = json.get<krbn::momentary_switch_event>();
+      expect(event.get_usage_pair() == pqrs::hid::usage_pair(pqrs::hid::usage_page::consumer,
+                                                             pqrs::hid::usage::consumer::mute));
+      expect(nlohmann::json(event) == nlohmann::json::object({{"consumer_key_code", "mute"}}));
+    }
 
     //
     // consumer_key_code

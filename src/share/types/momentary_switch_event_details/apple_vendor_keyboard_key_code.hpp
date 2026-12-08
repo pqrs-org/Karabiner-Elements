@@ -1,10 +1,9 @@
 #pragma once
 
 #include "impl.hpp"
-#include <mapbox/eternal.hpp>
 
 namespace krbn::momentary_switch_event_details::apple_vendor_keyboard_key_code {
-constexpr std::pair<const mapbox::eternal::string, const pqrs::hid::usage::value_t> name_value_pairs[] = {
+constexpr impl::name_value_pair<pqrs::hid::usage::value_t> name_value_pairs[] = {
     // Aliases
     {"mission_control", pqrs::hid::usage::apple_vendor_keyboard::expose_all},
 
@@ -22,7 +21,7 @@ constexpr std::pair<const mapbox::eternal::string, const pqrs::hid::usage::value
     {"language", pqrs::hid::usage::apple_vendor_keyboard::language},
 };
 
-constexpr auto name_value_map = mapbox::eternal::hash_map<mapbox::eternal::string, pqrs::hid::usage::value_t>(name_value_pairs);
+constexpr auto name_value_map = impl::make_name_value_map(name_value_pairs);
 
 inline bool target(pqrs::hid::usage_page::value_t usage_page,
                    pqrs::hid::usage::value_t usage) {

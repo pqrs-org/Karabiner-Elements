@@ -11,6 +11,7 @@
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/osx/accessibility.hpp>
 #include <pqrs/osx/session.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 
 namespace krbn::core_service::agent {
 
@@ -73,6 +74,7 @@ public:
 
 private:
   void cleanup() {
+    accessibility_monitor_connection_.reset();
     stop_core_service_daemon_client();
 
     if (accessibility_monitor_initialized_) {
@@ -108,7 +110,7 @@ private:
 
       // Core Service may restart while the agent keeps running, so resend the current accessibility state after reconnecting.
       if (auto m = pqrs::osx::accessibility::monitor::get_shared_monitor().lock()) {
-        m->trigger();
+        m->async_trigger();
       }
     });
 
@@ -176,7 +178,7 @@ private:
     accessibility_monitor_initialized_ = true;
 
     if (auto m = pqrs::osx::accessibility::monitor::get_shared_monitor().lock()) {
-      m->frontmost_application_changed.connect([this](auto&& application_ptr) {
+      const auto on_frontmost_application_changed = [this](const auto& application_ptr) {
         if (core_service_daemon_client_) {
           application a;
           a.set_bundle_identifier(application_ptr->get_bundle_identifier());
@@ -198,9 +200,9 @@ private:
 
           core_service_daemon_client_->async_frontmost_application_changed(a);
         }
-      });
+      };
 
-      m->focused_ui_element_changed.connect([this](auto&& focused_ui_element_ptr) {
+      const auto on_focused_ui_element_changed = [this](const auto& focused_ui_element_ptr) {
         if (core_service_daemon_client_) {
           focused_ui_element e;
           e.set_role(focused_ui_element_ptr->get_role());
@@ -214,9 +216,13 @@ private:
 
           core_service_daemon_client_->async_focused_ui_element_changed(e);
         }
-      });
+      };
 
-      m->trigger();
+      accessibility_monitor_connection_ = m->connect({
+          .frontmost_application_changed = on_frontmost_application_changed,
+          .focused_ui_element_changed = on_focused_ui_element_changed,
+      });
+      m->async_trigger();
     }
   }
 
@@ -227,5 +233,6 @@ private:
   std::unique_ptr<pqrs::osx::session::monitor> session_monitor_;
 
   std::shared_ptr<core_service_daemon_client> core_service_daemon_client_;
+  pqrs::signal_slot::scoped_connection accessibility_monitor_connection_;
 };
 } // namespace krbn::core_service::agent

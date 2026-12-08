@@ -28,8 +28,8 @@ public:
 
     // Load rules_
 
-    if (auto v = pqrs::json::find_array(json, "rules")) {
-      for (const auto& j : v->value()) {
+    if (auto v = json.find("rules"); v != json.end() && v->is_array()) {
+      for (const auto& j : *v) {
         rules_.push_back(std::make_shared<complex_modifications_rule>(j,
                                                                       parameters_,
                                                                       error_handling));

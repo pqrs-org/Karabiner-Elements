@@ -5,7 +5,6 @@
 #include "constants.hpp"
 #include "core_service/daemon/core_service_daemon_state_manager.hpp"
 #include "filesystem_utility.hpp"
-#include "hid_event_system_monitor.hpp"
 #include "logger.hpp"
 #include "process_lifecycle_manager.hpp"
 #include "receiver.hpp"
@@ -21,14 +20,7 @@ public:
 
   components_manager(std::weak_ptr<core_service_daemon_state_manager> weak_core_service_daemon_state_manager)
       : weak_core_service_daemon_state_manager_(weak_core_service_daemon_state_manager) {
-    dispatcher_client_constructor_guard_.initialize(
-        [&] {
-          //
-          // hid_event_system_monitor_
-          //
-
-          hid_event_system_monitor_ = std::make_unique<hid_event_system_monitor>();
-        });
+    dispatcher_client_constructor_guard_.initialize();
   }
 
   ~components_manager() override {
@@ -130,7 +122,6 @@ private:
   std::weak_ptr<core_service_daemon_state_manager> weak_core_service_daemon_state_manager_;
   std::optional<uid_t> current_console_user_id_;
 
-  std::unique_ptr<hid_event_system_monitor> hid_event_system_monitor_;
   std::unique_ptr<receiver> receiver_;
 };
 } // namespace krbn::core_service::daemon

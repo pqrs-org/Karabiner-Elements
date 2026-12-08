@@ -74,6 +74,19 @@ int main() {
         expect(R"(`number_array_key` must be array of string, or string, but is `["hello",42]`)"s == e.what());
       }
     }
+
+    {
+      const auto json = nlohmann::json::array({std::string(512, 'x'), 42});
+      try {
+        krbn::json_utility::unmarshal_string("array_key", json);
+        expect(false) << "json must throw unmarshal_error for unsupported type";
+      } catch (const pqrs::json::unmarshal_error& e) {
+        const std::string_view message = e.what();
+        expect(message.starts_with("`array_key` must be array of string, or string, but is `"));
+        expect(message.ends_with("...`"));
+        expect(message.size() < json.dump().size());
+      }
+    }
   };
 
   "json_utility::marshal_string"_test = [] {

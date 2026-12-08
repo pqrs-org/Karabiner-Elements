@@ -80,6 +80,9 @@ struct ChangedSettings {
     "enabled_rules_count": [
       "settings.changed_settings.setting.enabled_rules_count"
     ],
+    "disable_caps_lock_delay": [
+      "settings.virtual_keyboard.disable_caps_lock_delay"
+    ],
     "external_editor_path": [
       "settings.changed_settings.setting.external_editor_path"
     ],

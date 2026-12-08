@@ -97,14 +97,14 @@ public:
 
         for (const auto& j : stage.get_ref<const nlohmann::json::array_t&>()) {
           auto parameters = std::make_shared<core_configuration::details::complex_modifications_parameters>();
-          if (auto values = pqrs::json::find_json(j, "parameters")) {
-            parameters->update(values->value(), core_configuration::error_handling::loose);
+          if (auto values = j.find("parameters"); values != j.end()) {
+            parameters->update(*values, core_configuration::error_handling::loose);
           }
           auto m = manipulator::manipulator_factory::make_manipulator(j,
                                                                       parameters);
 
-          if (auto conditions = pqrs::json::find_array(j, "conditions")) {
-            for (const auto& c : conditions->value()) {
+          if (auto conditions = j.find("conditions"); conditions != j.end() && conditions->is_array()) {
+            for (const auto& c : *conditions) {
               m->push_back_condition(krbn::manipulator::condition_factory::make_condition(c));
             }
           }
@@ -204,16 +204,16 @@ public:
 
       for (const auto& j : input_events) {
         enqueue_to_dispatcher([this, core_configuration, connector, event_queues, post_event_to_virtual_devices_manipulator, j, &pause_manipulation, &input_presses] {
-          if (auto s = pqrs::json::find<std::string>(j, "action")) {
+          if (auto s = krbn::json_utility::find_optional<std::string>(j, "action")) {
             if (*s == "invalidate_manipulators") {
               connector->invalidate_manipulators();
             } else if (*s == "invoke_dispatcher") {
-              if (auto t = pqrs::json::find<uint64_t>(j, "time_stamp")) {
+              if (auto t = krbn::json_utility::find_optional<uint64_t>(j, "time_stamp")) {
                 advance_now(std::chrono::milliseconds(*t));
               }
             } else if (*s == "manipulate") {
               absolute_time_point time_stamp(0);
-              if (auto t = pqrs::json::find<uint64_t>(j, "time_stamp")) {
+              if (auto t = krbn::json_utility::find_optional<uint64_t>(j, "time_stamp")) {
                 auto ms = std::chrono::milliseconds(*t);
                 time_stamp = absolute_time_point(0) +
                              pqrs::osx::chrono::make_absolute_time_duration(ms);
@@ -224,7 +224,7 @@ public:
                                     core_configuration);
             }
 
-          } else if (auto v = pqrs::json::find<bool>(j, "pause_manipulation")) {
+          } else if (auto v = krbn::json_utility::find_optional<bool>(j, "pause_manipulation")) {
             pause_manipulation = *v;
             if (!pause_manipulation) {
               if (core_configuration->get_global_configuration().get_reorder_same_timestamp_input_events_to_prioritize_modifiers()) {
@@ -234,10 +234,10 @@ public:
                                     core_configuration);
             }
 
-          } else if (auto v = pqrs::json::find<bool>(j, "reorder_same_timestamp_input_events_to_prioritize_modifiers")) {
+          } else if (auto v = krbn::json_utility::find_optional<bool>(j, "reorder_same_timestamp_input_events_to_prioritize_modifiers")) {
             core_configuration->get_global_configuration().set_reorder_same_timestamp_input_events_to_prioritize_modifiers(*v);
 
-          } else if (auto v = pqrs::json::find<int>(j, "delay_milliseconds_before_sleep_shortcut")) {
+          } else if (auto v = krbn::json_utility::find_optional<int>(j, "delay_milliseconds_before_sleep_shortcut")) {
             core_configuration->get_global_configuration().set_delay_milliseconds_before_sleep_shortcut(*v);
             if (post_event_to_virtual_devices_manipulator) {
               post_event_to_virtual_devices_manipulator->set_sleep_shortcut_delay(
@@ -284,9 +284,9 @@ public:
 
         flush_immediate_dispatcher_jobs();
 
-        if (auto s = pqrs::json::find<std::string>(j, "action")) {
+        if (auto s = krbn::json_utility::find_optional<std::string>(j, "action")) {
           if (*s == "invoke_dispatcher") {
-            if (auto t = pqrs::json::find<uint64_t>(j, "time_stamp")) {
+            if (auto t = krbn::json_utility::find_optional<uint64_t>(j, "time_stamp")) {
               auto ms = std::chrono::milliseconds(*t);
 
               enqueue_to_dispatcher([this, ms] {

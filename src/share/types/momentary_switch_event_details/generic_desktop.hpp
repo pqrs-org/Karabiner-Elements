@@ -1,10 +1,9 @@
 #pragma once
 
 #include "impl.hpp"
-#include <mapbox/eternal.hpp>
 
 namespace krbn::momentary_switch_event_details::generic_desktop {
-constexpr std::pair<const mapbox::eternal::string, const pqrs::hid::usage::value_t> name_value_pairs[] = {
+constexpr impl::name_value_pair<pqrs::hid::usage::value_t> name_value_pairs[] = {
     {"system_power_down", pqrs::hid::usage::generic_desktop::system_power_down},
     {"system_sleep", pqrs::hid::usage::generic_desktop::system_sleep},
     {"system_wake_up", pqrs::hid::usage::generic_desktop::system_wake_up},
@@ -19,7 +18,7 @@ constexpr std::pair<const mapbox::eternal::string, const pqrs::hid::usage::value
     {"do_not_disturb", pqrs::hid::usage::generic_desktop::do_not_disturb},
 };
 
-constexpr auto name_value_map = mapbox::eternal::hash_map<mapbox::eternal::string, pqrs::hid::usage::value_t>(name_value_pairs);
+constexpr auto name_value_map = impl::make_name_value_map(name_value_pairs);
 
 inline bool target(pqrs::hid::usage_page::value_t usage_page,
                    pqrs::hid::usage::value_t usage) {

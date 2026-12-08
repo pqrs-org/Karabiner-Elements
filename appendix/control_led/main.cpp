@@ -6,6 +6,7 @@
 #include <pqrs/gsl.hpp>
 #include <pqrs/osx/iokit_hid_manager.hpp>
 #include <pqrs/osx/iokit_return.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 
 namespace {
 class control_led final : public pqrs::dispatcher::extra::dispatcher_client {
@@ -23,7 +24,7 @@ public:
                                                                   pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
                                                                   matching_dictionaries);
 
-    hid_manager_->device_matched.connect([this, led_state](auto&& registry_entry_id, auto&& device_ptr) {
+    auto on_device_matched = [this, led_state](auto&& registry_entry_id, auto&& device_ptr) {
       if (device_ptr) {
         auto device_id = krbn::make_device_id(registry_entry_id);
         auto device_name = krbn::iokit_utility::make_device_name_for_log(device_id,
@@ -44,26 +45,40 @@ public:
 
         manager->async_start();
       }
-    });
+    };
 
-    hid_manager_->device_terminated.connect([this](auto&& registry_entry_id) {
+    auto on_device_terminated = [this](auto&& registry_entry_id) {
       krbn::logger::get_logger()->info("registry_entry_id:{0} is terminated.",
                                        type_safe::get(registry_entry_id));
 
       caps_lock_led_state_managers_.erase(registry_entry_id);
+    };
+
+    hid_manager_subscription_ = hid_manager_->connect({
+        .device_matched = std::move(on_device_matched),
+        .device_terminated = std::move(on_device_terminated),
     });
 
     hid_manager_->async_start();
   }
 
+  void stop_and_wait() {
+    auto stopped = pqrs::make_thread_wait();
+    if (hid_manager_->async_stop([stopped] { stopped->notify(); })) {
+      stopped->wait_notice();
+    }
+  }
+
   ~control_led() override {
     detach_from_dispatcher([this] {
+      hid_manager_subscription_.reset();
       hid_manager_ = nullptr;
     });
   }
 
 private:
   std::unique_ptr<pqrs::osx::iokit_hid_manager> hid_manager_;
+  pqrs::signal_slot::scoped_connection hid_manager_subscription_;
   std::unordered_map<pqrs::osx::iokit_registry_entry_id::value_t, pqrs::not_null_shared_ptr_t<krbn::hid_keyboard_caps_lock_led_state_manager>> caps_lock_led_state_managers_;
 };
 
@@ -95,6 +110,7 @@ int main(int argc, const char* argv[]) {
 
       // ------------------------------------------------------------
 
+      p->stop_and_wait();
       p = nullptr;
     }
   }

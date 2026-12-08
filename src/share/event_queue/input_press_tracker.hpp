@@ -13,8 +13,13 @@ public:
   // with no ID passes an event that does not start or end a press.
   [[nodiscard]] std::optional<output_press_id> track(device_id device,
                                                      const event& input,
-                                                     event_type type) {
+                                                     event_type type,
+                                                     bool release_only = false) {
     const auto* key = input.get_if<momentary_switch_event>();
+    if (release_only && (!key || !key->valid() || type != event_type::key_up)) {
+      return std::nullopt;
+    }
+
     if (!key || !key->valid() || type == event_type::single) {
       return output_press_id{};
     }
@@ -66,6 +71,16 @@ public:
 
   void erase_device(device_id device) {
     presses_.erase(device);
+  }
+
+  [[nodiscard]] bool empty() const {
+    return presses_.empty();
+  }
+
+  [[nodiscard]] bool has_press_other_than(device_id device, const momentary_switch_event& key) const {
+    return std::ranges::any_of(presses_, [&](const auto& entry) {
+      return entry.first != device || entry.second.size() != 1 || !entry.second.contains(key);
+    });
   }
 
 private:

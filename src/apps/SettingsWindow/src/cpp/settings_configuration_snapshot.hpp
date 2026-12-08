@@ -128,6 +128,7 @@ private:
                   {"keyboard_type_v2", virtual_hid_keyboard->get_keyboard_type_v2()},
                   {"mouse_key_xy_scale", virtual_hid_keyboard->get_mouse_key_xy_scale()},
                   {"indicate_sticky_modifier_keys_state", virtual_hid_keyboard->get_indicate_sticky_modifier_keys_state()},
+                  {"disable_caps_lock_delay", virtual_hid_keyboard->get_disable_caps_lock_delay()},
               }},
          }},
     };

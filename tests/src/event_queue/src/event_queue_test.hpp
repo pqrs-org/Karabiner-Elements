@@ -57,13 +57,16 @@ void run_event_queue_test() {
     using namespace krbn::event_queue;
 
     input_press_tracker tracker;
+    expect(tracker.empty());
     const auto first_device = device_id(1);
     const auto second_device = device_id(2);
     const auto first = tracker.track(first_device, button2_event, event_type::key_down);
     const auto second = tracker.track(second_device, button2_event, event_type::key_down);
     expect(first && *first && second && *second && first != second);
+    expect(!tracker.empty());
     expect(!tracker.track(first_device, button2_event, event_type::key_down));
     expect(tracker.track(first_device, button2_event, event_type::key_up) == first);
+    expect(!tracker.empty());
     expect(!tracker.track(first_device, button2_event, event_type::key_up));
 
     const auto repressed = tracker.track(first_device, button2_event, event_type::key_down);
@@ -71,8 +74,46 @@ void run_event_queue_test() {
     tracker.erase_device(first_device);
     expect(!tracker.track(first_device, button2_event, event_type::key_up));
     expect(tracker.track(second_device, button2_event, event_type::key_up) == second);
+    expect(tracker.empty());
     const auto move = tracker.track(first_device, event(pointing_motion{}), event_type::single);
     expect(move && !*move);
+  };
+
+  "a tap Caps Lock latch does not count as a held physical input"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    input_press_tracker tracker;
+    const auto tap = device_id(0);
+    const auto keyboard = device_id(1);
+    const auto caps_lock = momentary_switch_event(modifier_flag::caps_lock);
+    expect(tracker.track(tap, event(caps_lock), event_type::key_down).has_value());
+    expect(!tracker.has_press_other_than(tap, caps_lock));
+
+    expect(tracker.track(keyboard, event(caps_lock), event_type::key_down).has_value());
+    expect(tracker.has_press_other_than(tap, caps_lock));
+    tracker.erase_device(keyboard);
+
+    expect(tracker.track(tap, a_event, event_type::key_down).has_value());
+    expect(tracker.has_press_other_than(tap, caps_lock));
+    expect(tracker.track(tap, a_event, event_type::key_up).has_value());
+    expect(!tracker.has_press_other_than(tap, caps_lock));
+    expect(tracker.track(tap, event(caps_lock), event_type::key_up).has_value());
+  };
+
+  "a disabled device only releases previously tracked presses"_test = [] {
+    using namespace krbn;
+    using namespace krbn::event_queue;
+
+    input_press_tracker tracker;
+    const auto device = device_id(1);
+    const auto press = tracker.track(device, a_event, event_type::key_down);
+    expect(press.has_value()) << fatal;
+    expect(!tracker.track(device, b_event, event_type::key_down, true));
+    expect(!tracker.track(device, b_event, event_type::key_up, true));
+    expect(!tracker.track(device, event(pointing_motion{}), event_type::single, true));
+    expect(tracker.track(device, a_event, event_type::key_up, true) == press);
+    expect(tracker.empty());
   };
 
   "entry"_test = [] {

@@ -1,4 +1,10 @@
 {
+    "settings.virtual_keyboard.disable_caps_lock_delay": {
+        "en": "Disable Caps Lock delay"
+        ,"ja": "Caps Lock の遅延を無効にする"
+        ,"ru": "Отключить задержку Caps Lock"
+        ,"zh-Hans": "禁用 Caps Lock 延迟"
+    },
     "settings.virtual_keyboard.keyboard_type_v2": {
         "en": "Keyboard type"
         ,"ja": "キーボードの種類"

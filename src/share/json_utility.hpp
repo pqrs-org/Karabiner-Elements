@@ -1,12 +1,27 @@
 #pragma once
 
 #include "exprtk_utility.hpp"
+#include <exception>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <pqrs/gsl.hpp>
 #include <pqrs/json.hpp>
 #include <spdlog/fmt/fmt.h>
+#include <string_view>
 
 namespace krbn::json_utility {
+
+template <typename T>
+[[nodiscard]] inline std::optional<T> find_optional(const nlohmann::json& json,
+                                                    std::string_view key) {
+  if (auto it = json.find(key); it != json.end()) {
+    try {
+      return it->get<T>();
+    } catch (const std::exception&) {
+    }
+  }
+  return std::nullopt;
+}
 
 template <typename T>
 inline nlohmann::json parse_jsonc(T&& input) {
@@ -44,7 +59,7 @@ inline std::string dump(const T& json) {
   return pqrs::json::pqrs_formatter::format(
       json,
       {.indent_size = 4,
-       .error_handler = nlohmann::json::error_handler_t::ignore,
+       .string_value_error_handler = nlohmann::json::error_handler_t::ignore,
        .force_multi_line_array_object_keys = {
            "bundle_identifiers",
            "description_notes",
@@ -84,7 +99,7 @@ inline std::string unmarshal_string(const std::string& key,
 error:
   throw pqrs::json::unmarshal_error(fmt::format("`{0}` must be array of string, or string, but is `{1}`",
                                                 key,
-                                                value));
+                                                pqrs::json::dump_for_error_message(value)));
 }
 
 // The string is saved as an array of strings if it is multi-line; otherwise, it is saved as a single string.
@@ -107,7 +122,9 @@ inline exprtk_utility::compiled_expression unmarshal_expression_string(const std
   auto s = unmarshal_string(key, value);
   auto e = exprtk_utility::compile(s);
   if (std::isnan(e.get_expression_wrapper().value())) {
-    throw pqrs::json::unmarshal_error(fmt::format("`{0}` error: invalid expression `{1}`", key, value));
+    throw pqrs::json::unmarshal_error(fmt::format("`{0}` error: invalid expression `{1}`",
+                                                  key,
+                                                  pqrs::json::dump_for_error_message(value)));
   }
   return e;
 }

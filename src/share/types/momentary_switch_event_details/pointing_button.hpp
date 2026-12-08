@@ -1,10 +1,9 @@
 #pragma once
 
 #include "impl.hpp"
-#include <mapbox/eternal.hpp>
 
 namespace krbn::momentary_switch_event_details::pointing_button {
-constexpr std::pair<const mapbox::eternal::string, const pqrs::hid::usage::value_t> name_value_pairs[] = {
+constexpr impl::name_value_pair<pqrs::hid::usage::value_t> name_value_pairs[] = {
     {"button1", pqrs::hid::usage::button::button_1},
     {"button2", pqrs::hid::usage::button::button_2},
     {"button3", pqrs::hid::usage::button::button_3},
@@ -262,7 +261,7 @@ constexpr std::pair<const mapbox::eternal::string, const pqrs::hid::usage::value
     {"button255", pqrs::hid::usage::button::button_255},
 };
 
-constexpr auto name_value_map = mapbox::eternal::hash_map<mapbox::eternal::string, pqrs::hid::usage::value_t>(name_value_pairs);
+constexpr auto name_value_map = impl::make_name_value_map(name_value_pairs);
 
 inline bool target(pqrs::hid::usage_page::value_t usage_page,
                    pqrs::hid::usage::value_t usage) {

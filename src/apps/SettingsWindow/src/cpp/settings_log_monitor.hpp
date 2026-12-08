@@ -6,6 +6,7 @@
 #include "settings.hpp"
 #include <mutex>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 #include <pqrs/spdlog.hpp>
 #include <set>
 #include <tuple>
@@ -58,7 +59,7 @@ public:
                                                        targets,
                                                        250);
 
-    monitor_->log_file_updated.connect([this](auto&& lines) {
+    log_file_updated_connection_ = monitor_->log_file_updated.connect([this](auto&& lines) {
       lines_ = lines;
 
       auto json_string = make_lines_json_string();
@@ -69,6 +70,7 @@ public:
   }
 
   void stop() {
+    log_file_updated_connection_.reset();
     monitor_ = nullptr;
   }
 
@@ -123,4 +125,5 @@ private:
   std::shared_ptr<std::deque<std::string>> lines_;
   const krbn_log_messages_updated_t callback_;
   std::once_flag unregister_callbacks_and_detach_once_;
+  pqrs::signal_slot::scoped_connection log_file_updated_connection_;
 };

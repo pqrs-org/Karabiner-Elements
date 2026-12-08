@@ -30,6 +30,10 @@ public:
                                          indicate_sticky_modifier_keys_state_,
                                          true);
 
+    helper_values_.push_back_value<bool>("disable_caps_lock_delay",
+                                         disable_caps_lock_delay_,
+                                         false);
+
     pqrs::json::requires_object(json, "json");
 
     helper_values_.update_value(json, error_handling);
@@ -80,11 +84,20 @@ public:
     indicate_sticky_modifier_keys_state_ = value;
   }
 
+  [[nodiscard]] bool get_disable_caps_lock_delay() const {
+    return disable_caps_lock_delay_;
+  }
+
+  void set_disable_caps_lock_delay(bool value) {
+    disable_caps_lock_delay_ = value;
+  }
+
   bool operator==(const virtual_hid_keyboard& other) const {
     // Skip `json_`.
     return keyboard_type_v2_ == other.keyboard_type_v2_ &&
            mouse_key_xy_scale_ == other.mouse_key_xy_scale_ &&
-           indicate_sticky_modifier_keys_state_ == other.indicate_sticky_modifier_keys_state_;
+           indicate_sticky_modifier_keys_state_ == other.indicate_sticky_modifier_keys_state_ &&
+           disable_caps_lock_delay_ == other.disable_caps_lock_delay_;
   }
 
 private:
@@ -92,6 +105,7 @@ private:
   std::string keyboard_type_v2_;
   int mouse_key_xy_scale_;
   bool indicate_sticky_modifier_keys_state_;
+  bool disable_caps_lock_delay_;
   configuration_json_helper::helper_values helper_values_;
 };
 } // namespace krbn::core_configuration::details
@@ -105,6 +119,7 @@ struct hash<krbn::core_configuration::details::virtual_hid_keyboard> final {
     pqrs::hash::combine(h, value.get_keyboard_type_v2());
     pqrs::hash::combine(h, value.get_mouse_key_xy_scale());
     pqrs::hash::combine(h, value.get_indicate_sticky_modifier_keys_state());
+    pqrs::hash::combine(h, value.get_disable_caps_lock_delay());
 
     return h;
   }

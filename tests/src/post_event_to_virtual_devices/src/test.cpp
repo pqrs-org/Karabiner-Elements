@@ -22,6 +22,73 @@ int main() {
     helper = nullptr;
   };
 
+  "keyboard recreation discards only keyboard reports and resumes with current key state"_test = [] {
+    using namespace krbn;
+    using namespace pqrs::hid;
+    namespace post = manipulator::manipulators::post_event_to_virtual_devices;
+    using report_type = post::queue::event::type;
+
+    post::queue queue(std::make_shared<pressed_keys_manager>(),
+                      std::make_shared<keyboard_suppression>());
+    const auto now = pqrs::osx::chrono::mach_absolute_time_point();
+    const auto delayed = now + pqrs::osx::chrono::make_absolute_time_duration(std::chrono::seconds(10));
+    const auto key_a = usage_pair(usage_page::keyboard_or_keypad, usage::keyboard_or_keypad::keyboard_a);
+    const auto key_b = usage_pair(usage_page::keyboard_or_keypad, usage::keyboard_or_keypad::keyboard_b);
+    const auto eject = usage_pair(usage_page::consumer, usage::consumer::eject);
+
+    queue.emplace_back_pointing_input({}, event_type::single, now);
+    queue.emplace_back_key_event(key_a, event_type::key_down, delayed);
+    queue.emplace_back_key_event(eject, event_type::key_down, delayed);
+    queue.push_back_shell_command_event("true", now);
+
+    queue.set_keyboard_reports_enabled(false);
+    queue.emplace_back_key_event(key_a, event_type::key_up, delayed);
+    queue.emplace_back_key_event(eject, event_type::key_up, delayed);
+    queue.set_keyboard_reports_enabled(true);
+    queue.emplace_back_key_event(key_b, event_type::key_down, now);
+
+    const auto& events = queue.get_events();
+    expect(events.size() == 3_u) << fatal;
+    expect(events[0].get_type() == report_type::pointing_input);
+    expect(events[1].get_type() == report_type::shell_command);
+    const auto report = events[2].get_keyboard_input();
+    expect(report.has_value()) << fatal;
+    expect(report->keys.exists(type_safe::get(key_b.get_usage())));
+    expect(!report->keys.exists(type_safe::get(key_a.get_usage())));
+    expect(events[2].get_time_stamp() < delayed);
+  };
+
+  "pointing device replacement discards queued reports and drops input until ready"_test = [] {
+    using namespace krbn;
+    using namespace pqrs::hid;
+    namespace post = manipulator::manipulators::post_event_to_virtual_devices;
+
+    post::queue queue(std::make_shared<pressed_keys_manager>(),
+                      std::make_shared<keyboard_suppression>());
+    const auto now = pqrs::osx::chrono::mach_absolute_time_point();
+    const auto delayed = now + pqrs::osx::chrono::make_absolute_time_duration(std::chrono::seconds(10));
+    const auto key = usage_pair(usage_page::keyboard_or_keypad, usage::keyboard_or_keypad::keyboard_a);
+    pqrs::karabiner::driverkit::virtual_hid_device_driver::hid_report::pointing_input report;
+
+    queue.emplace_back_key_event(key, event_type::key_down, now);
+    report.x = 1;
+    queue.emplace_back_pointing_input(report, event_type::single, delayed);
+    queue.set_pointing_reports_enabled(false);
+    report.x = 2;
+    queue.emplace_back_pointing_input(report, event_type::single, delayed);
+    queue.set_pointing_reports_enabled(true);
+    report.x = 3;
+    queue.emplace_back_pointing_input(report, event_type::key_down, now);
+
+    const auto& events = queue.get_events();
+    expect(events.size() == 2_u) << fatal;
+    expect(events[0].get_keyboard_input().has_value());
+    const auto new_report = events[1].get_pointing_input();
+    expect(new_report.has_value()) << fatal;
+    expect(static_cast<int>(new_report->x) == 3_i);
+    expect(events[1].get_time_stamp() < delayed);
+  };
+
   "scroll conditions are evaluated for the device that started scrolling"_test = [] {
     using namespace krbn;
     using namespace krbn::event_queue;

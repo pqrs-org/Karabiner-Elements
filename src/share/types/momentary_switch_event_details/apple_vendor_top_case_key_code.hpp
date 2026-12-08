@@ -1,12 +1,12 @@
 #pragma once
 
+#include "impl.hpp"
 #include <cstdint>
-#include <mapbox/eternal.hpp>
 #include <pqrs/osx/iokit_hid_value.hpp>
 #include <spdlog/fmt/fmt.h>
 
 namespace krbn::momentary_switch_event_details::apple_vendor_top_case_key_code {
-constexpr std::pair<const mapbox::eternal::string, const pqrs::hid::usage::value_t> name_value_pairs[] = {
+constexpr impl::name_value_pair<pqrs::hid::usage::value_t> name_value_pairs[] = {
     {"keyboard_fn", pqrs::hid::usage::apple_vendor_top_case::keyboard_fn},
     {"brightness_up", pqrs::hid::usage::apple_vendor_top_case::brightness_up},
     {"brightness_down", pqrs::hid::usage::apple_vendor_top_case::brightness_down},
@@ -18,7 +18,7 @@ constexpr std::pair<const mapbox::eternal::string, const pqrs::hid::usage::value
     // pqrs::hid::usage::apple_vendor_top_case::reserved_mouse_data
 };
 
-constexpr auto name_value_map = mapbox::eternal::hash_map<mapbox::eternal::string, pqrs::hid::usage::value_t>(name_value_pairs);
+constexpr auto name_value_map = impl::make_name_value_map(name_value_pairs);
 
 inline bool target(pqrs::hid::usage_page::value_t usage_page,
                    pqrs::hid::usage::value_t usage) {

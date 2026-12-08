@@ -1,5 +1,6 @@
 #pragma once
 
+#include "json_utility.hpp"
 #include "types/core_service_daemon_state.hpp"
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -211,7 +212,7 @@ inline void from_json(const nlohmann::json& json, settings_window_guidance_state
   value.set_core_service_daemon_state(json.value("core_service_daemon_state",
                                                  core_service_daemon_state()));
   value.set_console_user_server_karabiner_json_permission_error(
-      pqrs::json::find<bool>(json,
-                             "console_user_server_karabiner_json_permission_error"));
+      krbn::json_utility::find_optional<bool>(json,
+                                              "console_user_server_karabiner_json_permission_error"));
 }
 } // namespace krbn

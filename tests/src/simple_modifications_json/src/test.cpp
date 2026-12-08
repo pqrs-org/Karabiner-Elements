@@ -1,4 +1,5 @@
 #include "../../share/json_helper.hpp"
+#include "json_utility.hpp"
 #include "manipulator/manipulators/basic/from_event_definition.hpp"
 #include "manipulator/types.hpp"
 #include <boost/ut.hpp>
@@ -12,14 +13,14 @@ int main() {
     auto json = krbn::unit_testing::json_helper::load_jsonc("../../../src/apps/SettingsWindow/Resources/simple_modifications.json");
 
     for (const auto& entry : json) {
-      if (auto data = pqrs::json::find_array(entry, "data")) {
+      if (auto data = entry.find("data"); data != entry.end() && data->is_array()) {
         auto not_from = false;
-        if (auto nf = pqrs::json::find<bool>(entry, "not_from")) {
+        if (auto nf = krbn::json_utility::find_optional<bool>(entry, "not_from")) {
           not_from = *nf;
         }
 
         auto not_to = false;
-        if (auto nt = pqrs::json::find<bool>(entry, "not_to")) {
+        if (auto nt = krbn::json_utility::find_optional<bool>(entry, "not_to")) {
           not_to = *nt;
         }
 
@@ -28,7 +29,7 @@ int main() {
         //
 
         if (!not_to) {
-          for (const auto& d : **data) {
+          for (const auto& d : *data) {
             krbn::manipulator::to_event_definition e(d);
           }
         }
@@ -38,9 +39,9 @@ int main() {
         //
 
         if (!not_from) {
-          expect((**data).size() == 1);
+          expect(data->size() == 1);
 
-          auto from = (**data)[0];
+          auto from = (*data)[0];
           from["modifiers"]["optional"] = nlohmann::json::array({"any"});
           krbn::manipulator::manipulators::basic::from_event_definition e(from);
         }

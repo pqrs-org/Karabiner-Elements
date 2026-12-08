@@ -8,6 +8,7 @@
 #include <pqrs/gsl.hpp>
 #include <pqrs/osx/iokit_hid_device_events_monitor.hpp>
 #include <pqrs/osx/iokit_hid_manager.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 #include <unordered_map>
 
 namespace {
@@ -37,7 +38,7 @@ public:
         pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
         matching_dictionaries);
 
-    hid_manager_->device_matched.connect([this](auto&& registry_entry_id, auto&& device_ptr) {
+    auto on_device_matched = [this](auto&& registry_entry_id, auto&& device_ptr) {
       if (!device_ptr) {
         return;
       }
@@ -47,33 +48,36 @@ public:
           pqrs::dispatcher::extra::get_shared_dispatcher(),
           pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
           *device_ptr);
-      hid_device_events_monitors_.insert_or_assign(device_id, monitor);
-
-      monitor->started.connect([] {
-        hid_value_monitor_observed = true;
+      auto subscription = monitor->connect({
+          .started = [](const auto&) { hid_value_monitor_observed = true; },
+          .input_values_arrived = [this](const auto& input) { values_arrived(*input.values); },
       });
+      if (monitor->async_start(kIOHIDOptionsTypeNone, std::chrono::milliseconds(3000)) ==
+          pqrs::osx::iokit_hid_device_events_monitor::submission_status::accepted) {
+        hid_device_events_monitors_.insert_or_assign(device_id, monitored_device{monitor, std::move(subscription)});
+      }
+    };
 
-      monitor->input_values_arrived.connect([this](auto&& values) {
-        values_arrived(values);
-      });
-
-      monitor->async_start(kIOHIDOptionsTypeNone,
-                           std::chrono::milliseconds(3000));
-    });
-
-    hid_manager_->device_terminated.connect([this](auto&& registry_entry_id) {
+    auto on_device_terminated = [this](auto&& registry_entry_id) {
       hid_device_events_monitors_.erase(krbn::make_device_id(registry_entry_id));
-    });
+    };
 
-    hid_manager_->error_occurred.connect([](auto&& message, auto&& kern_return) {
+    auto on_error_occurred = [](auto&& message, auto&& kern_return) {
       krbn::logger::get_logger()->error("{0}: {1}", message, kern_return.to_string());
+    };
+
+    hid_manager_subscription_ = hid_manager_->connect({
+        .device_matched = std::move(on_device_matched),
+        .device_terminated = std::move(on_device_terminated),
+        .error_occurred = std::move(on_error_occurred),
     });
 
     hid_manager_->async_start();
   }
 
-  ~hid_value_monitor() {
+  ~hid_value_monitor() override {
     detach_from_dispatcher([this] {
+      hid_manager_subscription_.reset();
       hid_manager_ = nullptr;
       hid_device_events_monitors_.clear();
       hid_value_monitor_observed = false;
@@ -81,12 +85,17 @@ public:
   }
 
 private:
-  void values_arrived(pqrs::not_null_shared_ptr_t<std::vector<pqrs::cf::cf_ptr<IOHIDValueRef>>> values) {
+  struct monitored_device final {
+    pqrs::not_null_shared_ptr_t<pqrs::osx::iokit_hid_device_events_monitor> monitor;
+    pqrs::signal_slot::scoped_connection subscription;
+  };
+
+  void values_arrived(const std::vector<pqrs::cf::cf_ptr<IOHIDValueRef>>& values) {
     if (!callback_) {
       return;
     }
 
-    for (const auto& value : *values) {
+    for (const auto& value : values) {
       auto v = pqrs::osx::iokit_hid_value(*value);
       auto usage_page = v.get_usage_page();
       auto usage = v.get_usage();
@@ -104,9 +113,8 @@ private:
   }
 
   std::unique_ptr<pqrs::osx::iokit_hid_manager> hid_manager_;
-  std::unordered_map<krbn::device_id,
-                     pqrs::not_null_shared_ptr_t<pqrs::osx::iokit_hid_device_events_monitor>>
-      hid_device_events_monitors_;
+  pqrs::signal_slot::scoped_connection hid_manager_subscription_;
+  std::unordered_map<krbn::device_id, monitored_device> hid_device_events_monitors_;
   game_pad_viewer_hid_value_arrived_callback callback_;
 };
 

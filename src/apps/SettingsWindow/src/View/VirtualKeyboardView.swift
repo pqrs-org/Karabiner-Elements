@@ -1,7 +1,12 @@
 import SwiftUI
 
 struct VirtualKeyboardView: View {
+  @AppLocalizationContext private var localized
   @ObservedObject private var settings = Settings.shared
+
+  private var defaults: SettingsConfiguration.Defaults {
+    settings.configuration.defaultConfiguration
+  }
 
   var body: some View {
     ScrollView {
@@ -10,6 +15,27 @@ struct VirtualKeyboardView: View {
           VStack(alignment: .leading, spacing: 6.0) {
             KeyboardTypeSelectorView()
           }
+          .padding()
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        GroupBox {
+          Toggle(
+            isOn: $settings.configuration.selectedProfile.virtualHidKeyboard.disableCapsLockDelay
+          ) {
+            AppLocalizedText([
+              "settings.virtual_keyboard.disable_caps_lock_delay",
+              " ",
+              .init(
+                "settings.general.defaults.value",
+                arguments: [
+                  "value": localized(
+                    defaults.selectedProfile.virtualHidKeyboard.disableCapsLockDelay
+                      ? "shared.value.on" : "shared.value.off")
+                ]),
+            ])
+          }
+          .switchToggleStyle()
           .padding()
           .frame(maxWidth: .infinity, alignment: .leading)
         }

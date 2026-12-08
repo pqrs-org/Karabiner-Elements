@@ -18,6 +18,7 @@
 #include <pqrs/gsl.hpp>
 #include <pqrs/osx/hitoolbox/secure_event_input_monitor.hpp>
 #include <pqrs/osx/iokit_hid_manager.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -84,7 +85,7 @@ public:
               pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
               matching_dictionaries);
 
-          hid_manager_->device_matched.connect([this](auto&& registry_entry_id, auto&& device_ptr) {
+          auto on_device_matched = [this](auto&& registry_entry_id, auto&& device_ptr) {
             if (!device_ptr) {
               return;
             }
@@ -117,15 +118,13 @@ public:
                 });
             hid_device_events_monitors_.insert_or_assign(device_id, monitor);
 
-            monitor->started.connect([device_id] {
+            monitor->started.connect([device_id](bool) {
               if (auto callback = hid_device_open_state_changed_callback.load()) {
                 callback(type_safe::get(device_id), true);
               }
             });
 
-            monitor->stopped.connect([this, device_id] {
-              handle_monitor_stopped(device_id);
-
+            monitor->stopped.connect([device_id] {
               if (auto callback = hid_device_open_state_changed_callback.load()) {
                 callback(type_safe::get(device_id), false);
               }
@@ -134,7 +133,7 @@ public:
             const auto& device_identifiers = properties->get_device_identifiers();
             auto is_virtual_keyboard = device_identifiers.get_is_virtual_device() &&
                                        device_identifiers.get_is_keyboard();
-            monitor->values_arrived.connect([this, device_id, is_virtual_keyboard](auto&& values) {
+            monitor->values_arrived.connect([this, device_id, is_virtual_keyboard](auto&& values, bool) {
               handle_hid_values(device_id,
                                 is_virtual_keyboard,
                                 *values);
@@ -142,9 +141,9 @@ public:
 
             start_monitor_if_desired(device_id,
                                      monitor);
-          });
+          };
 
-          hid_manager_->device_terminated.connect([this](auto&& registry_entry_id) {
+          auto on_device_terminated = [this](auto&& registry_entry_id) {
             auto device_id = krbn::make_device_id(registry_entry_id);
 
             if (auto callback = hid_device_open_state_changed_callback.load()) {
@@ -160,10 +159,16 @@ public:
             }
 
             krbn::hat_switch_converter::get_global_hat_switch_converter()->erase_device(device_id);
-          });
+          };
 
-          hid_manager_->error_occurred.connect([](auto&& message, auto&& kern_return) {
+          auto on_error_occurred = [](auto&& message, auto&& kern_return) {
             krbn::logger::get_logger()->error("{0}: {1}", message, kern_return.to_string());
+          };
+
+          hid_manager_subscription_ = hid_manager_->connect({
+              .device_matched = std::move(on_device_matched),
+              .device_terminated = std::move(on_device_terminated),
+              .error_occurred = std::move(on_error_occurred),
           });
 
           hid_manager_->async_start();
@@ -194,10 +199,9 @@ public:
       // A monitor stops asynchronously. Wait for every previous open request to
       // finish stopping before notifying the caller and opening the new target.
       for (const auto& requested_device_id : requested_monitor_device_ids_) {
-        if (auto it = hid_device_events_monitors_.find(requested_device_id);
-            it != std::end(hid_device_events_monitors_)) {
+        if (hid_device_events_monitors_.contains(requested_device_id)) {
           pending_stop_device_ids_.insert(requested_device_id);
-          it->second->async_stop();
+          async_stop_monitor(requested_device_id);
         }
       }
       requested_monitor_device_ids_.clear();
@@ -224,6 +228,7 @@ public:
 
 private:
   void cleanup() {
+    hid_manager_subscription_.reset();
     hid_manager_ = nullptr;
     hid_device_events_monitors_.clear();
   }
@@ -238,10 +243,10 @@ private:
                                 const pqrs::not_null_shared_ptr_t<krbn::hid_device_events_monitor>& monitor) {
     if (pending_stop_device_ids_.empty() &&
         monitor_is_desired(device_id) &&
-        !requested_monitor_device_ids_.contains(device_id)) {
+        !requested_monitor_device_ids_.contains(device_id) &&
+        monitor->async_start(kIOHIDOptionsTypeNone, std::chrono::milliseconds(3000)) ==
+            krbn::hid_device_events_monitor::submission_status::accepted) {
       requested_monitor_device_ids_.insert(device_id);
-      monitor->async_start(kIOHIDOptionsTypeNone,
-                           std::chrono::milliseconds(3000));
     }
   }
 
@@ -262,9 +267,36 @@ private:
     }
   }
 
-  void handle_monitor_stopped(krbn::device_id device_id) {
-    if (pending_stop_device_ids_.erase(device_id) > 0) {
-      start_desired_monitors_if_ready();
+  void async_stop_monitor(krbn::device_id device_id) {
+    auto it = hid_device_events_monitors_.find(device_id);
+    if (it == hid_device_events_monitors_.end() || !pending_stop_device_ids_.contains(device_id)) {
+      return;
+    }
+
+    // A stop may complete without a lifecycle notification if the device
+    // was never opened. Use the request result to advance the handoff.
+    const auto submission = it->second->async_stop({}, [this, device_id](const auto& result) {
+      using status = pqrs::osx::iokit_hid_device_events_monitor::request_status;
+      switch (result.status) {
+        case status::stopped:
+        case status::already_stopped:
+        case status::device_removed:
+        case status::shutdown:
+          if (pending_stop_device_ids_.erase(device_id) > 0) {
+            start_desired_monitors_if_ready();
+          }
+          break;
+        case status::failed:
+          // A failed close can leave the old capture open.
+          enqueue_to_dispatcher([this, device_id] { async_stop_monitor(device_id); },
+                                when_now() + std::chrono::seconds(1));
+          break;
+        default:
+          break;
+      }
+    });
+    if (submission != krbn::hid_device_events_monitor::submission_status::accepted) {
+      pending_stop_device_ids_.erase(device_id);
     }
   }
 
@@ -332,6 +364,7 @@ private:
   }
 
   std::unique_ptr<pqrs::osx::iokit_hid_manager> hid_manager_;
+  pqrs::signal_slot::scoped_connection hid_manager_subscription_;
   std::unordered_map<krbn::device_id,
                      pqrs::not_null_shared_ptr_t<krbn::hid_device_events_monitor>>
       hid_device_events_monitors_;

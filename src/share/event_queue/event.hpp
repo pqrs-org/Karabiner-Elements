@@ -1,5 +1,7 @@
 #pragma once
 
+#include "json_utility.hpp"
+
 // `krbn::event_queue::event` can be used safely in a multi-threaded environment.
 
 #include "core_configuration/core_configuration.hpp"
@@ -121,12 +123,12 @@ public:
           }
         }
         if (result.type_ == type::device_keys_and_pointing_buttons_are_released) {
-          result.value_ = pqrs::json::find<bool>(json, "preserve_held_output").value_or(false)
+          result.value_ = krbn::json_utility::find_optional<bool>(json, "preserve_held_output").value_or(false)
                               ? released_device_output::preserve
                               : released_device_output::release;
         }
         if (result.type_ == type::cgeventtap_fallback_secure_input_started) {
-          result.value_ = pqrs::json::find<bool>(json, "has_pending_input").value_or(false);
+          result.value_ = krbn::json_utility::find_optional<bool>(json, "has_pending_input").value_or(false);
         }
       }
     } catch (...) {

@@ -7,6 +7,39 @@ int main() {
   using namespace boost::ut;
   using namespace boost::ut::literals;
 
+  "a new event tap passes through repeats and releases from a native press"_test = [] {
+    using krbn::event_tap_utility;
+    using krbn::event_type;
+    using krbn::momentary_switch_event;
+
+    const auto key = krbn::event_queue::event(
+        momentary_switch_event(pqrs::hid::usage_page::keyboard_or_keypad,
+                               pqrs::hid::usage::keyboard_or_keypad::keyboard_a));
+    std::unordered_set<momentary_switch_event> captured_keys;
+    const auto capture = [] { return true; };
+    const auto pass_through = [] { return false; };
+    int capture_checks = 0;
+    const auto count_capture_check = [&] {
+      ++capture_checks;
+      return true;
+    };
+    expect(!event_tap_utility::track_keyboard_capture(captured_keys, key, event_type::key_down, true, count_capture_check));
+    expect(!event_tap_utility::track_keyboard_capture(captured_keys, key, event_type::key_up, false, count_capture_check));
+    expect(capture_checks == 0);
+    expect(captured_keys.empty());
+
+    expect(event_tap_utility::track_keyboard_capture(captured_keys, key, event_type::key_down, false, capture));
+    expect(event_tap_utility::track_keyboard_capture(captured_keys, key, event_type::key_down, true, capture));
+    expect(event_tap_utility::track_keyboard_capture(captured_keys, key, event_type::key_up, false, capture));
+    expect(captured_keys.empty());
+
+    expect(event_tap_utility::track_keyboard_capture(captured_keys, key, event_type::key_down, false, capture));
+    expect(event_tap_utility::track_keyboard_capture(captured_keys, key, event_type::key_up, false, pass_through));
+    expect(captured_keys.empty());
+    expect(!event_tap_utility::track_keyboard_capture(captured_keys, key, event_type::key_down, false, pass_through));
+    expect(!event_tap_utility::track_keyboard_capture(captured_keys, key, event_type::key_up, false, capture));
+  };
+
   "virtual HID matching reverses ISO conversion without changing fallback input"_test = [] {
     namespace hid = pqrs::hid;
     using krbn::event_type;

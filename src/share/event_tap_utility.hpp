@@ -7,6 +7,7 @@
 #include <IOKit/hidsystem/IOLLEvent.h>
 #include <optional>
 #include <pqrs/osx/cg_event.hpp>
+#include <unordered_set>
 
 namespace krbn {
 namespace event_tap_utility_details {
@@ -67,9 +68,40 @@ namespace event_tap_utility_details {
 
 class event_tap_utility final {
 public:
+  // Keep the release on the same path as its press. A newly installed tap can
+  // see a release or auto-repeat for a press macOS received while it was absent.
+  template <typename CanCapture>
+  [[nodiscard]] static bool track_keyboard_capture(std::unordered_set<momentary_switch_event>& captured_keys,
+                                                   const event_queue::event& event,
+                                                   event_type type,
+                                                   bool auto_repeat,
+                                                   CanCapture can_capture) {
+    const auto* key = event.get_if<momentary_switch_event>();
+    if (!key || !key->valid() || type == event_type::single) {
+      return can_capture();
+    }
+
+    if (type == event_type::key_up) {
+      if (captured_keys.erase(*key) == 0) {
+        return false;
+      }
+
+      // Count the release for the loop guard, but always complete a captured press.
+      can_capture();
+      return true;
+    }
+
+    if ((auto_repeat && !captured_keys.contains(*key)) || !can_capture()) {
+      return false;
+    }
+
+    captured_keys.insert(*key);
+    return true;
+  }
+
   // Recover the virtual HID usage from the fixed CGEvent key-code-to-HID table.
   //
-  // device_grabber::update_virtual_hid_keyboard configures our virtual keyboard
+  // virtual_hid_device_manager configures our virtual keyboard
   // with vendor ID 0x05ac (Apple Aluminum USB Keyboard) and the product IDs below.
   // These mappings were verified in the macOS-supplied
   // AppleHIDKeyboard.kext/Contents/Info.plist (CFBundleVersion 9070.3):

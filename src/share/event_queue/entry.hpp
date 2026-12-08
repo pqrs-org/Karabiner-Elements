@@ -4,6 +4,7 @@
 
 #include "event.hpp"
 #include "event_time_stamp.hpp"
+#include "json_utility.hpp"
 #include "output_press.hpp"
 #include "state.hpp"
 #include "types.hpp"
@@ -65,48 +66,48 @@ public:
     parameters result;
 
     if (json.is_object()) {
-      if (auto v = pqrs::json::find<uint32_t>(json, "device_id")) {
+      if (auto v = krbn::json_utility::find_optional<uint32_t>(json, "device_id")) {
         result.device_id = device_id(*v);
       }
 
-      if (auto v = pqrs::json::find_json(json, "event_time_stamp")) {
-        result.event_time_stamp = event_time_stamp::make_from_json(v->value());
+      if (auto v = json.find("event_time_stamp"); v != json.end()) {
+        result.event_time_stamp = event_time_stamp::make_from_json(*v);
       }
 
-      if (auto v = pqrs::json::find<int>(json, "validity")) {
+      if (auto v = krbn::json_utility::find_optional<int>(json, "validity")) {
         result.validity = static_cast<validity>(*v);
       }
 
-      if (auto v = pqrs::json::find<state>(json, "state")) {
+      if (auto v = krbn::json_utility::find_optional<state>(json, "state")) {
         result.state = *v;
       }
 
-      if (auto v = pqrs::json::find<bool>(json, "lazy")) {
+      if (auto v = krbn::json_utility::find_optional<bool>(json, "lazy")) {
         result.lazy = *v;
       }
 
-      if (auto v = pqrs::json::find<bool>(json, "interrupted")) {
+      if (auto v = krbn::json_utility::find_optional<bool>(json, "interrupted")) {
         result.interrupted = *v;
       }
 
-      if (auto v = pqrs::json::find<bool>(json, "sync_hid_modifiers")) {
+      if (auto v = krbn::json_utility::find_optional<bool>(json, "sync_hid_modifiers")) {
         result.sync_hid_modifiers = *v;
       }
 
-      if (pqrs::json::find<bool>(json, "output_only_modifier").value_or(false)) {
+      if (krbn::json_utility::find_optional<bool>(json, "output_only_modifier").value_or(false)) {
         result.press_tracking = press_tracking_data::make_output_only_modifier_adjustment();
       }
 
-      if (auto v = pqrs::json::find_json(json, "event")) {
-        result.event = event::make_from_json(v->value());
+      if (auto v = json.find("event"); v != json.end()) {
+        result.event = event::make_from_json(*v);
       }
 
-      if (auto v = pqrs::json::find_json(json, "event_type")) {
-        result.event_type = v->value().get<event_type>();
+      if (auto v = json.find("event_type"); v != json.end()) {
+        result.event_type = v->get<event_type>();
       }
 
-      if (auto v = pqrs::json::find_json(json, "event_integer_value")) {
-        result.event_integer_value = v->value().get<event_integer_value::value_t>();
+      if (auto v = json.find("event_integer_value"); v != json.end()) {
+        result.event_integer_value = v->get<event_integer_value::value_t>();
       }
     }
 

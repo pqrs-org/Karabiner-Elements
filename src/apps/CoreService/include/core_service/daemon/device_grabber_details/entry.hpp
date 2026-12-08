@@ -13,7 +13,12 @@
 #include "pressed_keys_manager.hpp"
 #include "run_loop_thread_utility.hpp"
 #include "types.hpp"
+#include <ApplicationServices/ApplicationServices.h>
+#include <algorithm>
+#include <atomic>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/osx/cg_event.hpp>
+#include <ranges>
 
 namespace krbn::core_service::daemon::device_grabber_details {
 class entry final : public pqrs::dispatcher::extra::dispatcher_client {
@@ -25,7 +30,8 @@ public:
   //
 
   nod::signal<void(entry&,
-                   event_queue::not_null_entries_ptr_t event_queue_entries)>
+                   event_queue::not_null_entries_ptr_t event_queue_entries,
+                   bool seized)>
       hid_values_arrived;
 
   // Notify device_grabber that externally visible connected-device data has changed
@@ -77,8 +83,13 @@ public:
                   // Observe HID++ reports for every supported device, so logitech_hidpp_button can be enabled
                   // by a configuration change without reopening the device.
                   .input_report_handler = input_report_handler,
+                  .can_open = [wait = wait_for_native_input_before_seize_](auto options) {
+                    return !(options & kIOHIDOptionsTypeSeizeDevice) ||
+                           !wait->load() ||
+                           !native_input_is_down();
+                  },
               });
-          hid_device_events_monitor_->started.connect([this] {
+          hid_device_events_monitor_->started.connect([this](bool opened_seized) {
             control_caps_lock_led_state_manager();
 
             // IOHIDDeviceOpen has succeeded when `started` is emitted, but a
@@ -89,10 +100,10 @@ public:
             if (logitech_hidpp_button_manager_) {
               logitech_hidpp_button_manager_->async_update(core_configuration_,
                                                            device_properties_->get_device_identifiers(),
-                                                           seized());
+                                                           opened_seized);
             }
 
-            if (seized()) {
+            if (opened_seized) {
               if (device_properties_->get_device_identifiers().get_is_game_pad()) {
                 game_pad_stick_converter_ = std::make_unique<game_pad_stick_converter>(device_properties_,
                                                                                        core_configuration_);
@@ -101,7 +112,8 @@ public:
                   event_queue_entries->push_back(event_queue_entry);
 
                   hid_values_arrived(*this,
-                                     event_queue_entries);
+                                     event_queue_entries,
+                                     seized());
                 });
               }
             }
@@ -110,6 +122,7 @@ public:
             control_caps_lock_led_state_manager();
 
             game_pad_stick_converter_ = nullptr;
+            pressed_keys_manager_->clear();
 
             // The device is already closed, so the control cannot be restored here.
             // The device resets temporary diversion when it reconnects, and a held button is released by device_ungrabbed.
@@ -119,7 +132,7 @@ public:
               abandon_logitech_hidpp_button();
             }
           });
-          hid_device_events_monitor_->values_arrived.connect([this](auto&& values_ptr) {
+          hid_device_events_monitor_->values_arrived.connect([this](auto&& values_ptr, bool seized) {
             auto d = core_configuration_->get_selected_profile().get_device(device_properties_->get_device_identifiers());
 
             auto hid_values = *values_ptr;
@@ -130,6 +143,16 @@ public:
 
             std::erase_if(hid_values,
                           [this, &d](const auto& v) {
+                            // A filter changed while a key was down must still
+                            // let that key's release reach both press trackers.
+                            if (v.get_integer_value() == 0) {
+                              const auto page = v.get_usage_page();
+                              const auto usage = v.get_usage();
+                              if (page && usage && pressed_keys_manager_->contains(momentary_switch_event(*page, *usage))) {
+                                return false;
+                              }
+                            }
+
                             //
                             // Handle ignore_vendor_events
                             //
@@ -195,7 +218,8 @@ public:
                                                                                                                    device_id_,
                                                                                                                    pressed_keys_manager_);
             hid_values_arrived(*this,
-                               event_queue_entries);
+                               event_queue_entries,
+                               seized);
 
             //
             // game pad stick to pointing motion
@@ -370,16 +394,39 @@ public:
     }
   }
 
-  void async_stop_hid_device_events_monitor() {
+  void async_stop_hid_device_events_monitor(bool wait_for_input_release = false) {
     // Release a held button while the device is still seized,
     // and restore the control before hid_device_events_monitor_ closes the device.
     stop_logitech_hidpp_button();
 
-    hid_device_events_monitor_->async_stop();
+    if (wait_for_input_release) {
+      hid_device_events_monitor_->async_stop([pressed_keys = pressed_keys_manager_] {
+        return pressed_keys->empty();
+      });
+    } else {
+      hid_device_events_monitor_->async_stop();
+    }
   }
 
   [[nodiscard]] bool seized() const {
     return hid_device_events_monitor_->seized();
+  }
+
+  void set_wait_for_native_input_before_seize(bool value) {
+    wait_for_native_input_before_seize_->store(value);
+  }
+
+  [[nodiscard]] static bool native_input_is_down() {
+    // Caps Lock's latched state is not a press.
+    const auto key_is_down = std::ranges::any_of(std::views::iota(0, 256), [](int key_code) {
+      constexpr auto caps_lock = type_safe::get(pqrs::osx::cg_event::key_code::keyboard_caps_lock);
+      return key_code != caps_lock &&
+             CGEventSourceKeyState(kCGEventSourceStateHIDSystemState, static_cast<CGKeyCode>(key_code));
+    });
+
+    return key_is_down || std::ranges::any_of(std::views::iota(0, 32), [](int button) {
+             return CGEventSourceButtonState(kCGEventSourceStateHIDSystemState, static_cast<CGMouseButton>(button));
+           });
   }
 
   // The physical device has already disappeared, so forget HID++ state
@@ -525,6 +572,7 @@ private:
   pqrs::not_null_shared_ptr_t<pressed_keys_manager> pressed_keys_manager_;
   std::shared_ptr<hid_keyboard_caps_lock_led_state_manager> caps_lock_led_state_manager_;
   std::shared_ptr<hid_device_events_monitor> hid_device_events_monitor_;
+  std::shared_ptr<std::atomic<bool>> wait_for_native_input_before_seize_ = std::make_shared<std::atomic<bool>>(false);
   std::unique_ptr<game_pad_stick_converter> game_pad_stick_converter_;
   std::shared_ptr<logitech_hidpp_button_manager> logitech_hidpp_button_manager_;
   std::string device_name_;
