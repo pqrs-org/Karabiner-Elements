@@ -152,9 +152,10 @@ private:
 
   void async_respond(xpc::reply_token reply,
                      nlohmann::json json) {
-    if (server_) {
-      server_->async_reply(reply,
-                           std::make_shared<const std::vector<uint8_t>>(nlohmann::json::to_msgpack(json)));
+    if (server_ &&
+        !server_->async_reply(reply,
+                              std::make_shared<const std::vector<uint8_t>>(nlohmann::json::to_msgpack(json)))) {
+      logger::get_logger()->debug("receiver: XPC reply was not queued");
     }
   }
 

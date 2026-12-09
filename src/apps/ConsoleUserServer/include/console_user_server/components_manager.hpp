@@ -21,6 +21,7 @@
 #include <pqrs/osx/input_source_monitor.hpp>
 #include <pqrs/osx/session.hpp>
 #include <pqrs/osx/system_preferences_monitor.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 #include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
@@ -92,13 +93,15 @@ public:
           // session_monitor_
           //
 
-          session_monitor_->on_console_changed.connect([this](auto&& on_console) {
-            logger::get_logger()->debug("on_console_changed: on_console:{}", on_console);
+          session_monitor_connection_ = session_monitor_->connect({
+              .on_console_changed = [this](auto&& on_console) {
+                logger::get_logger()->debug("on_console_changed: on_console:{}", on_console);
 
-            on_console_ = on_console;
+                on_console_ = on_console;
 
-            stop_core_service_daemon_client();
-            start_core_service_daemon_client();
+                stop_core_service_daemon_client();
+                start_core_service_daemon_client();
+              },
           });
         },
         [this] {
@@ -171,6 +174,7 @@ private:
     settings_window_guidance_manager_ = nullptr;
     settings_window_guidance_manager_dispatcher_ = nullptr;
     settings_window_guidance_manager_dispatcher_time_source_ = nullptr;
+    session_monitor_connection_.reset();
     session_monitor_ = nullptr;
     select_profile_connection_.disconnect();
     resolved_ui_language_connection_.disconnect();
@@ -318,10 +322,12 @@ private:
 
     system_preferences_monitor_ = std::make_unique<pqrs::osx::system_preferences_monitor>(weak_dispatcher_);
 
-    system_preferences_monitor_->system_preferences_changed.connect([this](auto&& properties_ptr) {
-      if (core_service_daemon_client_) {
-        core_service_daemon_client_->async_system_preferences_updated(properties_ptr);
-      }
+    system_preferences_monitor_connection_ = system_preferences_monitor_->connect({
+        .system_preferences_changed = [this](auto properties) {
+          if (core_service_daemon_client_) {
+            core_service_daemon_client_->async_system_preferences_updated(std::move(properties));
+          }
+        },
     });
 
     system_preferences_monitor_->async_start(std::chrono::milliseconds(3000));
@@ -331,18 +337,22 @@ private:
     input_source_monitor_ = std::make_unique<pqrs::osx::input_source_monitor>(
         pqrs::dispatcher::extra::get_shared_dispatcher());
 
-    input_source_monitor_->input_source_changed.connect([this](auto&& input_source_ptr) {
-      if (input_source_ptr && core_service_daemon_client_) {
-        auto properties = std::make_shared<pqrs::osx::input_source::properties>(*input_source_ptr);
-        core_service_daemon_client_->async_input_source_changed(properties);
-      }
+    input_source_monitor_connection_ = input_source_monitor_->connect({
+        .input_source_changed = [this](auto&& input_source_ptr) {
+          if (input_source_ptr && core_service_daemon_client_) {
+            auto properties = std::make_shared<pqrs::osx::input_source::properties>(*input_source_ptr);
+            core_service_daemon_client_->async_input_source_changed(properties);
+          }
+        },
     });
 
     input_source_monitor_->async_start();
   }
 
   void stop_child_components() {
+    system_preferences_monitor_connection_.reset();
     system_preferences_monitor_ = nullptr;
+    input_source_monitor_connection_.reset();
     input_source_monitor_ = nullptr;
   }
 
@@ -352,6 +362,7 @@ private:
 
   std::optional<bool> on_console_;
   std::unique_ptr<pqrs::osx::session::monitor> session_monitor_;
+  pqrs::signal_slot::scoped_connection session_monitor_connection_;
   std::unique_ptr<configuration_monitor> configuration_monitor_;
   std::shared_ptr<core_configuration::core_configuration> core_configuration_;
 
@@ -371,7 +382,9 @@ private:
   //
 
   std::unique_ptr<pqrs::osx::system_preferences_monitor> system_preferences_monitor_;
+  pqrs::signal_slot::scoped_connection system_preferences_monitor_connection_;
   std::unique_ptr<pqrs::osx::input_source_monitor> input_source_monitor_;
+  pqrs::signal_slot::scoped_connection input_source_monitor_connection_;
   std::unique_ptr<receiver> receiver_;
 
   //

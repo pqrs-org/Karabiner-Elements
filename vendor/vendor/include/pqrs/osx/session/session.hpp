@@ -6,18 +6,15 @@
 
 #include "attributes.hpp"
 #include "cg_attributes.hpp"
-#include <SystemConfiguration/SystemConfiguration.h>
-#include <memory>
+#include <optional>
 #include <pqrs/cf/cf_ptr.hpp>
 
 namespace pqrs::osx::session {
-[[nodiscard]] inline std::shared_ptr<cg_attributes> find_cg_session_current_attributes() {
-  std::shared_ptr<cg_attributes> result;
-
+[[nodiscard]] inline std::optional<cg_attributes> find_cg_session_current_attributes() {
   if (auto dictionary = pqrs::cf::adopt_cf_ptr(CGSessionCopyCurrentDictionary())) {
-    result = std::make_shared<cg_attributes>(*dictionary);
+    return std::make_optional<cg_attributes>(*dictionary);
   }
 
-  return result;
+  return std::nullopt;
 }
 } // namespace pqrs::osx::session

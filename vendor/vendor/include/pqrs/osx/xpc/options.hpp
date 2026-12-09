@@ -35,6 +35,15 @@ struct common_options {
     // Must be positive and no greater than one hour.
     std::chrono::milliseconds tick_interval{1000};
 
+    // Per transport, bound the application payloads waiting for the XPC queue.
+    // Zero count rejects all submissions; zero bytes permits empty payloads.
+    // A submission too large to fit in an empty queue is rejected without
+    // invalidating its peer. Congestion caused by pending submissions rejects
+    // the new submission and invalidates the affected ready peer with
+    // errc::send_queue_full. Clients reconnect at their configured interval.
+    size_t max_pending_send_count{4096};
+    size_t max_pending_send_bytes{64 * 1024 * 1024};
+
     [[nodiscard]] bool validate() const noexcept {
       return request_timeout.count() > 0 &&
              request_timeout <= std::chrono::hours{1} &&

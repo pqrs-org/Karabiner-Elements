@@ -40,15 +40,17 @@ public:
 
           session_monitor_ = std::make_unique<pqrs::osx::session::monitor>(weak_dispatcher_);
 
-          session_monitor_->on_console_changed.connect([this](auto&& on_console) {
-            logger::get_logger()->debug("on_console_changed: on_console:{}", on_console);
+          session_monitor_connection_ = session_monitor_->connect({
+              .on_console_changed = [this](auto&& on_console) {
+                logger::get_logger()->debug("on_console_changed: on_console:{}", on_console);
 
-            on_console_ = on_console;
+                on_console_ = on_console;
 
-            permission_checker_->async_set_on_console(on_console);
+                permission_checker_->async_set_on_console(on_console);
 
-            stop_core_service_daemon_client();
-            start_core_service_daemon_client();
+                stop_core_service_daemon_client();
+                start_core_service_daemon_client();
+              },
           });
 
           // The Accessibility monitor starts after the daemon sends the current
@@ -82,6 +84,7 @@ private:
       accessibility_monitor_initialized_ = false;
     }
 
+    session_monitor_connection_.reset();
     session_monitor_ = nullptr;
     permission_checker_ = nullptr;
   }
@@ -231,6 +234,7 @@ private:
   std::optional<bool> on_console_;
   std::unique_ptr<permission_checker> permission_checker_;
   std::unique_ptr<pqrs::osx::session::monitor> session_monitor_;
+  pqrs::signal_slot::scoped_connection session_monitor_connection_;
 
   std::shared_ptr<core_service_daemon_client> core_service_daemon_client_;
   pqrs::signal_slot::scoped_connection accessibility_monitor_connection_;

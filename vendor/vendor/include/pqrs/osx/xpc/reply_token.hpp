@@ -8,6 +8,7 @@
 #include "peer.hpp"
 #include "types.hpp"
 #include <memory>
+#include <mutex>
 #include <pqrs/gsl.hpp>
 #include <utility>
 
@@ -24,22 +25,30 @@ class reply_token final {
   friend class impl::transport;
 
   struct state {
+    state(dictionary reply, peer_id peer, std::weak_ptr<pqrs::osx::xpc::peer::session_identity> session)
+        : reply_dictionary(std::move(reply)), peer(peer), session(std::move(session)) {}
+
     // Created from the incoming request, preserving its native XPC reply context.
-    // async_reply moves out this dictionary, leaving it empty to prevent
-    // duplicate replies through any copy of this token.
+    // Only the owning transport queue may access this dictionary.
     pqrs::osx::xpc::dictionary reply_dictionary;
 
-    peer_id peer;
+    const peer_id peer;
 
     // Identifies one peer session in one transport. The peer replaces its
     // identity on interruption, so pointer comparison rejects both stale tokens
     // and tokens issued by another transport. This weak reference does not keep
     // an ended session alive.
-    std::weak_ptr<pqrs::osx::xpc::peer::session_identity> session;
+    const std::weak_ptr<pqrs::osx::xpc::peer::session_identity> session;
+
+    // Token copies may be submitted from different threads. Serialize the
+    // admission decision so a duplicate cannot reserve capacity or report
+    // congestion while the first reply is queued.
+    std::mutex submission_mutex;
+    bool submitted{false};
   };
 
-  explicit reply_token(state value)
-      : state_(std::make_shared<state>(std::move(value))) {}
+  reply_token(dictionary reply, peer_id peer, std::weak_ptr<pqrs::osx::xpc::peer::session_identity> session)
+      : state_(std::make_shared<state>(std::move(reply), peer, std::move(session))) {}
 
   pqrs::not_null_shared_ptr_t<state> state_;
 };

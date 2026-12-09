@@ -40,16 +40,14 @@ public:
     });
   }
 
-  void async_system_preferences_updated(std::shared_ptr<pqrs::osx::system_preferences::properties> properties) const {
-    enqueue_to_dispatcher([this, properties] {
-      if (properties) {
-        nlohmann::json json{
-            {"operation_type", operation_type::system_preferences_updated},
-            {"system_preferences_properties", *properties},
-        };
+  void async_system_preferences_updated(pqrs::osx::system_preferences::properties properties) const {
+    enqueue_to_dispatcher([this, properties = std::move(properties)] {
+      nlohmann::json json{
+          {"operation_type", operation_type::system_preferences_updated},
+          {"system_preferences_properties", properties},
+      };
 
-        async_request(std::move(json));
-      }
+      async_request(std::move(json));
     });
   }
 

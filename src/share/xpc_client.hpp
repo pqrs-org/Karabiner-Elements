@@ -146,12 +146,15 @@ public:
             // Reply before handling the message, since some handlers run synchronous helper commands
             // such as service registration, which may exceed the request timeout and close the peer.
             // This response means the request has been accepted, not fully processed.
-            if (client_) {
-              client_->async_reply(
-                  context.reply,
-                  std::make_shared<const std::vector<uint8_t>>(nlohmann::json::to_msgpack(nlohmann::json{
-                      {"operation_type", operation_type::none},
-                  })));
+            if (!client_ ||
+                !client_->async_reply(
+                    context.reply,
+                    std::make_shared<const std::vector<uint8_t>>(nlohmann::json::to_msgpack(nlohmann::json{
+                        {"operation_type", operation_type::none},
+                    })))) {
+              logger::get_logger()->debug("{0} XPC request acknowledgement was not queued",
+                                          parameters_.client_name);
+              return;
             }
 
             if (!buffer->empty()) {

@@ -467,10 +467,12 @@ public:
 
           secure_event_input_monitor_ = std::make_unique<pqrs::osx::hitoolbox::secure_event_input_monitor>(
               pqrs::dispatcher::extra::get_shared_dispatcher());
-          secure_event_input_monitor_->secure_event_input_enabled_changed.connect([](auto&& enabled) {
-            if (auto callback = secure_event_input_enabled_changed_callback.load()) {
-              callback(enabled);
-            }
+          secure_event_input_monitor_connection_ = secure_event_input_monitor_->connect({
+              .secure_event_input_enabled_changed = [](auto&& enabled) {
+                if (auto callback = secure_event_input_enabled_changed_callback.load()) {
+                  callback(enabled);
+                }
+              },
           });
 
           std::atomic_store(&core_service_daemon_client,
@@ -505,6 +507,7 @@ public:
       core_service_daemon_client_ = nullptr;
       console_user_server_client_ = nullptr;
       hid_value_monitor_ = nullptr;
+      secure_event_input_monitor_connection_.reset();
       secure_event_input_monitor_ = nullptr;
 
       if (auto callback = core_service_connection_changed_callback.load()) {
@@ -531,6 +534,7 @@ private:
   std::shared_ptr<krbn::console_user_server_client> console_user_server_client_;
   std::shared_ptr<hid_value_monitor> hid_value_monitor_;
   std::unique_ptr<pqrs::osx::hitoolbox::secure_event_input_monitor> secure_event_input_monitor_;
+  pqrs::signal_slot::scoped_connection secure_event_input_monitor_connection_;
 };
 
 std::shared_ptr<krbn::dispatcher_utility::scoped_dispatcher_manager> scoped_dispatcher_manager;

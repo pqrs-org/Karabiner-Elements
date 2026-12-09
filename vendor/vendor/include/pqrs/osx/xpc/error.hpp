@@ -21,6 +21,7 @@ enum class errc {
   too_many_requests,
   cancelled,
   unexpected_exception,
+  send_queue_full,
 };
 
 inline std::error_code make_error_code(errc value) noexcept {
@@ -54,6 +55,8 @@ inline std::error_code make_error_code(errc value) noexcept {
           return "XPC connection cancelled";
         case errc::unexpected_exception:
           return "Unexpected XPC transport exception";
+        case errc::send_queue_full:
+          return "XPC send submission queue is full";
       }
       return "Unknown XPC error";
     }

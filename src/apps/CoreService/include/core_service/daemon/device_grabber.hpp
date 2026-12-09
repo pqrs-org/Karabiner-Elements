@@ -357,14 +357,16 @@ public:
 
           secure_event_input_monitor_ = std::make_unique<pqrs::osx::hitoolbox::secure_event_input_monitor>(weak_dispatcher_,
                                                                                                            std::chrono::milliseconds(50));
-          secure_event_input_monitor_->secure_event_input_enabled_changed.connect([this](bool enabled) {
-            if (!enabled || !event_tap_monitor_ || !event_tap_monitor_->captures_keyboard()) {
-              return;
-            }
+          secure_event_input_monitor_connection_ = secure_event_input_monitor_->connect({
+              .secure_event_input_enabled_changed = [this](bool enabled) {
+                if (!enabled || !event_tap_monitor_ || !event_tap_monitor_->captures_keyboard()) {
+                  return;
+                }
 
-            // Secure Event Input can hide the key-up for a captured press.
-            // Release pipeline presses after clearing the matching tap state.
-            event_tap_monitor_->async_reset_keyboard_capture();
+                // Secure Event Input can hide the key-up for a captured press.
+                // Release pipeline presses after clearing the matching tap state.
+                event_tap_monitor_->async_reset_keyboard_capture();
+              },
           });
         },
         [this] {
@@ -658,6 +660,7 @@ private:
     fn_function_keys_manipulator_manager_ = nullptr;
     post_event_to_virtual_devices_manipulator_manager_ = nullptr;
     virtual_hid_devices_.reset();
+    secure_event_input_monitor_connection_.reset();
     secure_event_input_monitor_ = nullptr;
 
     notification_message_manager_ = nullptr;
@@ -1316,6 +1319,7 @@ private:
   std::unordered_set<device_id> temporarily_ignored_device_ids_;
 
   std::unique_ptr<pqrs::osx::hitoolbox::secure_event_input_monitor> secure_event_input_monitor_;
+  pqrs::signal_slot::scoped_connection secure_event_input_monitor_connection_;
 
   pqrs::osx::system_preferences::properties system_preferences_properties_;
 

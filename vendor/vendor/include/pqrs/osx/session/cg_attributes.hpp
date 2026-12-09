@@ -5,16 +5,21 @@
 // (See https://www.boost.org/LICENSE_1_0.txt)
 
 #include <CoreGraphics/CoreGraphics.h>
+#include <cstdint>
 #include <optional>
 #include <pqrs/cf/boolean.hpp>
 #include <pqrs/cf/number.hpp>
 #include <pqrs/cf/string.hpp>
+#include <string>
+#include <sys/types.h>
+#include <utility>
 
 namespace pqrs::osx::session {
 class cg_attributes final {
 public:
   explicit cg_attributes(CFDictionaryRef dictionary) {
-    if (auto v = pqrs::cf::make_number<int64_t>(CFDictionaryGetValue(dictionary, kCGSessionConsoleSetKey))) {
+    if (auto v = pqrs::cf::make_number<int64_t>(CFDictionaryGetValue(dictionary, kCGSessionConsoleSetKey));
+        v && std::in_range<uint32_t>(*v)) {
       console_set_ = static_cast<uint32_t>(*v);
     }
 
@@ -22,7 +27,8 @@ public:
 
     on_console_ = pqrs::cf::make_bool(CFDictionaryGetValue(dictionary, kCGSessionOnConsoleKey));
 
-    if (auto v = pqrs::cf::make_number<int64_t>(CFDictionaryGetValue(dictionary, kCGSessionUserIDKey))) {
+    if (auto v = pqrs::cf::make_number<int64_t>(CFDictionaryGetValue(dictionary, kCGSessionUserIDKey));
+        v && std::in_range<uid_t>(*v)) {
       user_id_ = static_cast<uid_t>(*v);
     }
 
