@@ -1,20 +1,21 @@
 #pragma once
 
+#include "connect_with_signal_lifetime.hpp"
 #include "core_configuration/core_configuration.hpp"
 #include "hid_report_only_events/logitech/hidpp/button.hpp"
 #include "logitech_hidpp_session_controller.hpp"
 #include "manipulator/types/to_event_definition.hpp"
-#include <nod/nod.hpp>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 
 namespace krbn::core_service::daemon::device_grabber_details {
 class logitech_hidpp_button_manager final : public pqrs::dispatcher::extra::dispatcher_client {
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
-  nod::signal<void(const std::vector<uint16_t>&)> divertable_control_ids_changed;
-  nod::signal<void(uint16_t)> control_abandoned;
-  nod::signal<void(pqrs::not_null_shared_ptr_t<std::vector<pqrs::osx::iokit_hid_value>>)> hid_values_generated;
+  pqrs::signal_slot::signal<void(const std::vector<uint16_t>&)> divertable_control_ids_changed;
+  pqrs::signal_slot::signal<void(uint16_t)> control_abandoned;
+  pqrs::signal_slot::signal<void(pqrs::not_null_shared_ptr_t<std::vector<pqrs::osx::iokit_hid_value>>)> hid_values_generated;
 
   logitech_hidpp_button_manager(const logitech_hidpp_button_manager&) = delete;
 
@@ -226,10 +227,10 @@ private:
                                                                               *device_,
                                                                               desired_control_ids,
                                                                               log_prefix_);
-    session_controller_->divertable_control_ids_changed.connect(
-        [this](const auto& control_ids) {
-          divertable_control_ids_changed(control_ids);
-        });
+    krbn::connect_with_signal_lifetime(session_controller_->divertable_control_ids_changed,
+                                       [this](const auto& control_ids) {
+                                         divertable_control_ids_changed(control_ids);
+                                       });
 
     session_controller_->start();
   }

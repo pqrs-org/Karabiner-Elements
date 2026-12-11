@@ -1,14 +1,14 @@
 #pragma once
 
-#include <nod/nod.hpp>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 
 namespace krbn {
 class krbn_notification_center final {
 public:
   class core final {
   public:
-    nod::signal<void()> input_event_arrived;
+    pqrs::signal_slot::signal<void()> input_event_arrived;
 
     void enqueue_input_event_arrived(pqrs::dispatcher::extra::dispatcher_client& client) {
       client.enqueue_to_dispatcher([this] {

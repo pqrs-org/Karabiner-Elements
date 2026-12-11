@@ -6,7 +6,6 @@
 #include "types/virtual_hid_devices_state.hpp"
 #include <IOKit/IOKitLib.h>
 #include <memory>
-#include <nod/nod.hpp>
 #include <optional>
 #include <pqrs/cf/cf_ptr.hpp>
 #include <pqrs/dispatcher.hpp>
@@ -17,6 +16,7 @@
 #include <pqrs/osx/iokit_service_monitor.hpp>
 #include <pqrs/osx/iokit_types.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <unordered_set>
 
 namespace krbn::core_service::daemon {
@@ -37,85 +37,82 @@ class virtual_hid_device_manager final : public pqrs::dispatcher::extra::dispatc
   };
 
 public:
-  nod::signal<void()> connected;
-  nod::signal<void()> state_changed;
-  nod::signal<void()> keyboard_unavailable;
-  nod::signal<void()> keyboard_type_changed;
-  nod::signal<void()> keyboard_recreation_requested;
-  nod::signal<void()> keyboard_recreation_started;
-  nod::signal<void()> keyboard_recreation_finished;
-  nod::signal<void(bool)> pointing_ready_changed;
+  pqrs::signal_slot::signal<void()> connected;
+  pqrs::signal_slot::signal<void()> state_changed;
+  pqrs::signal_slot::signal<void()> keyboard_unavailable;
+  pqrs::signal_slot::signal<void()> keyboard_type_changed;
+  pqrs::signal_slot::signal<void()> keyboard_recreation_requested;
+  pqrs::signal_slot::signal<void()> keyboard_recreation_started;
+  pqrs::signal_slot::signal<void()> keyboard_recreation_finished;
+  pqrs::signal_slot::signal<void(bool)> pointing_ready_changed;
 
   explicit virtual_hid_device_manager(std::weak_ptr<core_service_daemon_state_manager> weak_state_manager)
       : weak_state_manager_(weak_state_manager),
         client_(std::make_shared<client>()) {
     dispatcher_client_constructor_guard_.initialize([this] {
-      client_->connected.connect([this] {
-        logger::get_logger()->debug("virtual_hid_device_service_client_ connected");
-        set_connected(true);
+      client_connection_ = client_->connect({
+          .warning_reported = [](const auto& message) {
+            logger::get_logger()->warn("virtual HID client: {0}", message);
+          },
+          .connected = [this] {
+            logger::get_logger()->debug("virtual_hid_device_service_client_ connected");
+            set_connected(true);
 
-        if (recreation_state_ == recreation_state::reconnecting ||
-            recreation_state_ == recreation_state::waiting_for_ready) {
-          wait_for_keyboard_ready();
-        }
+            if (recreation_state_ == recreation_state::reconnecting ||
+                recreation_state_ == recreation_state::waiting_for_ready) {
+              wait_for_keyboard_ready();
+            }
 
-        initialize_keyboard();
-        connected();
-      });
+            initialize_keyboard();
+            connected();
+          },
+          .connect_failed = [this](const auto& error_code) {
+            logger::get_logger()->debug("virtual_hid_device_service_client_ connect_failed: {0}", error_code.message());
+            set_connected(false);
+          },
+          .closed = [this] {
+            logger::get_logger()->debug("virtual_hid_device_service_client_ closed");
+            set_connected(false);
+          },
+          .error_occurred = [](const auto& error_code) {
+            logger::get_logger()->debug("virtual_hid_device_service_client_ error_occurred: {0}", error_code.message());
+          },
+          .driver_activated = [this](bool activated) {
+            if (auto manager = weak_state_manager_.lock()) {
+              manager->set_driver_activated(activated);
+            }
+          },
+          .driver_connected = [this](bool driver_connected) {
+            if (auto manager = weak_state_manager_.lock()) {
+              manager->set_driver_connected(driver_connected);
+            }
+          },
+          .driver_version_mismatched = [this](bool mismatched) {
+            if (auto manager = weak_state_manager_.lock()) {
+              manager->set_driver_version_mismatched(mismatched);
+            }
+          },
+          .virtual_hid_keyboard_ready = [this](bool ready) {
+            handle_keyboard_ready(ready);
+          },
+          .virtual_hid_pointing_ready = [this](bool ready) {
+            if (ready && recreation_state_ == recreation_state::reconnecting) {
+              return;
+            }
 
-      client_->connect_failed.connect([this](const auto& error_code) {
-        logger::get_logger()->debug("virtual_hid_device_service_client_ connect_failed: {0}", error_code.message());
-        set_connected(false);
-      });
+            if (state_.get_virtual_hid_pointing_ready() != ready) {
+              logger::get_logger()->info("virtual_hid_device_service_client_ virtual_hid_pointing_ready_response: {0}", ready);
+              state_.set_virtual_hid_pointing_ready(ready);
+              pointing_ready_changed(ready);
 
-      client_->closed.connect([this] {
-        logger::get_logger()->debug("virtual_hid_device_service_client_ closed");
-        set_connected(false);
-      });
+              if (!ready && recreation_state_ != recreation_state::reconnecting) {
+                client_->async_virtual_hid_pointing_terminate();
+                update_pointing(pointing_needed_);
+              }
 
-      client_->error_occurred.connect([](const auto& error_code) {
-        logger::get_logger()->debug("virtual_hid_device_service_client_ error_occurred: {0}", error_code.message());
-      });
-
-      client_->driver_activated.connect([this](bool activated) {
-        if (auto manager = weak_state_manager_.lock()) {
-          manager->set_driver_activated(activated);
-        }
-      });
-
-      client_->driver_connected.connect([this](bool driver_connected) {
-        if (auto manager = weak_state_manager_.lock()) {
-          manager->set_driver_connected(driver_connected);
-        }
-      });
-
-      client_->driver_version_mismatched.connect([this](bool mismatched) {
-        if (auto manager = weak_state_manager_.lock()) {
-          manager->set_driver_version_mismatched(mismatched);
-        }
-      });
-
-      client_->virtual_hid_keyboard_ready.connect([this](bool ready) {
-        handle_keyboard_ready(ready);
-      });
-
-      client_->virtual_hid_pointing_ready.connect([this](bool ready) {
-        if (ready && recreation_state_ == recreation_state::reconnecting) {
-          return;
-        }
-
-        if (state_.get_virtual_hid_pointing_ready() != ready) {
-          logger::get_logger()->info("virtual_hid_device_service_client_ virtual_hid_pointing_ready_response: {0}", ready);
-          state_.set_virtual_hid_pointing_ready(ready);
-          pointing_ready_changed(ready);
-
-          if (!ready && recreation_state_ != recreation_state::reconnecting) {
-            client_->async_virtual_hid_pointing_terminate();
-            update_pointing(pointing_needed_);
-          }
-
-          state_changed();
-        }
+              state_changed();
+            }
+          },
       });
     });
   }
@@ -123,6 +120,7 @@ public:
   ~virtual_hid_device_manager() override {
     detach_from_dispatcher([this] {
       stop_caps_lock_delay_monitor();
+      client_connection_.reset();
       client_.reset();
     });
   }
@@ -389,6 +387,7 @@ private:
 
   std::weak_ptr<core_service_daemon_state_manager> weak_state_manager_;
   std::shared_ptr<client> client_;
+  pqrs::signal_slot::scoped_connection client_connection_;
   virtual_hid_devices_state state_;
   bool pointing_needed_ = false;
   keyboard_type configured_keyboard_type_ = pqrs::osx::iokit_keyboard_type::ansi;

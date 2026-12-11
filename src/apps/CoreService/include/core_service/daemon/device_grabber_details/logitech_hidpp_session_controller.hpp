@@ -7,11 +7,11 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
-#include <nod/nod.hpp>
 #include <pqrs/cf/run_loop_thread.hpp>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/osx/chrono.hpp>
 #include <pqrs/osx/iokit_return.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <unordered_map>
 
 namespace krbn::core_service::daemon::device_grabber_details {
@@ -44,7 +44,7 @@ class logitech_hidpp_session_controller final : public pqrs::dispatcher::extra::
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
-  nod::signal<void(const std::vector<uint16_t>&)> divertable_control_ids_changed;
+  pqrs::signal_slot::signal<void(const std::vector<uint16_t>&)> divertable_control_ids_changed;
 
   logitech_hidpp_session_controller(const logitech_hidpp_session_controller&) = delete;
 

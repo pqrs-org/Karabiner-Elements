@@ -2,6 +2,7 @@
 
 // `krbn::core_service::agent::components_manager` can be used safely in a multi-threaded environment.
 
+#include "connect_with_signal_lifetime.hpp"
 #include "core_service/core_service_utility.hpp"
 #include "core_service_daemon_client.hpp"
 #include "logger.hpp"
@@ -30,7 +31,7 @@ public:
 
           permission_checker_ = std::make_unique<permission_checker>();
 
-          permission_checker_->permission_check_result_changed.connect([this](auto&& result) {
+          krbn::connect_with_signal_lifetime(permission_checker_->permission_check_result_changed, [this](auto&& result) {
             send_core_service_bundle_permission_check_result(result);
           });
 
@@ -108,7 +109,7 @@ private:
 
     core_service_daemon_client_ = std::make_shared<core_service_daemon_client>();
 
-    core_service_daemon_client_->connected.connect([this] {
+    krbn::connect_with_signal_lifetime(core_service_daemon_client_->connected, [this] {
       permission_checker_->enqueue_check_permissions();
 
       // Core Service may restart while the agent keeps running, so resend the current accessibility state after reconnecting.
@@ -117,16 +118,16 @@ private:
       }
     });
 
-    core_service_daemon_client_->connect_failed.connect([](auto&&) {
+    krbn::connect_with_signal_lifetime(core_service_daemon_client_->connect_failed, [](auto&&) {
       // Do nothing
     });
 
-    core_service_daemon_client_->closed.connect([] {
+    krbn::connect_with_signal_lifetime(core_service_daemon_client_->closed, [] {
       // Do nothing
     });
 
-    core_service_daemon_client_->received.connect([this](auto&& operation_type,
-                                                         auto&& json) {
+    krbn::connect_with_signal_lifetime(core_service_daemon_client_->received, [this](auto&& operation_type,
+                                                                                     auto&& json) {
       try {
         switch (operation_type) {
           case operation_type::refresh_core_service_bundle_permission_check_result:

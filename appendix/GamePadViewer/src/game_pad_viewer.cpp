@@ -52,8 +52,14 @@ public:
           .started = [](const auto&) {
             hid_value_monitor_observed = true;
           },
+          // .stopped is omitted because the viewer has no UI state to update when monitoring stops.
+          // .device_removed is omitted because the HID manager erases the monitor on .device_terminated.
           .input_values_arrived = [this](const auto& input) {
             values_arrived(*input.values);
+          },
+          // .input_report_arrived is omitted because the viewer plots decoded values.
+          .error_occurred = [](const auto& error) {
+            krbn::logger::get_logger()->error("{0}: {1}", error.message(), error.code.to_string());
           },
       });
       if (monitor->async_start(kIOHIDOptionsTypeNone, std::chrono::milliseconds(3000)) ==

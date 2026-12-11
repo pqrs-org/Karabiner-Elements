@@ -5,7 +5,6 @@
 #include <chrono>
 #include <functional>
 #include <memory>
-#include <nod/nod.hpp>
 #include <pqrs/cf/run_loop_thread.hpp>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
@@ -13,6 +12,7 @@
 #include <pqrs/osx/iokit_hid_value.hpp>
 #include <pqrs/osx/iokit_return.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <string>
 #include <vector>
 
@@ -27,13 +27,13 @@ public:
   // Signals (invoked from the shared dispatcher thread)
   //
 
-  nod::signal<void(bool seized)> started;
-  nod::signal<void()> stopped;
+  pqrs::signal_slot::signal<void(bool seized)> started;
+  pqrs::signal_slot::signal<void()> stopped;
   // Input reported by physical HID elements through IOHIDQueue.
   // Values recovered from raw reports or posted by a caller do not emit this signal.
-  nod::signal<void()> physical_input_values_arrived;
-  nod::signal<void(pqrs::not_null_shared_ptr_t<std::vector<pqrs::osx::iokit_hid_value>>, bool seized)> values_arrived;
-  nod::signal<void(const std::string&, pqrs::osx::iokit_return)> error_occurred;
+  pqrs::signal_slot::signal<void()> physical_input_values_arrived;
+  pqrs::signal_slot::signal<void(pqrs::not_null_shared_ptr_t<std::vector<pqrs::osx::iokit_hid_value>>, bool seized)> values_arrived;
+  pqrs::signal_slot::signal<void(const std::string&, pqrs::osx::iokit_return)> error_occurred;
 
   //
   // Methods
@@ -103,6 +103,8 @@ public:
                 started_ = false;
                 stopped();
               },
+              // .device_removed is omitted because the owning HID manager removes
+              // this monitor on .device_terminated.
               .input_values_arrived = [this](const auto& input) {
                 auto hid_values = std::make_shared<std::vector<pqrs::osx::iokit_hid_value>>();
                 hid_values->reserve(input.values->size());

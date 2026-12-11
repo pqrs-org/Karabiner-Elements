@@ -1,4 +1,5 @@
 #include "../../../src/share/caps_lock_led_override_manager.hpp"
+#include "connect_with_signal_lifetime.hpp"
 #include <boost/ut.hpp>
 #include <pqrs/gsl.hpp>
 #include <pqrs/osx/autorelease_pool.hpp>
@@ -12,7 +13,7 @@ public:
       : manager_(pqrs::make_weak(dispatcher_)) {
     time_source_->set_now(pqrs::dispatcher::time_point(std::chrono::milliseconds(0)));
 
-    manager_.override_changed.connect([this](auto&& value) {
+    krbn::connect_with_signal_lifetime(manager_.override_changed, [this](auto&& value) {
       changes_.push_back(value);
     });
   }

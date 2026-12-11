@@ -12,8 +12,9 @@
 #include <boost/ut.hpp>
 #include <filesystem>
 #include <fstream>
-#include <nod/nod.hpp>
 #include <pqrs/json.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <pqrs/thread_wait.hpp>
 #include <stdexcept>
 #include <string_view>
@@ -194,7 +195,7 @@ public:
 
       // Run manipulators
 
-      nod::scoped_connection input_event_arrived_connection = krbn_notification_center::get_instance().input_event_arrived.connect([this, core_configuration, connector] {
+      pqrs::signal_slot::scoped_connection input_event_arrived_connection = krbn_notification_center::get_instance().input_event_arrived.connect([this, core_configuration, connector] {
         connector->manipulate(now_,
                               core_configuration);
       });
@@ -331,7 +332,7 @@ public:
       const auto expected = json_utility::parse_jsonc(ifs);
       expect(actual.dump() == expected.dump()) << result_path.string();
 
-      input_event_arrived_connection.disconnect();
+      input_event_arrived_connection.reset();
 
       manipulator_managers->clear();
       post_event_to_virtual_devices_manipulator = nullptr;

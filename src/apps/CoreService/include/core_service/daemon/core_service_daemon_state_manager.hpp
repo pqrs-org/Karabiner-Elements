@@ -4,15 +4,15 @@
 
 #include "types/core_service_daemon_state.hpp"
 #include <mutex>
-#include <nod/nod.hpp>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 
 namespace krbn::core_service::daemon {
 class core_service_daemon_state_manager final : public pqrs::dispatcher::extra::dispatcher_client {
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
-  nod::signal<void(const core_service_daemon_state&)> core_service_daemon_state_changed;
+  pqrs::signal_slot::signal<void(const core_service_daemon_state&)> core_service_daemon_state_changed;
 
   core_service_daemon_state_manager(const core_service_daemon_state_manager&) = delete;
 

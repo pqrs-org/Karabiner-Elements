@@ -57,6 +57,9 @@ public:
     hid_manager_subscription_ = hid_manager_->connect({
         .device_matched = std::move(on_device_matched),
         .device_terminated = std::move(on_device_terminated),
+        .error_occurred = [](const auto& message, const auto& error) {
+          krbn::logger::get_logger()->error("{0}: {1}", message, error.to_string());
+        },
     });
 
     hid_manager_->async_start();

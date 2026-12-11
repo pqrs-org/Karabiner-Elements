@@ -1,4 +1,5 @@
 #include "event_viewer.hpp"
+#include "connect_with_signal_lifetime.hpp"
 #include "console_user_server_client.hpp"
 #include "core_service_daemon_client.hpp"
 #include "device_properties.hpp"
@@ -118,13 +119,13 @@ public:
                 });
             hid_device_events_monitors_.insert_or_assign(device_id, monitor);
 
-            monitor->started.connect([device_id](bool) {
+            krbn::connect_with_signal_lifetime(monitor->started, [device_id](bool) {
               if (auto callback = hid_device_open_state_changed_callback.load()) {
                 callback(type_safe::get(device_id), true);
               }
             });
 
-            monitor->stopped.connect([device_id] {
+            krbn::connect_with_signal_lifetime(monitor->stopped, [device_id] {
               if (auto callback = hid_device_open_state_changed_callback.load()) {
                 callback(type_safe::get(device_id), false);
               }
@@ -133,7 +134,7 @@ public:
             const auto& device_identifiers = properties->get_device_identifiers();
             auto is_virtual_keyboard = device_identifiers.get_is_virtual_device() &&
                                        device_identifiers.get_is_keyboard();
-            monitor->values_arrived.connect([this, device_id, is_virtual_keyboard](auto&& values, bool) {
+            krbn::connect_with_signal_lifetime(monitor->values_arrived, [this, device_id, is_virtual_keyboard](auto&& values, bool) {
               handle_hid_values(device_id,
                                 is_virtual_keyboard,
                                 *values);
@@ -398,24 +399,24 @@ public:
 
           core_service_daemon_client_ = std::make_shared<krbn::core_service_daemon_client>();
 
-          core_service_daemon_client_->connected.connect([this] {
+          krbn::connect_with_signal_lifetime(core_service_daemon_client_->connected, [this] {
             core_service_daemon_client_->async_observe_connected_devices();
 
             if (auto callback = core_service_connection_changed_callback.load()) {
               callback(true);
             }
           });
-          core_service_daemon_client_->connect_failed.connect([](auto&&) {
+          krbn::connect_with_signal_lifetime(core_service_daemon_client_->connect_failed, [](auto&&) {
             if (auto callback = core_service_connection_changed_callback.load()) {
               callback(false);
             }
           });
-          core_service_daemon_client_->closed.connect([] {
+          krbn::connect_with_signal_lifetime(core_service_daemon_client_->closed, [] {
             if (auto callback = core_service_connection_changed_callback.load()) {
               callback(false);
             }
           });
-          core_service_daemon_client_->received.connect([](auto&& operation_type, auto&& json) {
+          krbn::connect_with_signal_lifetime(core_service_daemon_client_->received, [](auto&& operation_type, auto&& json) {
             try {
               switch (operation_type) {
                 case krbn::operation_type::manipulator_environment:
@@ -446,7 +447,7 @@ public:
 
           console_user_server_client_ = std::make_shared<krbn::console_user_server_client>();
 
-          console_user_server_client_->received.connect([](auto&& operation_type, auto&& json) {
+          krbn::connect_with_signal_lifetime(console_user_server_client_->received, [](auto&& operation_type, auto&& json) {
             if (operation_type != krbn::operation_type::frontmost_application_history) {
               return;
             }

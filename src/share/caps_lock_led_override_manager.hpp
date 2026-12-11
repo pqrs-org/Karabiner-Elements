@@ -4,9 +4,9 @@
 #include "types/set_caps_lock_led_value.hpp"
 #include <memory>
 #include <mutex>
-#include <nod/nod.hpp>
 #include <optional>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <utility>
 
 // `krbn::caps_lock_led_override_manager` can be used safely in a multi-threaded environment.
@@ -26,7 +26,7 @@ class caps_lock_led_override_manager final : public pqrs::dispatcher::extra::dis
 
 public:
   // The new override. std::nullopt means that no override is set.
-  nod::signal<void(std::optional<led_state>)> override_changed;
+  pqrs::signal_slot::signal<void(std::optional<led_state>)> override_changed;
 
   explicit caps_lock_led_override_manager(std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher =
                                               pqrs::dispatcher::extra::get_shared_dispatcher())

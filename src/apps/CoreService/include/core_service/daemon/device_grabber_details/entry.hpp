@@ -1,5 +1,6 @@
 #pragma once
 
+#include "connect_with_signal_lifetime.hpp"
 #include "connected_device_capabilities.hpp"
 #include "core_configuration/core_configuration.hpp"
 #include "device_properties.hpp"
@@ -18,6 +19,7 @@
 #include <atomic>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/osx/cg_event.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <ranges>
 
 namespace krbn::core_service::daemon::device_grabber_details {
@@ -29,9 +31,9 @@ public:
   // Signals (invoked from the shared dispatcher thread)
   //
 
-  nod::signal<void(entry&,
-                   event_queue::not_null_entries_ptr_t event_queue_entries,
-                   bool seized)>
+  pqrs::signal_slot::signal<void(entry&,
+                                 event_queue::not_null_entries_ptr_t event_queue_entries,
+                                 bool seized)>
       hid_values_arrived;
 
   // Notify device_grabber that externally visible connected-device data has changed
@@ -42,7 +44,7 @@ public:
   // This signal must be emitted whenever data exposed as connected-device data changes,
   // including device_identifiers and capabilities such as
   // logitech_hidpp.divertable_control_ids.
-  nod::signal<void()> connected_device_changed;
+  pqrs::signal_slot::signal<void()> connected_device_changed;
 
   //
   // Methods
@@ -89,7 +91,7 @@ public:
                            !native_input_is_down();
                   },
               });
-          hid_device_events_monitor_->started.connect([this](bool opened_seized) {
+          krbn::connect_with_signal_lifetime(hid_device_events_monitor_->started, [this](bool opened_seized) {
             control_caps_lock_led_state_manager();
 
             // IOHIDDeviceOpen has succeeded when `started` is emitted, but a
@@ -107,7 +109,7 @@ public:
               if (device_properties_->get_device_identifiers().get_is_game_pad()) {
                 game_pad_stick_converter_ = std::make_unique<game_pad_stick_converter>(device_properties_,
                                                                                        core_configuration_);
-                game_pad_stick_converter_->pointing_motion_arrived.connect([this](auto&& event_queue_entry) {
+                krbn::connect_with_signal_lifetime(game_pad_stick_converter_->pointing_motion_arrived, [this](auto&& event_queue_entry) {
                   auto event_queue_entries = std::make_shared<std::vector<event_queue::not_null_const_entry_ptr_t>>();
                   event_queue_entries->push_back(event_queue_entry);
 
@@ -118,7 +120,7 @@ public:
               }
             }
           });
-          hid_device_events_monitor_->stopped.connect([this] {
+          krbn::connect_with_signal_lifetime(hid_device_events_monitor_->stopped, [this] {
             control_caps_lock_led_state_manager();
 
             game_pad_stick_converter_ = nullptr;
@@ -132,7 +134,7 @@ public:
               abandon_logitech_hidpp_button();
             }
           });
-          hid_device_events_monitor_->values_arrived.connect([this](auto&& values_ptr, bool seized) {
+          krbn::connect_with_signal_lifetime(hid_device_events_monitor_->values_arrived, [this](auto&& values_ptr, bool seized) {
             auto d = core_configuration_->get_selected_profile().get_device(device_properties_->get_device_identifiers());
 
             auto hid_values = *values_ptr;
@@ -229,7 +231,7 @@ public:
               game_pad_stick_converter_->convert(hid_values);
             }
           });
-          hid_device_events_monitor_->physical_input_values_arrived.connect([this] {
+          krbn::connect_with_signal_lifetime(hid_device_events_monitor_->physical_input_values_arrived, [this] {
             notify_logitech_hidpp_button_of_physical_activity();
           });
         });
@@ -506,24 +508,24 @@ private:
           return std::vector<logitech::hidpp::session::result::button_event>{};
         });
 
-    logitech_hidpp_button_manager_->divertable_control_ids_changed.connect(
-        [this](const auto& control_ids) {
-          if (connected_device_capabilities_.get_logitech_hidpp_divertable_control_ids() != control_ids) {
-            connected_device_capabilities_.set_logitech_hidpp_divertable_control_ids(control_ids);
-            connected_device_changed();
-          }
-        });
+    krbn::connect_with_signal_lifetime(logitech_hidpp_button_manager_->divertable_control_ids_changed,
+                                       [this](const auto& control_ids) {
+                                         if (connected_device_capabilities_.get_logitech_hidpp_divertable_control_ids() != control_ids) {
+                                           connected_device_capabilities_.set_logitech_hidpp_divertable_control_ids(control_ids);
+                                           connected_device_changed();
+                                         }
+                                       });
 
-    logitech_hidpp_button_manager_->hid_values_generated.connect(
-        [this](auto&& values) {
-          hid_device_events_monitor_->post_input_values(values);
-        });
+    krbn::connect_with_signal_lifetime(logitech_hidpp_button_manager_->hid_values_generated,
+                                       [this](auto&& values) {
+                                         hid_device_events_monitor_->post_input_values(values);
+                                       });
 
-    logitech_hidpp_button_manager_->control_abandoned.connect(
-        [this](auto control_id) {
-          pressed_keys_manager_->erase(momentary_switch_event(momentary_switch_event_details::logitech_hidpp_button::usage_page,
-                                                              pqrs::hid::usage::value_t(control_id)));
-        });
+    krbn::connect_with_signal_lifetime(logitech_hidpp_button_manager_->control_abandoned,
+                                       [this](auto control_id) {
+                                         pressed_keys_manager_->erase(momentary_switch_event(momentary_switch_event_details::logitech_hidpp_button::usage_page,
+                                                                                             pqrs::hid::usage::value_t(control_id)));
+                                       });
   }
 
   // Lets the controller retry after a discovery timeout when the device reports physical input again.

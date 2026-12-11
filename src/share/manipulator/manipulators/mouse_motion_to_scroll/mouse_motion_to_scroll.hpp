@@ -2,6 +2,7 @@
 
 #include "../../types.hpp"
 #include "../base.hpp"
+#include "connect_with_signal_lifetime.hpp"
 #include "counter.hpp"
 #include "krbn_notification_center.hpp"
 #include <algorithm>
@@ -110,7 +111,7 @@ public:
         auto& scroll = scrolls_[device];
         if (scroll.output_queue.expired()) {
           scroll.motion_counter = std::make_unique<counter>(weak_dispatcher_, parameters_, options_);
-          scroll.motion_counter->scroll_event_arrived.connect([this, device](const auto& motion) {
+          krbn::connect_with_signal_lifetime(scroll.motion_counter->scroll_event_arrived, [this, device](const auto& motion) {
             post_events(device, motion);
           });
         }

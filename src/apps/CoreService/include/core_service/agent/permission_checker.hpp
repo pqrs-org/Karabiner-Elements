@@ -9,11 +9,11 @@
 #include <fstream>
 #include <mutex>
 #include <nlohmann/json.hpp>
-#include <nod/nod.hpp>
 #include <optional>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/osx/accessibility.hpp>
 #include <pqrs/osx/workspace.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <thread>
 
 namespace krbn::core_service::agent {
@@ -22,7 +22,7 @@ class permission_checker final : public pqrs::dispatcher::extra::dispatcher_clie
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
-  nod::signal<void(const core_service_permission_check_result&)> permission_check_result_changed;
+  pqrs::signal_slot::signal<void(const core_service_permission_check_result&)> permission_check_result_changed;
 
   permission_checker(const permission_checker&) = delete;
 

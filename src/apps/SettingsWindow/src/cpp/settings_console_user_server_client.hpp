@@ -1,5 +1,6 @@
 #pragma once
 
+#include "connect_with_signal_lifetime.hpp"
 #include "console_user_server_client.hpp"
 #include "settings.hpp"
 #include <atomic>
@@ -47,7 +48,7 @@ public:
 
     auto client = std::make_shared<krbn::console_user_server_client>();
 
-    client->connected.connect([this] {
+    krbn::connect_with_signal_lifetime(client->connected, [this] {
       set_connected(true);
 
       // Swift uses the settings_window_guidance response as its once-per-second update trigger
@@ -59,18 +60,18 @@ public:
           std::chrono::seconds(1));
     });
 
-    client->connect_failed.connect([this](auto&&) {
+    krbn::connect_with_signal_lifetime(client->connect_failed, [this](auto&&) {
       settings_window_guidance_timer_.stop();
       set_connected(false);
     });
 
-    client->closed.connect([this] {
+    krbn::connect_with_signal_lifetime(client->closed, [this] {
       settings_window_guidance_timer_.stop();
       set_connected(false);
     });
 
-    client->received.connect([this](auto&& operation_type,
-                                    auto&& json) {
+    krbn::connect_with_signal_lifetime(client->received, [this](auto&& operation_type,
+                                                                auto&& json) {
       if (operation_type != krbn::operation_type::settings_window_guidance) {
         return;
       }

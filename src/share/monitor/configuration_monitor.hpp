@@ -8,11 +8,11 @@
 #include "logger.hpp"
 #include <chrono>
 #include <filesystem>
-#include <nod/nod.hpp>
 #include <optional>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/osx/file_monitor.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 
 namespace krbn {
 class configuration_monitor final : public pqrs::dispatcher::extra::dispatcher_client {
@@ -21,9 +21,9 @@ class configuration_monitor final : public pqrs::dispatcher::extra::dispatcher_c
 public:
   // Signals (invoked from the shared dispatcher thread)
 
-  nod::signal<void(std::weak_ptr<core_configuration::core_configuration>)> core_configuration_updated;
-  nod::signal<void(core_configuration::core_configuration::load_state)> load_state_changed;
-  nod::signal<void(const std::string&)> parse_error_message_changed;
+  pqrs::signal_slot::signal<void(std::weak_ptr<core_configuration::core_configuration>)> core_configuration_updated;
+  pqrs::signal_slot::signal<void(core_configuration::core_configuration::load_state)> load_state_changed;
+  pqrs::signal_slot::signal<void(const std::string&)> parse_error_message_changed;
 
   // Methods
 
@@ -50,6 +50,8 @@ public:
                                                                     });
 
           file_monitor_connection_ = file_monitor_->connect({
+              // .watched_file_availability_changed is omitted because .file_changed
+              // drives reloads and applies the removal delay.
               .file_changed = [this](auto&& changed_file_path,
                                      auto&& changed_file_body) {
                 // A non-null body means that a readable file is available, so it can be processed immediately.
@@ -78,6 +80,9 @@ public:
                       },
                       file_removal_delay);
                 }
+              },
+              .error_occurred = [](const auto& message) {
+                logger::get_logger()->warn("configuration file monitor: {0}", message);
               },
           });
         });

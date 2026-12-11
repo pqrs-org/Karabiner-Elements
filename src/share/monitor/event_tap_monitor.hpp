@@ -15,13 +15,13 @@
 #include <deque>
 #include <functional>
 #include <mutex>
-#include <nod/nod.hpp>
 #include <pqrs/cf/cf_ptr.hpp>
 #include <pqrs/cf/run_loop_thread.hpp>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/osx/autorelease_pool.hpp>
 #include <pqrs/osx/cg_event_tap.hpp>
 #include <pqrs/osx/chrono.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -32,9 +32,9 @@ class event_tap_monitor final : pqrs::dispatcher::extra::dispatcher_client {
 public:
   // Signals (invoked from the shared dispatcher thread)
 
-  nod::signal<void(event_type, event_queue::event)> keyboard_event_arrived;
-  nod::signal<void(event_type, event_queue::event)> pointing_device_event_arrived;
-  nod::signal<void()> keyboard_capture_interrupted;
+  pqrs::signal_slot::signal<void(event_type, event_queue::event)> keyboard_event_arrived;
+  pqrs::signal_slot::signal<void(event_type, event_queue::event)> pointing_device_event_arrived;
+  pqrs::signal_slot::signal<void()> keyboard_capture_interrupted;
 
   // Methods
 
@@ -90,7 +90,7 @@ public:
     // Pass through new input while the run loop finishes any callback already
     // in progress. A keyboard event already intercepted must still be delivered.
     stopping_.store(true);
-    pointing_device_event_arrived.disconnect_all_slots();
+    pointing_device_event_arrived.unsafe_disconnect_all_slots();
 
     // EventTap callbacks and this cleanup run serially on the same run loop.
     // If a callback is in progress, this block runs after it returns. Performing
@@ -109,7 +109,7 @@ public:
       // this instance until the run loop has stopped, and releasing it there
       // keeps a potentially slow callback from blocking the dispatcher.
       enqueue_to_dispatcher([this, completion] {
-        keyboard_event_arrived.disconnect_all_slots();
+        keyboard_event_arrived.unsafe_disconnect_all_slots();
         completion();
       });
     });

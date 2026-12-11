@@ -3,6 +3,7 @@
 // `krbn::console_user_server::components_manager` can be used safely in a multi-threaded environment.
 
 #include "application_launcher.hpp"
+#include "connect_with_signal_lifetime.hpp"
 #include "console_user_server/ui_bridge.hpp"
 #include "constants.hpp"
 #include "core_service_daemon_client.hpp"
@@ -50,7 +51,7 @@ public:
         ui_bridge_(std::move(ui_bridge)) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
-          configuration_monitor_->core_configuration_updated.connect([this](auto&& weak_core_configuration) {
+          krbn::connect_with_signal_lifetime(configuration_monitor_->core_configuration_updated, [this](auto&& weak_core_configuration) {
             if (auto core_configuration = weak_core_configuration.lock()) {
               core_configuration_ = core_configuration;
 
@@ -64,7 +65,7 @@ public:
             }
           });
 
-          configuration_monitor_->load_state_changed.connect([this](auto load_state) {
+          krbn::connect_with_signal_lifetime(configuration_monitor_->load_state_changed, [this](auto load_state) {
             settings_window_guidance_manager_->async_update_console_user_server_karabiner_json_permission_error(
                 load_state == core_configuration::core_configuration::load_state::permission_error);
 
@@ -131,7 +132,7 @@ private:
                                            software_function_handler_,
                                            weak_update_check_scheduler_);
 
-    receiver_->listener_recovery_required.connect([this](const auto& request) {
+    krbn::connect_with_signal_lifetime(receiver_->listener_recovery_required, [this](const auto& request) {
       handle_listener_recovery_request(request);
     });
   }
@@ -176,8 +177,8 @@ private:
     settings_window_guidance_manager_dispatcher_time_source_ = nullptr;
     session_monitor_connection_.reset();
     session_monitor_ = nullptr;
-    select_profile_connection_.disconnect();
-    resolved_ui_language_connection_.disconnect();
+    select_profile_connection_.reset();
+    resolved_ui_language_connection_.reset();
     configuration_monitor_ = nullptr;
     core_configuration_ = nullptr;
   }
@@ -267,23 +268,23 @@ private:
 
     core_service_daemon_client_ = std::make_shared<core_service_daemon_client>();
 
-    core_service_daemon_client_->connected.connect([this] {
+    krbn::connect_with_signal_lifetime(core_service_daemon_client_->connected, [this] {
       if (core_service_daemon_client_ &&
           on_console_.has_value()) {
         core_service_daemon_client_->async_console_user_id_changed(*on_console_);
       }
     });
 
-    core_service_daemon_client_->connect_failed.connect([this](auto&&) {
+    krbn::connect_with_signal_lifetime(core_service_daemon_client_->connect_failed, [this](auto&&) {
       stop_child_components();
     });
 
-    core_service_daemon_client_->closed.connect([this] {
+    krbn::connect_with_signal_lifetime(core_service_daemon_client_->closed, [this] {
       stop_child_components();
     });
 
-    core_service_daemon_client_->received.connect([this](auto&& operation_type,
-                                                         auto&& json) {
+    krbn::connect_with_signal_lifetime(core_service_daemon_client_->received, [this](auto&& operation_type,
+                                                                                     auto&& json) {
       if (operation_type == krbn::operation_type::core_service_daemon_server_bound) {
         if (on_console_ == std::optional<bool>(true) &&
             json.at("uid").template get<uid_t>() == getuid() &&
@@ -393,7 +394,7 @@ private:
 
   std::shared_ptr<ui_bridge> ui_bridge_;
   // Declare connections last so they are disconnected before the other members are destroyed.
-  nod::scoped_connection select_profile_connection_;
-  nod::scoped_connection resolved_ui_language_connection_;
+  pqrs::signal_slot::scoped_connection select_profile_connection_;
+  pqrs::signal_slot::scoped_connection resolved_ui_language_connection_;
 };
 } // namespace krbn::console_user_server

@@ -58,6 +58,15 @@ public:
     return peers_.size();
   }
 
+  [[nodiscard]] std::vector<peer_id> ids() const {
+    std::vector<peer_id> result;
+    result.reserve(peers_.size());
+    for (const auto& [id, peer] : peers_) {
+      result.push_back(id);
+    }
+    return result;
+  }
+
   struct tick_actions final {
     std::vector<peer_id> expired_peer_ids;
     std::vector<peer_id> handshake_retry_target_peer_ids;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "connect_with_signal_lifetime.hpp"
 #include "core_service_daemon_client.hpp"
 #include "json_utility.hpp"
 #include "process_lifecycle_manager.hpp"
@@ -47,12 +48,12 @@ private:
           client_(std::make_shared<core_service_daemon_client>()) {
       dispatcher_client_constructor_guard_.initialize(
           [&] {
-            client_->connected.connect([this] {
+            krbn::connect_with_signal_lifetime(client_->connected, [this] {
               connected_ = true;
               schedule_process_pending_task(std::chrono::milliseconds(0));
             });
 
-            client_->connect_failed.connect([this](auto&&) {
+            krbn::connect_with_signal_lifetime(client_->connect_failed, [this](auto&&) {
               connected_ = false;
               request_failed_ = true;
 
@@ -61,7 +62,7 @@ private:
               schedule_process_pending_task(std::chrono::milliseconds(0));
             });
 
-            client_->closed.connect([this] {
+            krbn::connect_with_signal_lifetime(client_->closed, [this] {
               connected_ = false;
               request_failed_ = true;
 

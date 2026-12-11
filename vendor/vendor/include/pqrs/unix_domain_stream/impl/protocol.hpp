@@ -4,9 +4,11 @@
 // Distributed under the Boost Software License, Version 1.0.
 // (See https://www.boost.org/LICENSE_1_0.txt)
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include <utility>
 #include <vector>
 
@@ -24,6 +26,14 @@ enum class message_type : uint8_t {
 constexpr size_t header_size = sizeof(uint32_t);
 constexpr size_t type_size = sizeof(uint8_t);
 constexpr size_t request_id_size = sizeof(uint64_t);
+
+constexpr size_t request_body_prefix_size = type_size + request_id_size;
+
+[[nodiscard]] inline bool fits_outgoing_payload(size_t size, size_t limit, size_t body_prefix_size) noexcept {
+  constexpr auto max_body_size = std::min<size_t>(std::numeric_limits<uint32_t>::max(),
+                                                  std::numeric_limits<size_t>::max() - header_size);
+  return size <= limit && size <= max_body_size - body_prefix_size;
+}
 
 inline void encode_uint32(std::array<uint8_t, header_size>& output,
                           uint32_t value) noexcept {
@@ -93,7 +103,7 @@ inline void encode_uint64(std::array<uint8_t, request_id_size>& output,
 [[nodiscard]] inline std::vector<uint8_t> make_request_response_frame(message_type type,
                                                                       uint64_t request_id,
                                                                       const std::vector<uint8_t>& data) {
-  auto body_size = type_size + request_id_size + data.size();
+  auto body_size = request_body_prefix_size + data.size();
 
   std::array<uint8_t, header_size> header;
   encode_uint32(header, static_cast<uint32_t>(body_size));

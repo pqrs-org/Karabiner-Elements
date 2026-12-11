@@ -8,6 +8,7 @@
 #include "peer_context.hpp"
 #include "types.hpp"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <memory>
@@ -20,11 +21,36 @@ namespace pqrs::osx::xpc {
 
 // Transport protocol state, accessed only on the owning transport queue.
 class peer final {
+  class receive_reservation final {
+  public:
+    receive_reservation(const pqrs::not_null_shared_ptr_t<std::atomic_size_t>& peer_count,
+                        const pqrs::not_null_shared_ptr_t<std::atomic_size_t>& total_count)
+        : peer_count_(peer_count), total_count_(total_count) {
+      ++*peer_count_;
+      ++*total_count_;
+    }
+
+    receive_reservation(const receive_reservation&) = delete;
+
+    ~receive_reservation() {
+      --*peer_count_;
+      --*total_count_;
+    }
+
+  private:
+    const pqrs::not_null_shared_ptr_t<std::atomic_size_t> peer_count_;
+    const pqrs::not_null_shared_ptr_t<std::atomic_size_t> total_count_;
+  };
+
 public:
-  struct session_identity final {};
+  struct session_identity final {
+    const session_id id{impl::make_session_id()};
+    // Read and written only on the owning transport queue.
+    bool end_notification_scheduled{false};
+  };
 
   struct pending_request {
-    pqrs::osx::xpc::completion completion;
+    pqrs::osx::xpc::completion_with_context completion;
     std::chrono::steady_clock::time_point deadline;
     bool handshake;
   };
@@ -44,6 +70,7 @@ public:
     return peer_context{
         .id = id,
         .identity = identity_,
+        .session = session_->id,
     };
   }
 
@@ -99,19 +126,37 @@ public:
                                });
   }
 
-  [[nodiscard]] size_t get_pending_request_count() const noexcept {
-    return pending_requests_.size();
+  // Only the transport queue reserves slots. Dispatcher work releases them
+  // when delivered or discarded, even if the peer has already closed.
+  [[nodiscard]] std::shared_ptr<const void> reserve_receive_slot(
+      size_t peer_limit,
+      const pqrs::not_null_shared_ptr_t<std::atomic_size_t>& total_count,
+      size_t total_limit) {
+    if (pending_receive_count_->load() >= peer_limit || total_count->load() >= total_limit) {
+      return {};
+    }
+
+    return std::make_shared<receive_reservation>(pending_receive_count_, total_count);
+  }
+
+  [[nodiscard]] size_t get_pending_application_request_count() const noexcept {
+    return pending_application_request_count_;
   }
 
   void add_pending_request(uint64_t id, pending_request request) {
-    pending_requests_.emplace(id,
-                              std::move(request));
+    auto [it, inserted] = pending_requests_.emplace(id, std::move(request));
+    if (inserted && !it->second.handshake) {
+      ++pending_application_request_count_;
+    }
   }
 
   std::optional<pending_request> take_pending_request(uint64_t id) {
     if (auto it = pending_requests_.find(id); it != pending_requests_.end()) {
       auto result = std::move(it->second);
       pending_requests_.erase(it);
+      if (!result.handshake) {
+        --pending_application_request_count_;
+      }
       return result;
     }
 
@@ -119,12 +164,14 @@ public:
   }
 
   std::unordered_map<uint64_t, pending_request> take_pending_requests() {
+    pending_application_request_count_ = 0;
     return std::exchange(pending_requests_,
                          {});
   }
 
 private:
   connection connection_;
+  const pqrs::not_null_shared_ptr_t<std::atomic_size_t> pending_receive_count_{std::make_shared<std::atomic_size_t>(0)};
 
   std::optional<peer_identity> identity_;
 
@@ -156,6 +203,7 @@ private:
   // Tracks pending callbacks and deadlines locally.
   // XPC handles request/reply matching and reply delivery.
   std::unordered_map<uint64_t, pending_request> pending_requests_;
+  size_t pending_application_request_count_{0};
 };
 
 } // namespace pqrs::osx::xpc

@@ -44,6 +44,13 @@ public:
             logger::get_logger()->error("shell_command stderr:{0}", s);
           }
         },
+        .run_failed = [] {
+          logger::get_logger()->error("shell_command: failed to launch the shell");
+        },
+        // .exited is omitted because no caller consumes the exit status.
+        .wait_failed = [](const auto& error) {
+          logger::get_logger()->error("shell_command: failed to wait for the shell: {0}", error.message());
+        },
     });
 
     process_connection_.reset();

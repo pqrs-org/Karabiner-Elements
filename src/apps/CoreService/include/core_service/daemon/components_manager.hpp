@@ -2,6 +2,7 @@
 
 // `krbn::core_service::daemon::components_manager` can be used safely in a multi-threaded environment.
 
+#include "connect_with_signal_lifetime.hpp"
 #include "constants.hpp"
 #include "core_service/daemon/core_service_daemon_state_manager.hpp"
 #include "filesystem_utility.hpp"
@@ -57,7 +58,7 @@ private:
     receiver_ = std::make_unique<receiver>(uid,
                                            weak_core_service_daemon_state_manager_);
 
-    receiver_->console_user_id_changed.connect([this](auto uid) {
+    krbn::connect_with_signal_lifetime(receiver_->console_user_id_changed, [this](auto uid) {
       if (uid) {
         logger::get_logger()->info("current_console_user_id: {0}",
                                    *uid);
@@ -72,7 +73,7 @@ private:
       });
     });
 
-    receiver_->listener_recovery_required.connect([this](const auto& request) {
+    krbn::connect_with_signal_lifetime(receiver_->listener_recovery_required, [this](const auto& request) {
       handle_listener_recovery_request(request);
     });
   }

@@ -1,4 +1,5 @@
 #include "multitouch_extension.hpp"
+#include "connect_with_signal_lifetime.hpp"
 #include "core_service_daemon_client.hpp"
 #include "dispatcher_utility.hpp"
 #include "environment_variable_utility.hpp"
@@ -29,16 +30,16 @@ public:
         [&] {
           client_ = std::make_shared<krbn::core_service_daemon_client>();
 
-          client_->connected.connect([this] {
+          krbn::connect_with_signal_lifetime(client_->connected, [this] {
             client_->async_connect_multitouch_extension();
             notify_connected_changed(true);
           });
 
-          client_->connect_failed.connect([](auto&&) {
+          krbn::connect_with_signal_lifetime(client_->connect_failed, [](auto&&) {
             notify_connected_changed(false);
           });
 
-          client_->closed.connect([] {
+          krbn::connect_with_signal_lifetime(client_->closed, [] {
             notify_connected_changed(false);
           });
 

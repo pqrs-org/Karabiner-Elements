@@ -1,4 +1,5 @@
 #include "../../share/json_helper.hpp"
+#include "connect_with_signal_lifetime.hpp"
 #include "manipulator/manipulators/mouse_motion_to_scroll/counter.hpp"
 #include <boost/ut.hpp>
 #include <iostream>
@@ -19,7 +20,7 @@ public:
                                                                           options) {
     result_ = nlohmann::json::array();
 
-    counter_.scroll_event_arrived.connect([this](auto&& pointing_motion) {
+    krbn::connect_with_signal_lifetime(counter_.scroll_event_arrived, [this](auto&& pointing_motion) {
       auto t = time_source_->now() - pqrs::dispatcher::time_point(pqrs::dispatcher::duration(0));
       auto json = nlohmann::json::object({
           {"time", t.count() - first_ms_},

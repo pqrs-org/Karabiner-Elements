@@ -1,3 +1,4 @@
+#include "connect_with_signal_lifetime.hpp"
 #include "dispatcher_utility.hpp"
 #include "monitor/configuration_monitor.hpp"
 #include "run_loop_thread_utility.hpp"
@@ -13,14 +14,14 @@ public:
                                                                            krbn::core_configuration::error_handling::loose,
                                                                            "target/system.json");
 
-    configuration_monitor_->core_configuration_updated.connect([this](auto&& weak_core_configuration) {
+    krbn::connect_with_signal_lifetime(configuration_monitor_->core_configuration_updated, [this](auto&& weak_core_configuration) {
       ++count_;
       if (auto c = weak_core_configuration.lock()) {
         last_core_configuration_ = c;
       }
     });
 
-    configuration_monitor_->load_state_changed.connect([this](auto load_state) {
+    krbn::connect_with_signal_lifetime(configuration_monitor_->load_state_changed, [this](auto load_state) {
       last_load_state_ = load_state;
     });
 
@@ -81,12 +82,12 @@ int main() {
       std::promise<void> failed;
       std::promise<void> loaded;
       std::atomic<size_t> updates{0};
-      monitor.load_state_changed.connect([&](auto state) {
+      krbn::connect_with_signal_lifetime(monitor.load_state_changed, [&](auto state) {
         if (state == krbn::core_configuration::core_configuration::load_state::permission_error) {
           failed.set_value();
         }
       });
-      monitor.core_configuration_updated.connect([&](auto configuration) {
+      krbn::connect_with_signal_lifetime(monitor.core_configuration_updated, [&](auto configuration) {
         if (++updates == 1) {
           expect(!configuration.expired());
           loaded.set_value();

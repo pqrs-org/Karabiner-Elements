@@ -6,8 +6,8 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include <nod/nod.hpp>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <sstream>
 #include <utility>
 
@@ -18,7 +18,7 @@ class notification_message_manager final : public pqrs::dispatcher::extra::dispa
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
-  nod::signal<void(const std::string&)> notification_message_changed;
+  pqrs::signal_slot::signal<void(const std::string&)> notification_message_changed;
 
   explicit notification_message_manager(std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher =
                                             pqrs::dispatcher::extra::get_shared_dispatcher())

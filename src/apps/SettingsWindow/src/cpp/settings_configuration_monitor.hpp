@@ -1,5 +1,6 @@
 #pragma once
 
+#include "connect_with_signal_lifetime.hpp"
 #include "connected_devices.hpp"
 #include "json_utility.hpp"
 #include "monitor/configuration_monitor.hpp"
@@ -53,13 +54,13 @@ public:
         geteuid(),
         krbn::core_configuration::error_handling::loose);
 
-    monitor_->core_configuration_updated.connect([this](auto&& weak_core_configuration) {
+    krbn::connect_with_signal_lifetime(monitor_->core_configuration_updated, [this](auto&& weak_core_configuration) {
       if (auto core_configuration = weak_core_configuration.lock()) {
         configuration_store_->update(std::move(core_configuration));
       }
     });
 
-    monitor_->load_state_changed.connect([this](auto load_state) {
+    krbn::connect_with_signal_lifetime(monitor_->load_state_changed, [this](auto load_state) {
       if (load_state != krbn::core_configuration::core_configuration::load_state::loaded) {
         configuration_store_->suspend_configuration();
       }

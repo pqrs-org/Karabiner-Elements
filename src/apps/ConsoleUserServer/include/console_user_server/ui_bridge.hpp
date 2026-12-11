@@ -2,8 +2,8 @@
 
 #include <functional>
 #include <mutex>
-#include <nod/nod.hpp>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <string>
 
 namespace krbn::console_user_server {
@@ -11,8 +11,8 @@ class ui_bridge final : public pqrs::dispatcher::extra::dispatcher_client {
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
-  nod::signal<void(size_t)> profile_selection_requested;
-  nod::signal<void(const std::string&)> resolved_ui_language_changed;
+  pqrs::signal_slot::signal<void(size_t)> profile_selection_requested;
+  pqrs::signal_slot::signal<void(const std::string&)> resolved_ui_language_changed;
 
   using string_callback = void (*)(const char*);
 
@@ -27,8 +27,8 @@ public:
   void unregister_callbacks_and_detach() {
     std::call_once(unregister_callbacks_and_detach_once_, [this] {
       detach_from_dispatcher([this] {
-        profile_selection_requested.disconnect_all_slots();
-        resolved_ui_language_changed.disconnect_all_slots();
+        profile_selection_requested.unsafe_disconnect_all_slots();
+        resolved_ui_language_changed.unsafe_disconnect_all_slots();
 
         std::lock_guard<std::mutex> lock(mutex_);
         ui_state_callback_ = nullptr;

@@ -6,6 +6,8 @@
 
 #include "../peer_credentials.hpp"
 #include "asio_helper.hpp"
+#include <functional>
+#include <stdexcept>
 
 #if defined(__APPLE__)
 #include <sys/socket.h>
@@ -16,6 +18,24 @@
 #endif
 
 namespace pqrs::unix_domain_stream::impl {
+
+[[nodiscard]] inline std::function<bool(const peer_credentials&)> require_peer_verifier(
+    const std::function<bool(const peer_credentials&)>& verify_peer) {
+  if (!verify_peer) {
+    throw std::invalid_argument("verify_peer must be callable");
+  }
+  return verify_peer;
+}
+
+[[nodiscard]] inline bool verify_peer_or_reject(
+    const std::function<bool(const peer_credentials&)>& verifier,
+    const peer_credentials& credentials) noexcept {
+  try {
+    return verifier(credentials);
+  } catch (...) {
+    return false;
+  }
+}
 
 [[nodiscard]] inline peer_credentials make_peer_credentials(asio::local::stream_protocol::socket& socket) {
   peer_credentials result;

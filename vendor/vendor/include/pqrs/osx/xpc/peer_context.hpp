@@ -15,6 +15,8 @@ namespace pqrs::osx::xpc {
 struct peer_context final {
   peer_id id;
   std::optional<peer_identity> identity;
+  // Changes even when a peer ID is reused after an interruption.
+  pqrs::osx::xpc::session_id session{};
 };
 
 } // namespace pqrs::osx::xpc

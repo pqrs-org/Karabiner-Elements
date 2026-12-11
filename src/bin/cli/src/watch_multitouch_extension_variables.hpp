@@ -1,5 +1,6 @@
 #pragma once
 
+#include "connect_with_signal_lifetime.hpp"
 #include "core_service_daemon_client.hpp"
 #include "process_lifecycle_manager.hpp"
 #include "termination_signal_monitor.hpp"
@@ -21,7 +22,7 @@ public:
         client_(std::make_unique<core_service_daemon_client>()) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
-          client_->connected.connect([this] {
+          krbn::connect_with_signal_lifetime(client_->connected, [this] {
             timer_.start(
                 [this] {
                   client_->async_get_multitouch_extension_variables();
@@ -29,16 +30,16 @@ public:
                 std::chrono::milliseconds(interval_));
           });
 
-          client_->connect_failed.connect([this](auto&&) {
+          krbn::connect_with_signal_lifetime(client_->connect_failed, [this](auto&&) {
             timer_.stop();
           });
 
-          client_->closed.connect([this] {
+          krbn::connect_with_signal_lifetime(client_->closed, [this] {
             timer_.stop();
           });
 
-          client_->received.connect([this](auto&& operation_type,
-                                           auto&& json) {
+          krbn::connect_with_signal_lifetime(client_->received, [this](auto&& operation_type,
+                                                                       auto&& json) {
             try {
               switch (operation_type) {
                 case operation_type::multitouch_extension_variables: {

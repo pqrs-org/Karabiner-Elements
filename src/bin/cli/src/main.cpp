@@ -34,7 +34,7 @@ void apply_core_configuration_function(std::function<void(pqrs::not_null_shared_
                                       geteuid(),
                                       krbn::core_configuration::error_handling::loose);
 
-  monitor.core_configuration_updated.connect([wait, function](auto&& weak_core_configuration) {
+  auto core_configuration_updated_connection = monitor.core_configuration_updated.connect([wait, function](auto&& weak_core_configuration) {
     if (auto core_configuration = weak_core_configuration.lock()) {
       function(core_configuration);
     }
@@ -80,17 +80,17 @@ void list_connected_devices() {
 
     krbn::core_service_daemon_client client;
 
-    client.connect_failed.connect([&wait](auto&& error_code) {
+    auto connect_failed_connection = client.connect_failed.connect([&wait](auto&& error_code) {
       std::cerr << "list-connected-devices error:" << error_code << std::endl;
       wait->notify();
     });
 
-    client.connected.connect([&client] {
+    auto connected_connection = client.connected.connect([&client] {
       client.async_observe_connected_devices();
     });
 
-    client.received.connect([&wait](auto&& operation_type,
-                                    auto&& json) {
+    auto received_connection = client.received.connect([&wait](auto&& operation_type,
+                                                               auto&& json) {
       try {
         switch (operation_type) {
           case krbn::operation_type::connected_devices: {
@@ -123,17 +123,17 @@ void list_system_variables() {
 
     krbn::core_service_daemon_client client;
 
-    client.connect_failed.connect([&wait](auto&& error_code) {
+    auto connect_failed_connection = client.connect_failed.connect([&wait](auto&& error_code) {
       std::cerr << "list-system-variables error:" << error_code << std::endl;
       wait->notify();
     });
 
-    client.connected.connect([&client] {
+    auto connected_connection = client.connected.connect([&client] {
       client.async_get_system_variables();
     });
 
-    client.received.connect([&wait](auto&& operation_type,
-                                    auto&& json) {
+    auto received_connection = client.received.connect([&wait](auto&& operation_type,
+                                                               auto&& json) {
       try {
         switch (operation_type) {
           case krbn::operation_type::system_variables: {
@@ -166,17 +166,17 @@ void list_multitouch_extension_variables() {
 
     krbn::core_service_daemon_client client;
 
-    client.connect_failed.connect([&wait](auto&& error_code) {
+    auto connect_failed_connection = client.connect_failed.connect([&wait](auto&& error_code) {
       std::cerr << "list-multitouch-extension-variables error:" << error_code << std::endl;
       wait->notify();
     });
 
-    client.connected.connect([&client] {
+    auto connected_connection = client.connected.connect([&client] {
       client.async_get_multitouch_extension_variables();
     });
 
-    client.received.connect([&wait](auto&& operation_type,
-                                    auto&& json) {
+    auto received_connection = client.received.connect([&wait](auto&& operation_type,
+                                                               auto&& json) {
       try {
         switch (operation_type) {
           case krbn::operation_type::multitouch_extension_variables: {
@@ -210,11 +210,11 @@ void set_variables(const std::string& variables) {
     auto wait = pqrs::make_thread_wait();
 
     krbn::core_service_daemon_client client;
-    client.connect_failed.connect([wait](auto&& error_code) {
+    auto connect_failed_connection = client.connect_failed.connect([wait](auto&& error_code) {
       std::cerr << "set-variables error:" << error_code << std::endl;
       wait->notify();
     });
-    client.connected.connect([&client, &json, wait] {
+    auto connected_connection = client.connected.connect([&client, &json, wait] {
       client.async_set_variables_with_completion_handler(
           json,
           [wait](auto&&) {
@@ -277,17 +277,17 @@ void show_settings_window_guidance() {
 
     krbn::console_user_server_client client;
 
-    client.connect_failed.connect([&wait](auto&& error_code) {
+    auto connect_failed_connection = client.connect_failed.connect([&wait](auto&& error_code) {
       std::cerr << "show-settings-window-guidance error:" << error_code << std::endl;
       wait->notify();
     });
 
-    client.connected.connect([&client] {
+    auto connected_connection = client.connected.connect([&client] {
       client.async_get_settings_window_guidance();
     });
 
-    client.received.connect([&wait](auto&& operation_type,
-                                    auto&& json) {
+    auto received_connection = client.received.connect([&wait](auto&& operation_type,
+                                                               auto&& json) {
       switch (operation_type) {
         case krbn::operation_type::settings_window_guidance: {
           std::cout << krbn::json_utility::dump(json.at("settings_window_guidance")) << std::endl;

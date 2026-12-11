@@ -1,5 +1,6 @@
 #pragma once
 
+#include "connect_with_signal_lifetime.hpp"
 #include "core_service_daemon_client.hpp"
 #include "settings.hpp"
 #include <atomic>
@@ -50,7 +51,7 @@ public:
 
     auto client = std::make_shared<krbn::core_service_daemon_client>();
 
-    client->connected.connect([this] {
+    krbn::connect_with_signal_lifetime(client->connected, [this] {
       if (auto client = std::atomic_load(&core_service_daemon_client_)) {
         client->async_observe_connected_devices();
       }
@@ -62,16 +63,16 @@ public:
           std::chrono::seconds(1));
     });
 
-    client->connect_failed.connect([this](auto&&) {
+    krbn::connect_with_signal_lifetime(client->connect_failed, [this](auto&&) {
       system_variables_timer_.stop();
     });
 
-    client->closed.connect([this] {
+    krbn::connect_with_signal_lifetime(client->closed, [this] {
       system_variables_timer_.stop();
     });
 
-    client->received.connect([this](auto&& operation_type,
-                                    auto&& json) {
+    krbn::connect_with_signal_lifetime(client->received, [this](auto&& operation_type,
+                                                                auto&& json) {
       try {
         switch (operation_type) {
           case krbn::operation_type::connected_devices: {

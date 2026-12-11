@@ -2,6 +2,7 @@
 
 #include "logger.hpp"
 #include "types.hpp"
+#include "xpc_submission_error.hpp"
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <pqrs/dispatcher.hpp>
@@ -23,10 +24,11 @@ public:
 
   console_user_server_peer(std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher,
                            std::weak_ptr<xpc::listener> weak_listener,
-                           xpc::peer_id peer_id)
+                           const xpc::peer_context& peer)
       : dispatcher_client(std::move(weak_dispatcher)),
         weak_listener_(weak_listener),
-        peer_id_(peer_id) {
+        peer_id_(peer.id),
+        session_(peer.session) {
     dispatcher_client_constructor_guard_.initialize();
   }
 
@@ -101,17 +103,21 @@ private:
     enqueue_to_dispatcher([weak_peer, json = std::move(json)] mutable {
       if (auto peer = weak_peer.lock()) {
         if (auto listener = peer->weak_listener_.lock()) {
-          listener->async_request(
-              xpc::listener::async_request_parameters{
+          const auto submission = listener->async_request_with_context(
+              xpc::listener::async_request_with_context_parameters{
                   .id = peer->peer_id_,
                   .data = std::make_shared<const std::vector<uint8_t>>(nlohmann::json::to_msgpack(json)),
-                  .completion = [](auto result) {
-                    if (!result) {
+                  .completion = [](auto result, auto context) {
+                    if (!result && !context.ended_session) {
                       logger::get_logger()->debug("console_user_server_peer request failed: {0}",
                                                   result.error().message());
                     }
                   },
-              });
+              },
+              peer->session_);
+          if (submission == xpc::submission_result::permanent_failure) {
+            logger::get_logger()->debug("console_user_server_peer request submission failed: {0}", xpc_submission_error(submission).message());
+          }
         }
       }
     });
@@ -119,5 +125,6 @@ private:
 
   std::weak_ptr<xpc::listener> weak_listener_;
   xpc::peer_id peer_id_;
+  xpc::session_id session_;
 };
 } // namespace krbn

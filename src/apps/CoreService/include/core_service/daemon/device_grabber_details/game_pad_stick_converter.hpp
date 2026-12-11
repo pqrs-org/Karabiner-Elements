@@ -1,11 +1,13 @@
 #pragma once
 
+#include "connect_with_signal_lifetime.hpp"
 #include "exprtk_utility.hpp"
 #include "logger.hpp"
 #include "types/device_id.hpp"
 #include <deque>
 #include <memory>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/signal.hpp>
 #include <unordered_map>
 #include <vector>
 
@@ -31,7 +33,7 @@ public:
   // Signals (invoked from the dispatcher thread)
   //
 
-  typedef nod::signal<void(pqrs::not_null_shared_ptr_t<const event_queue::entry>)> pointing_motion_arrived_t;
+  typedef pqrs::signal_slot::signal<void(pqrs::not_null_shared_ptr_t<const event_queue::entry>)> pointing_motion_arrived_t;
 
   pointing_motion_arrived_t pointing_motion_arrived;
 
@@ -74,7 +76,7 @@ public:
     // Signals (invoked from the dispatcher thread)
     //
 
-    nod::signal<void()> values_updated;
+    pqrs::signal_slot::signal<void()> values_updated;
 
     //
     // Methods
@@ -251,12 +253,12 @@ public:
         [&] {
           set_core_configuration(core_configuration);
 
-          xy_.values_updated.connect([this]() {
+          krbn::connect_with_signal_lifetime(xy_.values_updated, [this]() {
             auto interval = xy_.get_continued_movement_interval_milliseconds();
             update_continued_movement_timer(continued_movement_mode::xy, interval);
           });
 
-          wheels_.values_updated.connect([this]() {
+          krbn::connect_with_signal_lifetime(wheels_.values_updated, [this]() {
             auto interval = wheels_.get_continued_movement_interval_milliseconds();
             update_continued_movement_timer(continued_movement_mode::wheels, interval);
           });

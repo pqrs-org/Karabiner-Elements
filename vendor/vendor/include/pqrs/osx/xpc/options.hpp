@@ -21,13 +21,12 @@ struct common_options {
 
     // Maximum payload size in bytes for outgoing and incoming messages/replies.
     // Does not include XPC protocol metadata. Zero permits only empty payloads.
-    // nullopt disables this library's limit; system resource limits still apply.
-    std::optional<size_t> max_message_size{32 * 1024};
+    size_t max_message_size{32 * 1024};
 
-    // Reply deadline for each request, including the initial handshake.
+    // Request deadline measured from submission, including the initial handshake.
     // Expiration invalidates the peer and fails its pending requests.
     // Must be positive and no greater than one hour.
-    // Expiration is checked on the periodic transport tick.
+    // Expiration is checked before sending, on reply, and on the periodic transport tick.
     std::chrono::milliseconds request_timeout{15000};
 
     // Interval for checking request deadlines and scheduling connection retries.
@@ -36,7 +35,7 @@ struct common_options {
     std::chrono::milliseconds tick_interval{1000};
 
     // Per transport, bound the application payloads waiting for the XPC queue.
-    // Zero count rejects all submissions; zero bytes permits empty payloads.
+    // The count must be positive. A zero byte limit permits only empty payloads.
     // A submission too large to fit in an empty queue is rejected without
     // invalidating its peer. Congestion caused by pending submissions rejects
     // the new submission and invalidates the affected ready peer with
@@ -44,11 +43,31 @@ struct common_options {
     size_t max_pending_send_count{4096};
     size_t max_pending_send_bytes{64 * 1024 * 1024};
 
+    // Per peer, bound messages, requests, and successful replies awaiting or
+    // undergoing dispatcher delivery. Saturation invalidates the peer with
+    // errc::receive_queue_full. Must be positive.
+    size_t max_pending_receive_count{1024};
+
+    // Per client or listener, bound the same deliveries across all peers,
+    // including deliveries queued before a disconnect. Saturation closes only
+    // the peer whose delivery exceeds the limit with errc::receive_queue_full.
+    // Must be positive.
+    size_t max_total_pending_receive_count{4096};
+
+    // Per peer, bound outgoing application requests awaiting a reply.
+    // Overflow invalidates the peer with errc::too_many_requests.
+    // Must be positive. The internal handshake uses a separate slot.
+    size_t max_pending_request_count{128};
+
     [[nodiscard]] bool validate() const noexcept {
       return request_timeout.count() > 0 &&
              request_timeout <= std::chrono::hours{1} &&
              tick_interval.count() > 0 &&
-             tick_interval <= std::chrono::hours{1};
+             tick_interval <= std::chrono::hours{1} &&
+             max_pending_send_count > 0 &&
+             max_pending_receive_count > 0 &&
+             max_total_pending_receive_count > 0 &&
+             max_pending_request_count > 0;
     }
   };
 
