@@ -1,3 +1,4 @@
+#include "connect_with_signal_lifetime.hpp"
 #include "core_service_daemon_client.hpp"
 #include "dispatcher_utility.hpp"
 #include "environment_variable_utility.hpp"
@@ -19,20 +20,20 @@ public:
   components_manager() {
     client_ = std::make_unique<krbn::core_service_daemon_client>();
 
-    client_->connected.connect([this] {
+    krbn::connect_with_signal_lifetime(client_->connected, [this] {
       std::cerr << "core_service_daemon_client connected" << std::endl;
       client_->async_get_manipulator_environment();
     });
 
-    client_->connect_failed.connect([](auto&&) {
+    krbn::connect_with_signal_lifetime(client_->connect_failed, [](auto&&) {
       std::cerr << "core_service_daemon_client connect_failed" << std::endl;
     });
 
-    client_->closed.connect([] {
+    krbn::connect_with_signal_lifetime(client_->closed, [] {
       std::cerr << "core_service_daemon_client closed" << std::endl;
     });
 
-    client_->received.connect([](auto&& operation_type, auto&& json) {
+    krbn::connect_with_signal_lifetime(client_->received, [](auto&& operation_type, auto&& json) {
       if (operation_type == krbn::operation_type::manipulator_environment) {
         std::cout << krbn::json_utility::dump(json.at("manipulator_environment")) << std::endl;
       }

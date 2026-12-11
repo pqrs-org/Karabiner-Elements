@@ -1,3 +1,4 @@
+#include "connect_with_signal_lifetime.hpp"
 #include "console_user_server_client.hpp"
 #include "dispatcher_utility.hpp"
 #include "environment_variable_utility.hpp"
@@ -20,20 +21,20 @@ public:
   components_manager() {
     client_ = std::make_unique<krbn::console_user_server_client>();
 
-    client_->connected.connect([this] {
+    krbn::connect_with_signal_lifetime(client_->connected, [this] {
       std::cerr << "console_user_server_client connected" << std::endl;
       client_->async_get_frontmost_application_history();
     });
 
-    client_->connect_failed.connect([](auto&&) {
+    krbn::connect_with_signal_lifetime(client_->connect_failed, [](auto&&) {
       std::cerr << "console_user_server_client connect_failed" << std::endl;
     });
 
-    client_->closed.connect([] {
+    krbn::connect_with_signal_lifetime(client_->closed, [] {
       std::cerr << "console_user_server_client closed" << std::endl;
     });
 
-    client_->received.connect([](auto&& operation_type, auto&& json) {
+    krbn::connect_with_signal_lifetime(client_->received, [](auto&& operation_type, auto&& json) {
       if (operation_type == krbn::operation_type::frontmost_application_history) {
         std::cout << krbn::json_utility::dump(json.at("frontmost_application_history")) << std::endl;
       }
