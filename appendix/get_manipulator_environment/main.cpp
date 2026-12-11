@@ -1,4 +1,3 @@
-#include "connect_with_signal_lifetime.hpp"
 #include "core_service_daemon_client.hpp"
 #include "dispatcher_utility.hpp"
 #include "environment_variable_utility.hpp"
@@ -7,6 +6,7 @@
 #include "run_loop_thread_utility.hpp"
 #include "termination_signal_monitor.hpp"
 #include <iostream>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 #include <pqrs/thread_wait.hpp>
 #include <thread>
 
@@ -20,28 +20,29 @@ public:
   components_manager() {
     client_ = std::make_unique<krbn::core_service_daemon_client>();
 
-    krbn::connect_with_signal_lifetime(client_->connected, [this] {
+    client_connections_.add(client_->connected.connect([this] {
       std::cerr << "core_service_daemon_client connected" << std::endl;
       client_->async_get_manipulator_environment();
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client_->connect_failed, [](auto&&) {
+    client_connections_.add(client_->connect_failed.connect([](auto&&) {
       std::cerr << "core_service_daemon_client connect_failed" << std::endl;
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client_->closed, [] {
+    client_connections_.add(client_->closed.connect([] {
       std::cerr << "core_service_daemon_client closed" << std::endl;
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client_->received, [](auto&& operation_type, auto&& json) {
+    client_connections_.add(client_->received.connect([](auto&& operation_type, auto&& json) {
       if (operation_type == krbn::operation_type::manipulator_environment) {
         std::cout << krbn::json_utility::dump(json.at("manipulator_environment")) << std::endl;
       }
-    });
+    }));
   }
 
   ~components_manager() override {
     detach_from_dispatcher([this] {
+      client_connections_.reset();
       client_ = nullptr;
     });
   }
@@ -54,6 +55,7 @@ public:
 
 private:
   std::unique_ptr<krbn::core_service_daemon_client> client_;
+  pqrs::signal_slot::scoped_connections client_connections_;
 };
 } // namespace
 

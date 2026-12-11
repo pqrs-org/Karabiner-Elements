@@ -1,6 +1,5 @@
 #pragma once
 
-#include "connect_with_signal_lifetime.hpp"
 #include "core_service_daemon_client.hpp"
 #include "json_utility.hpp"
 #include "process_lifecycle_manager.hpp"
@@ -14,6 +13,7 @@
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 #include <pqrs/thread_wait.hpp>
 #include <stdexcept>
 
@@ -48,28 +48,28 @@ private:
           client_(std::make_shared<core_service_daemon_client>()) {
       dispatcher_client_constructor_guard_.initialize(
           [&] {
-            krbn::connect_with_signal_lifetime(client_->connected, [this] {
+            client_connections_.add(client_->connected.connect([this] {
               connected_ = true;
               schedule_process_pending_task(std::chrono::milliseconds(0));
-            });
+            }));
 
-            krbn::connect_with_signal_lifetime(client_->connect_failed, [this](auto&&) {
+            client_connections_.add(client_->connect_failed.connect([this](auto&&) {
               connected_ = false;
               request_failed_ = true;
 
               // If EOF was enqueued before the connection failure was reported,
               // process it now so that the command does not wait for a reconnect.
               schedule_process_pending_task(std::chrono::milliseconds(0));
-            });
+            }));
 
-            krbn::connect_with_signal_lifetime(client_->closed, [this] {
+            client_connections_.add(client_->closed.connect([this] {
               connected_ = false;
               request_failed_ = true;
 
               // If EOF was enqueued before the disconnection was reported, process
               // it now so that the command does not wait for a reconnect.
               schedule_process_pending_task(std::chrono::milliseconds(0));
-            });
+            }));
 
             runner_.set_components_manager(this);
           });
@@ -83,6 +83,7 @@ private:
         request_failed_ = false;
         connected_ = false;
         callback_lifetime_.reset();
+        client_connections_.reset();
         client_ = nullptr;
       });
     }
@@ -171,6 +172,7 @@ private:
 
     runner& runner_;
     std::shared_ptr<core_service_daemon_client> client_;
+    pqrs::signal_slot::scoped_connections client_connections_;
     std::optional<nlohmann::json> request_variables_;
     bool request_in_flight_{false};
     bool request_failed_{false};

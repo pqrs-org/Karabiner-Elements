@@ -1,8 +1,8 @@
 #include "../../../../src/apps/ConsoleUserServer/include/console_user_server/ui_bridge.hpp"
-#include "connect_with_signal_lifetime.hpp"
 #include "dispatcher_utility.hpp"
 #include <boost/ut.hpp>
 #include <future>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 #include <thread>
 #include <vector>
 
@@ -17,13 +17,13 @@ int main() {
     std::thread::id callback_thread;
     std::promise<void> completed;
     auto future = completed.get_future();
-    krbn::connect_with_signal_lifetime(bridge.resolved_ui_language_changed, [&](const auto& language) {
+    auto resolved_ui_language_changed_connection = bridge.resolved_ui_language_changed.connect([&](const auto& language) {
       callback_thread = std::this_thread::get_id();
       languages.push_back(language);
       // Reading the cache from a signal handler must not deadlock.
       expect(bridge.get_resolved_ui_language() == language);
     });
-    krbn::connect_with_signal_lifetime(bridge.profile_selection_requested, [&](auto) {
+    auto profile_selection_requested_connection = bridge.profile_selection_requested.connect([&](auto) {
       completed.set_value();
     });
 

@@ -1,10 +1,10 @@
 #include "../../share/json_helper.hpp"
-#include "connect_with_signal_lifetime.hpp"
 #include "manipulator/manipulators/mouse_motion_to_scroll/counter.hpp"
 #include <boost/ut.hpp>
 #include <iostream>
 #include <pqrs/gsl.hpp>
 #include <pqrs/osx/autorelease_pool.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 
 namespace mouse_motion_to_scroll = krbn::manipulator::manipulators::mouse_motion_to_scroll;
 
@@ -20,7 +20,7 @@ public:
                                                                           options) {
     result_ = nlohmann::json::array();
 
-    krbn::connect_with_signal_lifetime(counter_.scroll_event_arrived, [this](auto&& pointing_motion) {
+    scroll_connection_ = counter_.scroll_event_arrived.connect([this](auto&& pointing_motion) {
       auto t = time_source_->now() - pqrs::dispatcher::time_point(pqrs::dispatcher::duration(0));
       auto json = nlohmann::json::object({
           {"time", t.count() - first_ms_},
@@ -35,7 +35,9 @@ public:
   }
 
   ~counter_test() {
-    detach_from_dispatcher();
+    detach_from_dispatcher([this] {
+      scroll_connection_.reset();
+    });
   }
 
   [[nodiscard]] const nlohmann::json& get_result() const {
@@ -78,6 +80,7 @@ private:
   int first_ms_;
   int last_ms_{0};
   nlohmann::json result_;
+  pqrs::signal_slot::scoped_connection scroll_connection_;
 };
 
 void run_counter_test() {

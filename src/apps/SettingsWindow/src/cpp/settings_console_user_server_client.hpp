@@ -1,6 +1,5 @@
 #pragma once
 
-#include "connect_with_signal_lifetime.hpp"
 #include "console_user_server_client.hpp"
 #include "settings.hpp"
 #include <atomic>
@@ -8,6 +7,7 @@
 #include <memory>
 #include <mutex>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 
 class settings_console_user_server_client final : public pqrs::dispatcher::extra::dispatcher_client {
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
@@ -48,7 +48,7 @@ public:
 
     auto client = std::make_shared<krbn::console_user_server_client>();
 
-    krbn::connect_with_signal_lifetime(client->connected, [this] {
+    client_connections_.add(client->connected.connect([this] {
       set_connected(true);
 
       // Swift uses the settings_window_guidance response as its once-per-second update trigger
@@ -58,20 +58,20 @@ public:
             async_get_settings_window_guidance();
           },
           std::chrono::seconds(1));
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client->connect_failed, [this](auto&&) {
+    client_connections_.add(client->connect_failed.connect([this](auto&&) {
       settings_window_guidance_timer_.stop();
       set_connected(false);
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client->closed, [this] {
+    client_connections_.add(client->closed.connect([this] {
       settings_window_guidance_timer_.stop();
       set_connected(false);
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client->received, [this](auto&& operation_type,
-                                                                auto&& json) {
+    client_connections_.add(client->received.connect([this](auto&& operation_type,
+                                                            auto&& json) {
       if (operation_type != krbn::operation_type::settings_window_guidance) {
         return;
       }
@@ -82,13 +82,14 @@ public:
       } catch (const std::exception&) {
         krbn::logger::get_logger()->error("settings_console_user_server_client received data is corrupted");
       }
-    });
+    }));
 
     std::atomic_store(&console_user_server_client_,
                       client);
   }
 
   void stop() {
+    client_connections_.reset();
     settings_window_guidance_timer_.stop();
 
     std::atomic_store(&console_user_server_client_,
@@ -108,6 +109,7 @@ public:
 
 private:
   void cleanup() {
+    client_connections_.reset();
     settings_window_guidance_timer_.stop();
 
     auto client = std::atomic_load(&console_user_server_client_);
@@ -142,4 +144,5 @@ private:
 
   // Construct after potentially throwing members; destruction requires detach.
   pqrs::dispatcher::extra::timer settings_window_guidance_timer_{*this};
+  pqrs::signal_slot::scoped_connections client_connections_;
 };

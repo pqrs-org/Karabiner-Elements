@@ -1,6 +1,5 @@
 #pragma once
 
-#include "connect_with_signal_lifetime.hpp"
 #include "core_service_daemon_client.hpp"
 #include "process_lifecycle_manager.hpp"
 #include "termination_signal_monitor.hpp"
@@ -8,6 +7,7 @@
 #include <iostream>
 #include <memory>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 #include <pqrs/thread_wait.hpp>
 
 namespace krbn::cli::watch_multitouch_extension_variables {
@@ -22,24 +22,24 @@ public:
         client_(std::make_unique<core_service_daemon_client>()) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
-          krbn::connect_with_signal_lifetime(client_->connected, [this] {
+          client_connections_.add(client_->connected.connect([this] {
             timer_.start(
                 [this] {
                   client_->async_get_multitouch_extension_variables();
                 },
                 std::chrono::milliseconds(interval_));
-          });
+          }));
 
-          krbn::connect_with_signal_lifetime(client_->connect_failed, [this](auto&&) {
+          client_connections_.add(client_->connect_failed.connect([this](auto&&) {
             timer_.stop();
-          });
+          }));
 
-          krbn::connect_with_signal_lifetime(client_->closed, [this] {
+          client_connections_.add(client_->closed.connect([this] {
             timer_.stop();
-          });
+          }));
 
-          krbn::connect_with_signal_lifetime(client_->received, [this](auto&& operation_type,
-                                                                       auto&& json) {
+          client_connections_.add(client_->received.connect([this](auto&& operation_type,
+                                                                   auto&& json) {
             try {
               switch (operation_type) {
                 case operation_type::multitouch_extension_variables: {
@@ -58,13 +58,14 @@ public:
               std::cerr << "watch-multitouch-extension-variables error:" << std::endl
                         << e.what() << std::endl;
             }
-          });
+          }));
         });
   }
 
   ~components_manager() override {
     detach_from_dispatcher([this] {
       timer_.stop();
+      client_connections_.reset();
       client_ = nullptr;
     });
   }
@@ -77,6 +78,7 @@ private:
   int interval_;
   std::string output_json_string_;
   std::unique_ptr<core_service_daemon_client> client_;
+  pqrs::signal_slot::scoped_connections client_connections_;
 
   // Construct after potentially throwing members; destruction requires detach.
   pqrs::dispatcher::extra::timer timer_{*this};

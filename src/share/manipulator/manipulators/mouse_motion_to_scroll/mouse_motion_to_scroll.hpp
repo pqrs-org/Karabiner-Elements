@@ -2,12 +2,12 @@
 
 #include "../../types.hpp"
 #include "../base.hpp"
-#include "connect_with_signal_lifetime.hpp"
 #include "counter.hpp"
 #include "krbn_notification_center.hpp"
 #include <algorithm>
 #include <nlohmann/json.hpp>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 #include <unordered_map>
 
 namespace krbn::manipulator::manipulators::mouse_motion_to_scroll {
@@ -110,8 +110,9 @@ public:
         const auto device = context.device_id;
         auto& scroll = scrolls_[device];
         if (scroll.output_queue.expired()) {
+          scroll.motion_connection.reset();
           scroll.motion_counter = std::make_unique<counter>(weak_dispatcher_, parameters_, options_);
-          krbn::connect_with_signal_lifetime(scroll.motion_counter->scroll_event_arrived, [this, device](const auto& motion) {
+          scroll.motion_connection = scroll.motion_counter->scroll_event_arrived.connect([this, device](const auto& motion) {
             post_events(device, motion);
           });
         }
@@ -151,6 +152,7 @@ private:
     std::unique_ptr<counter> motion_counter;
     std::weak_ptr<event_queue::queue> output_queue;
     event_queue::state source_state{event_queue::state::original};
+    pqrs::signal_slot::scoped_connection motion_connection;
   };
 
   void post_events(device_id device, const pointing_motion& pointing_motion) {

@@ -1,5 +1,4 @@
 #include "multitouch_extension.hpp"
-#include "connect_with_signal_lifetime.hpp"
 #include "core_service_daemon_client.hpp"
 #include "dispatcher_utility.hpp"
 #include "environment_variable_utility.hpp"
@@ -8,6 +7,7 @@
 #include <atomic>
 #include <memory>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 
 namespace {
 std::atomic<krbn_core_service_connected_changed_callback> connected_changed_callback;
@@ -30,18 +30,18 @@ public:
         [&] {
           client_ = std::make_shared<krbn::core_service_daemon_client>();
 
-          krbn::connect_with_signal_lifetime(client_->connected, [this] {
+          client_connections_.add(client_->connected.connect([this] {
             client_->async_connect_multitouch_extension();
             notify_connected_changed(true);
-          });
+          }));
 
-          krbn::connect_with_signal_lifetime(client_->connect_failed, [](auto&&) {
+          client_connections_.add(client_->connect_failed.connect([](auto&&) {
             notify_connected_changed(false);
-          });
+          }));
 
-          krbn::connect_with_signal_lifetime(client_->closed, [] {
+          client_connections_.add(client_->closed.connect([] {
             notify_connected_changed(false);
-          });
+          }));
 
           std::atomic_store(&core_service_daemon_client,
                             client_);
@@ -55,6 +55,7 @@ public:
       std::atomic_store(&core_service_daemon_client,
                         std::shared_ptr<krbn::core_service_daemon_client>());
 
+      client_connections_.reset();
       if (client_) {
         client_->unregister_callbacks_and_detach();
       }
@@ -70,6 +71,7 @@ public:
 
 private:
   std::shared_ptr<krbn::core_service_daemon_client> client_;
+  pqrs::signal_slot::scoped_connections client_connections_;
 };
 
 std::shared_ptr<krbn::dispatcher_utility::scoped_dispatcher_manager> scoped_dispatcher_manager;

@@ -1,12 +1,12 @@
 #pragma once
 
-#include "connect_with_signal_lifetime.hpp"
 #include "exprtk_utility.hpp"
 #include "logger.hpp"
 #include "types/device_id.hpp"
 #include <deque>
 #include <memory>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 #include <pqrs/signal_slot/signal.hpp>
 #include <unordered_map>
 #include <vector>
@@ -253,20 +253,21 @@ public:
         [&] {
           set_core_configuration(core_configuration);
 
-          krbn::connect_with_signal_lifetime(xy_.values_updated, [this]() {
+          stick_connections_.add(xy_.values_updated.connect([this]() {
             auto interval = xy_.get_continued_movement_interval_milliseconds();
             update_continued_movement_timer(continued_movement_mode::xy, interval);
-          });
+          }));
 
-          krbn::connect_with_signal_lifetime(wheels_.values_updated, [this]() {
+          stick_connections_.add(wheels_.values_updated.connect([this]() {
             auto interval = wheels_.get_continued_movement_interval_milliseconds();
             update_continued_movement_timer(continued_movement_mode::wheels, interval);
-          });
+          }));
         });
   }
 
   ~game_pad_stick_converter() {
     detach_from_dispatcher([this] {
+      stick_connections_.reset();
       continued_movement_timer_.stop();
     });
   }
@@ -636,5 +637,6 @@ private:
 
   // Construct after potentially throwing members; destruction requires detach.
   pqrs::dispatcher::extra::timer continued_movement_timer_{*this};
+  pqrs::signal_slot::scoped_connections stick_connections_;
 };
 } // namespace krbn::core_service::daemon::device_grabber_details

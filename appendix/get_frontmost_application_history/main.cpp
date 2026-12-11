@@ -1,4 +1,3 @@
-#include "connect_with_signal_lifetime.hpp"
 #include "console_user_server_client.hpp"
 #include "dispatcher_utility.hpp"
 #include "environment_variable_utility.hpp"
@@ -7,6 +6,7 @@
 #include "run_loop_thread_utility.hpp"
 #include "termination_signal_monitor.hpp"
 #include <iostream>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 #include <pqrs/thread_wait.hpp>
 #include <thread>
 #include <unistd.h>
@@ -21,28 +21,29 @@ public:
   components_manager() {
     client_ = std::make_unique<krbn::console_user_server_client>();
 
-    krbn::connect_with_signal_lifetime(client_->connected, [this] {
+    client_connections_.add(client_->connected.connect([this] {
       std::cerr << "console_user_server_client connected" << std::endl;
       client_->async_get_frontmost_application_history();
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client_->connect_failed, [](auto&&) {
+    client_connections_.add(client_->connect_failed.connect([](auto&&) {
       std::cerr << "console_user_server_client connect_failed" << std::endl;
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client_->closed, [] {
+    client_connections_.add(client_->closed.connect([] {
       std::cerr << "console_user_server_client closed" << std::endl;
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client_->received, [](auto&& operation_type, auto&& json) {
+    client_connections_.add(client_->received.connect([](auto&& operation_type, auto&& json) {
       if (operation_type == krbn::operation_type::frontmost_application_history) {
         std::cout << krbn::json_utility::dump(json.at("frontmost_application_history")) << std::endl;
       }
-    });
+    }));
   }
 
   ~components_manager() override {
     detach_from_dispatcher([this] {
+      client_connections_.reset();
       client_ = nullptr;
     });
   }
@@ -55,6 +56,7 @@ public:
 
 private:
   std::unique_ptr<krbn::console_user_server_client> client_;
+  pqrs::signal_slot::scoped_connections client_connections_;
 };
 } // namespace
 

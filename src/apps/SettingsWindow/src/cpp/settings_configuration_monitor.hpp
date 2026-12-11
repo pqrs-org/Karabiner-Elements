@@ -1,6 +1,5 @@
 #pragma once
 
-#include "connect_with_signal_lifetime.hpp"
 #include "connected_devices.hpp"
 #include "json_utility.hpp"
 #include "monitor/configuration_monitor.hpp"
@@ -8,6 +7,7 @@
 #include "settings_configuration_store.hpp"
 #include <mutex>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 
 class settings_configuration_monitor final : public pqrs::dispatcher::extra::dispatcher_client {
   pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
@@ -54,13 +54,13 @@ public:
         geteuid(),
         krbn::core_configuration::error_handling::loose);
 
-    krbn::connect_with_signal_lifetime(monitor_->core_configuration_updated, [this](auto&& weak_core_configuration) {
+    monitor_connections_.add(monitor_->core_configuration_updated.connect([this](auto&& weak_core_configuration) {
       if (auto core_configuration = weak_core_configuration.lock()) {
         configuration_store_->update(std::move(core_configuration));
       }
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(monitor_->load_state_changed, [this](auto load_state) {
+    monitor_connections_.add(monitor_->load_state_changed.connect([this](auto load_state) {
       if (load_state != krbn::core_configuration::core_configuration::load_state::loaded) {
         configuration_store_->suspend_configuration();
       }
@@ -79,12 +79,13 @@ public:
           load_state_changed_callback_(krbn_core_configuration_load_state_other_error);
           break;
       }
-    });
+    }));
 
     monitor_->async_start();
   }
 
   void stop() {
+    monitor_connections_.reset();
     configuration_store_->stop();
     monitor_ = nullptr;
   }
@@ -110,4 +111,5 @@ private:
   pqrs::not_null_shared_ptr_t<settings_configuration_store> configuration_store_;
   const krbn_core_configuration_load_state_changed_t load_state_changed_callback_;
   std::once_flag unregister_callbacks_and_detach_once_;
+  pqrs::signal_slot::scoped_connections monitor_connections_;
 };

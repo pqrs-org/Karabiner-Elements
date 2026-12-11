@@ -1,11 +1,11 @@
 #pragma once
 
-#include "connect_with_signal_lifetime.hpp"
 #include "core_configuration/core_configuration.hpp"
 #include "hid_report_only_events/logitech/hidpp/button.hpp"
 #include "logitech_hidpp_session_controller.hpp"
 #include "manipulator/types/to_event_definition.hpp"
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/scoped_connection.hpp>
 #include <pqrs/signal_slot/signal.hpp>
 
 namespace krbn::core_service::daemon::device_grabber_details {
@@ -31,6 +31,7 @@ public:
 
   ~logitech_hidpp_button_manager() override {
     detach_from_dispatcher([this] {
+      session_controller_connection_.reset();
       session_controller_ = nullptr;
     });
   }
@@ -83,6 +84,7 @@ public:
     if (!device_is_seized) {
       if (session_controller_) {
         session_controller_->stop_without_writing();
+        session_controller_connection_.reset();
         session_controller_ = nullptr;
       }
 
@@ -110,6 +112,7 @@ public:
             std::move(values)));
       }
 
+      session_controller_connection_.reset();
       session_controller_ = nullptr;
     }
 
@@ -124,6 +127,7 @@ public:
 
     if (session_controller_) {
       session_controller_->abandon();
+      session_controller_connection_.reset();
       session_controller_ = nullptr;
 
       if (applied_configuration_) {
@@ -227,10 +231,9 @@ private:
                                                                               *device_,
                                                                               desired_control_ids,
                                                                               log_prefix_);
-    krbn::connect_with_signal_lifetime(session_controller_->divertable_control_ids_changed,
-                                       [this](const auto& control_ids) {
-                                         divertable_control_ids_changed(control_ids);
-                                       });
+    session_controller_connection_ = session_controller_->divertable_control_ids_changed.connect([this](const auto& control_ids) {
+      divertable_control_ids_changed(control_ids);
+    });
 
     session_controller_->start();
   }
@@ -244,5 +247,6 @@ private:
 
   // Construct after potentially throwing members; destruction requires detach.
   pqrs::dispatcher::extra::debounced_task update_task_{*this};
+  pqrs::signal_slot::scoped_connection session_controller_connection_;
 };
 } // namespace krbn::core_service::daemon::device_grabber_details

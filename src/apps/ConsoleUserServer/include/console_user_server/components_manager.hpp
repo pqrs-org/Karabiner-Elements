@@ -3,7 +3,6 @@
 // `krbn::console_user_server::components_manager` can be used safely in a multi-threaded environment.
 
 #include "application_launcher.hpp"
-#include "connect_with_signal_lifetime.hpp"
 #include "console_user_server/ui_bridge.hpp"
 #include "constants.hpp"
 #include "core_service_daemon_client.hpp"
@@ -23,6 +22,7 @@
 #include <pqrs/osx/session.hpp>
 #include <pqrs/osx/system_preferences_monitor.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 #include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
@@ -51,7 +51,7 @@ public:
         ui_bridge_(std::move(ui_bridge)) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
-          krbn::connect_with_signal_lifetime(configuration_monitor_->core_configuration_updated, [this](auto&& weak_core_configuration) {
+          configuration_monitor_connections_.add(configuration_monitor_->core_configuration_updated.connect([this](auto&& weak_core_configuration) {
             if (auto core_configuration = weak_core_configuration.lock()) {
               core_configuration_ = core_configuration;
 
@@ -63,9 +63,9 @@ public:
 
               publish_ui_state(core_configuration.get());
             }
-          });
+          }));
 
-          krbn::connect_with_signal_lifetime(configuration_monitor_->load_state_changed, [this](auto load_state) {
+          configuration_monitor_connections_.add(configuration_monitor_->load_state_changed.connect([this](auto load_state) {
             settings_window_guidance_manager_->async_update_console_user_server_karabiner_json_permission_error(
                 load_state == core_configuration::core_configuration::load_state::permission_error);
 
@@ -73,7 +73,7 @@ public:
               core_configuration_ = nullptr;
               publish_ui_state(nullptr);
             }
-          });
+          }));
 
           select_profile_connection_ = ui_bridge_->profile_selection_requested.connect([this](auto index) {
             if (core_configuration_) {
@@ -128,11 +128,12 @@ public:
 
 private:
   void start_receiver() {
+    receiver_connection_.reset();
     receiver_ = std::make_unique<receiver>(settings_window_guidance_manager_,
                                            software_function_handler_,
                                            weak_update_check_scheduler_);
 
-    krbn::connect_with_signal_lifetime(receiver_->listener_recovery_required, [this](const auto& request) {
+    receiver_connection_ = receiver_->listener_recovery_required.connect([this](const auto& request) {
       handle_listener_recovery_request(request);
     });
   }
@@ -170,6 +171,7 @@ private:
   void cleanup() {
     stop_core_service_daemon_client();
 
+    receiver_connection_.reset();
     receiver_ = nullptr;
     software_function_handler_ = nullptr;
     settings_window_guidance_manager_ = nullptr;
@@ -179,6 +181,7 @@ private:
     session_monitor_ = nullptr;
     select_profile_connection_.reset();
     resolved_ui_language_connection_.reset();
+    configuration_monitor_connections_.reset();
     configuration_monitor_ = nullptr;
     core_configuration_ = nullptr;
   }
@@ -268,23 +271,23 @@ private:
 
     core_service_daemon_client_ = std::make_shared<core_service_daemon_client>();
 
-    krbn::connect_with_signal_lifetime(core_service_daemon_client_->connected, [this] {
+    core_service_daemon_client_connections_.add(core_service_daemon_client_->connected.connect([this] {
       if (core_service_daemon_client_ &&
           on_console_.has_value()) {
         core_service_daemon_client_->async_console_user_id_changed(*on_console_);
       }
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(core_service_daemon_client_->connect_failed, [this](auto&&) {
+    core_service_daemon_client_connections_.add(core_service_daemon_client_->connect_failed.connect([this](auto&&) {
       stop_child_components();
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(core_service_daemon_client_->closed, [this] {
+    core_service_daemon_client_connections_.add(core_service_daemon_client_->closed.connect([this] {
       stop_child_components();
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(core_service_daemon_client_->received, [this](auto&& operation_type,
-                                                                                     auto&& json) {
+    core_service_daemon_client_connections_.add(core_service_daemon_client_->received.connect([this](auto&& operation_type,
+                                                                                                     auto&& json) {
       if (operation_type == krbn::operation_type::core_service_daemon_server_bound) {
         if (on_console_ == std::optional<bool>(true) &&
             json.at("uid").template get<uid_t>() == getuid() &&
@@ -308,12 +311,13 @@ private:
         receiver_->handle_core_service_daemon_message(operation_type,
                                                       json);
       }
-    });
+    }));
 
     core_service_daemon_client_->async_start();
   }
 
   void stop_core_service_daemon_client() {
+    core_service_daemon_client_connections_.reset();
     core_service_daemon_client_ = nullptr;
     stop_child_components();
   }
@@ -396,5 +400,8 @@ private:
   // Declare connections last so they are disconnected before the other members are destroyed.
   pqrs::signal_slot::scoped_connection select_profile_connection_;
   pqrs::signal_slot::scoped_connection resolved_ui_language_connection_;
+  pqrs::signal_slot::scoped_connections configuration_monitor_connections_;
+  pqrs::signal_slot::scoped_connection receiver_connection_;
+  pqrs::signal_slot::scoped_connections core_service_daemon_client_connections_;
 };
 } // namespace krbn::console_user_server

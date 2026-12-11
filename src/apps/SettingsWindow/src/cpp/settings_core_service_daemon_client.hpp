@@ -1,6 +1,5 @@
 #pragma once
 
-#include "connect_with_signal_lifetime.hpp"
 #include "core_service_daemon_client.hpp"
 #include "settings.hpp"
 #include <atomic>
@@ -9,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <pqrs/dispatcher.hpp>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 #include <utility>
 
 class settings_core_service_daemon_client final : public pqrs::dispatcher::extra::dispatcher_client {
@@ -51,7 +51,7 @@ public:
 
     auto client = std::make_shared<krbn::core_service_daemon_client>();
 
-    krbn::connect_with_signal_lifetime(client->connected, [this] {
+    client_connections_.add(client->connected.connect([this] {
       if (auto client = std::atomic_load(&core_service_daemon_client_)) {
         client->async_observe_connected_devices();
       }
@@ -61,18 +61,18 @@ public:
             async_get_system_variables();
           },
           std::chrono::seconds(1));
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client->connect_failed, [this](auto&&) {
+    client_connections_.add(client->connect_failed.connect([this](auto&&) {
       system_variables_timer_.stop();
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client->closed, [this] {
+    client_connections_.add(client->closed.connect([this] {
       system_variables_timer_.stop();
-    });
+    }));
 
-    krbn::connect_with_signal_lifetime(client->received, [this](auto&& operation_type,
-                                                                auto&& json) {
+    client_connections_.add(client->received.connect([this](auto&& operation_type,
+                                                            auto&& json) {
       try {
         switch (operation_type) {
           case krbn::operation_type::connected_devices: {
@@ -106,13 +106,14 @@ public:
       } catch (const std::exception&) {
         krbn::logger::get_logger()->error("settings_core_service_daemon_client received data is corrupted");
       }
-    });
+    }));
 
     std::atomic_store(&core_service_daemon_client_,
                       client);
   }
 
   void stop() {
+    client_connections_.reset();
     system_variables_timer_.stop();
 
     std::atomic_store(&core_service_daemon_client_,
@@ -127,6 +128,7 @@ public:
 
 private:
   void cleanup() {
+    client_connections_.reset();
     system_variables_timer_.stop();
 
     auto client = std::atomic_load(&core_service_daemon_client_);
@@ -152,4 +154,5 @@ private:
 
   // Construct after potentially throwing members; destruction requires detach.
   pqrs::dispatcher::extra::timer system_variables_timer_{*this};
+  pqrs::signal_slot::scoped_connections client_connections_;
 };

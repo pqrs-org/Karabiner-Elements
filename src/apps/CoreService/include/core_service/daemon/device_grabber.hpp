@@ -1,7 +1,6 @@
 #pragma once
 
 #include "caps_lock_led_override_manager.hpp"
-#include "connect_with_signal_lifetime.hpp"
 #include "console_user_server_peer.hpp"
 #include "constants.hpp"
 #include "core_service/daemon/core_service_daemon_state_manager.hpp"
@@ -41,6 +40,7 @@
 #include <pqrs/osx/iokit_hid_manager.hpp>
 #include <pqrs/osx/system_preferences.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>
+#include <pqrs/signal_slot/scoped_connections.hpp>
 #include <pqrs/signal_slot/signal.hpp>
 #include <pqrs/spdlog.hpp>
 #include <ranges>
@@ -74,19 +74,17 @@ public:
         [&] {
           notification_message_manager_ = std::make_shared<notification_message_manager>();
 
-          krbn::connect_with_signal_lifetime(notification_message_manager_->notification_message_changed,
-                                             [this](const auto& notification_message) {
-                                               notification_message_changed(notification_message);
-                                             });
+          device_grabber_connections_.add(notification_message_manager_->notification_message_changed.connect([this](const auto& notification_message) {
+            notification_message_changed(notification_message);
+          }));
 
           caps_lock_led_override_manager_ = std::make_shared<caps_lock_led_override_manager>();
 
-          krbn::connect_with_signal_lifetime(caps_lock_led_override_manager_->override_changed,
-                                             [this](auto&&) {
-                                               enqueue_to_dispatcher([this] {
-                                                 update_caps_lock_led();
-                                               });
-                                             });
+          device_grabber_connections_.add(caps_lock_led_override_manager_->override_changed.connect([this](auto&&) {
+            enqueue_to_dispatcher([this] {
+              update_caps_lock_led();
+            });
+          }));
 
           // Apply per-device key-code swaps through basic manipulators rather than
           // rewriting events when they are added to the queue. A basic manipulator
@@ -106,38 +104,38 @@ public:
           posted_event_queue_ = std::make_shared<event_queue::queue>();
 
           virtual_hid_devices_ = std::make_unique<virtual_hid_device_manager>(weak_core_service_daemon_state_manager);
-          krbn::connect_with_signal_lifetime(virtual_hid_devices_->connected, [this] {
+          device_grabber_connections_.add(virtual_hid_devices_->connected.connect([this] {
             update_virtual_hid_pointing();
             update_devices_disabled();
             async_grab_devices();
-          });
-          krbn::connect_with_signal_lifetime(virtual_hid_devices_->state_changed, [this] {
+          }));
+          device_grabber_connections_.add(virtual_hid_devices_->state_changed.connect([this] {
             async_post_virtual_hid_devices_state_changed_event();
             update_devices_disabled();
             async_grab_devices();
             finish_releasing_input_for_keyboard_recreation();
-          });
-          krbn::connect_with_signal_lifetime(virtual_hid_devices_->keyboard_unavailable, [this] {
+          }));
+          device_grabber_connections_.add(virtual_hid_devices_->keyboard_unavailable.connect([this] {
             if (post_event_to_virtual_devices_manipulator_) {
               post_event_to_virtual_devices_manipulator_->clear_virtual_hid_keyboard_pressed_keys();
             }
-          });
-          krbn::connect_with_signal_lifetime(virtual_hid_devices_->keyboard_type_changed, [this] {
+          }));
+          device_grabber_connections_.add(virtual_hid_devices_->keyboard_type_changed.connect([this] {
             if (event_tap_monitor_) {
               event_tap_monitor_->set_virtual_hid_keyboard_is_iso(virtual_hid_devices_->keyboard_is_iso());
             }
-          });
-          krbn::connect_with_signal_lifetime(virtual_hid_devices_->keyboard_recreation_requested, [this] {
+          }));
+          device_grabber_connections_.add(virtual_hid_devices_->keyboard_recreation_requested.connect([this] {
             wait_for_native_keyboard_release_ = false;
             keyboard_input_release_check_.debounce_after([this] {
               release_input_for_keyboard_recreation();
             },
                                                          std::chrono::milliseconds(0));
-          });
-          krbn::connect_with_signal_lifetime(virtual_hid_devices_->keyboard_recreation_started, [this] {
+          }));
+          device_grabber_connections_.add(virtual_hid_devices_->keyboard_recreation_started.connect([this] {
             post_event_to_virtual_devices_manipulator_->set_virtual_hid_keyboard_reports_enabled(false);
-          });
-          krbn::connect_with_signal_lifetime(virtual_hid_devices_->keyboard_recreation_finished, [this] {
+          }));
+          device_grabber_connections_.add(virtual_hid_devices_->keyboard_recreation_finished.connect([this] {
             post_event_to_virtual_devices_manipulator_->set_virtual_hid_keyboard_reports_enabled(true);
             physical_hid_stop_attempt_finished_.reset();
             keyboard_input_release_check_.cancel();
@@ -145,10 +143,10 @@ public:
               wait_for_native_keyboard_release_ = true;
               resume_remapping_after_keyboard_recreation();
             }
-          });
-          krbn::connect_with_signal_lifetime(virtual_hid_devices_->pointing_ready_changed, [this](bool ready) {
+          }));
+          device_grabber_connections_.add(virtual_hid_devices_->pointing_ready_changed.connect([this](bool ready) {
             post_event_to_virtual_devices_manipulator_->set_virtual_hid_pointing_reports_enabled(ready);
-          });
+          }));
 
           post_event_to_virtual_devices_manipulator_ =
               std::make_shared<manipulator::manipulators::post_event_to_virtual_devices::post_event_to_virtual_devices>(
@@ -232,6 +230,7 @@ public:
                   std::make_shared<device_grabber_details::entry>(device_id,
                                                                   *device_ptr,
                                                                   core_configuration_);
+              entry_connections_.erase(device_id);
               entries_.insert_or_assign(device_id,
                                         entry);
 
@@ -240,21 +239,22 @@ public:
               entry->set_temporarily_ignore(
                   temporarily_ignored_device_ids_.contains(device_id));
 
-              krbn::connect_with_signal_lifetime(entry->hid_values_arrived, [this](auto&& entry,
-                                                                                   auto&& event_queue_entries,
-                                                                                   bool seized) {
+              auto& entry_connections = entry_connections_.try_emplace(device_id).first->second;
+              entry_connections.add(entry->hid_values_arrived.connect([this](auto&& entry,
+                                                                             auto&& event_queue_entries,
+                                                                             bool seized) {
                 hid_values_arrived(entry,
                                    event_queue_entries,
                                    seized);
-              });
+              }));
 
               // Notify observers when properties or capabilities change after
               // the device's initial connected_devices notification.
-              krbn::connect_with_signal_lifetime(entry->connected_device_changed, [this] {
+              entry_connections.add(entry->connected_device_changed.connect([this] {
                 connected_devices_changed();
-              });
+              }));
 
-              krbn::connect_with_signal_lifetime(entry->get_hid_device_events_monitor()->started, [this, device_id](bool seized) {
+              entry_connections.add(entry->get_hid_device_events_monitor()->started.connect([this, device_id](bool seized) {
                 if (auto it = entries_.find(device_id);
                     it != entries_.end()) {
                   if (!remapping_paused_for_keyboard_recreation_ && seized) {
@@ -271,9 +271,9 @@ public:
 
                   update_virtual_hid_pointing();
                 }
-              });
+              }));
 
-              krbn::connect_with_signal_lifetime(entry->get_hid_device_events_monitor()->stopped, [this, device_id] {
+              entry_connections.add(entry->get_hid_device_events_monitor()->stopped.connect([this, device_id] {
                 if (auto it = entries_.find(device_id);
                     it != entries_.end()) {
                   logger::get_logger()->info("{0} hid device events monitor is stopped.",
@@ -285,14 +285,14 @@ public:
 
                   update_virtual_hid_pointing();
                 }
-              });
+              }));
 
-              krbn::connect_with_signal_lifetime(entry->get_hid_device_events_monitor()->error_occurred, [](auto&& message, auto&& kr) {
+              entry_connections.add(entry->get_hid_device_events_monitor()->error_occurred.connect([](auto&& message, auto&& kr) {
                 if (kr.not_permitted()) {
                   logger::get_logger()->warn("hid_device_events_monitor not_permitted error");
                   process_lifecycle_manager::async_request_termination();
                 }
-              });
+              }));
 
               // ----------------------------------------
 
@@ -318,6 +318,7 @@ public:
                 logger_unique_filter_.reset();
 
                 it->second->handle_device_terminated();
+                entry_connections_.erase(device_id);
                 entries_.erase(it);
                 connected_devices_changed();
               }
@@ -397,24 +398,25 @@ public:
       // So, we create event_tap_monitor here.
       setup_event_tap_monitor(false);
 
+      configuration_monitor_connections_.reset();
       configuration_monitor_ = std::make_unique<configuration_monitor>(user_core_configuration_file_path,
                                                                        expected_user_core_configuration_file_owner.value_or(uid_t(0)),
                                                                        krbn::core_configuration::error_handling::loose);
 
-      krbn::connect_with_signal_lifetime(configuration_monitor_->parse_error_message_changed, [this](auto&& parse_error_message) {
+      configuration_monitor_connections_.add(configuration_monitor_->parse_error_message_changed.connect([this](auto&& parse_error_message) {
         if (auto m = weak_core_service_daemon_state_manager_.lock()) {
           m->set_karabiner_json_parse_error_message(parse_error_message);
         }
-      });
+      }));
 
-      krbn::connect_with_signal_lifetime(configuration_monitor_->load_state_changed, [this](auto load_state) {
+      configuration_monitor_connections_.add(configuration_monitor_->load_state_changed.connect([this](auto load_state) {
         if (auto m = weak_core_service_daemon_state_manager_.lock()) {
           m->set_karabiner_json_permission_error(
               load_state == core_configuration::core_configuration::load_state::permission_error);
         }
-      });
+      }));
 
-      krbn::connect_with_signal_lifetime(configuration_monitor_->core_configuration_updated, [this](auto&& weak_core_configuration) {
+      configuration_monitor_connections_.add(configuration_monitor_->core_configuration_updated.connect([this](auto&& weak_core_configuration) {
         if (auto core_configuration = weak_core_configuration.lock()) {
           core_configuration_ = core_configuration;
 
@@ -494,7 +496,7 @@ public:
           async_grab_devices();
           async_post_system_preferences_properties_changed_event();
         }
-      });
+      }));
 
       configuration_monitor_->async_start();
 
@@ -652,6 +654,9 @@ private:
     hid_manager_ = nullptr;
 
     external_signal_connections_.clear();
+    entry_connections_.clear();
+    configuration_monitor_connections_.reset();
+    device_grabber_connections_.reset();
 
     post_event_to_virtual_devices_manipulator_ = nullptr;
 
@@ -669,6 +674,7 @@ private:
   }
 
   void stop() {
+    configuration_monitor_connections_.reset();
     configuration_monitor_ = nullptr;
 
     enqueue_to_dispatcher([this] {
@@ -1222,7 +1228,8 @@ private:
 
     event_tap_monitor_->set_virtual_hid_keyboard_is_iso(virtual_hid_devices_->keyboard_is_iso());
 
-    krbn::connect_with_signal_lifetime(event_tap_monitor_->pointing_device_event_arrived, [this](auto&& event_type, auto&& event) {
+    event_tap_connections_ = std::make_shared<pqrs::signal_slot::scoped_connections>();
+    event_tap_connections_->add(event_tap_monitor_->pointing_device_event_arrived.connect([this](auto&& event_type, auto&& event) {
       event_queue::entry entry({
           .device_id = device_id(0),
           .event_time_stamp = event_queue::event_time_stamp(pqrs::osx::chrono::mach_absolute_time_point()),
@@ -1234,19 +1241,19 @@ private:
       merged_input_event_queue_->push_back_entry(entry);
 
       krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
-    });
+    }));
 
     std::weak_ptr<bool> weak_lifetime(event_tap_monitor_lifetime_);
-    krbn::connect_with_signal_lifetime(event_tap_monitor_->keyboard_capture_interrupted, [this, weak_lifetime] {
+    event_tap_connections_->add(event_tap_monitor_->keyboard_capture_interrupted.connect([this, weak_lifetime] {
       if (weak_lifetime.lock()) {
         interrupt_cgeventtap_fallback_input();
       }
-    });
-    krbn::connect_with_signal_lifetime(event_tap_monitor_->keyboard_event_arrived, [this, weak_lifetime](auto&& event_type, auto&& event) {
+    }));
+    event_tap_connections_->add(event_tap_monitor_->keyboard_event_arrived.connect([this, weak_lifetime](auto&& event_type, auto&& event) {
       if (weak_lifetime.lock()) {
         event_tap_keyboard_event_arrived(event_type, event);
       }
-    });
+    }));
 
     event_tap_monitor_->async_start();
   }
@@ -1263,7 +1270,9 @@ private:
     // setup can continue without waiting for its run-loop thread. Keep it alive
     // through the completion until EventTap cleanup has finished on that thread.
     std::shared_ptr<event_tap_monitor> event_tap_monitor(std::move(event_tap_monitor_));
-    event_tap_monitor->async_stop([event_tap_monitor, completion] {
+    // Keep the subscriptions through the last keyboard events from the old tap.
+    event_tap_monitor->async_stop([event_tap_monitor, connections = std::move(event_tap_connections_), completion] {
+      connections->reset();
       // Keep event_tap_monitor alive until its run loop has stopped, then
       // continue a pending replacement if the owner is still alive.
       if (completion) {
@@ -1302,11 +1311,14 @@ private:
   // Keep them here to ensure that callbacks referencing this are disconnected
   // before device_grabber is destroyed.
   std::vector<pqrs::signal_slot::scoped_connection> external_signal_connections_;
+  pqrs::signal_slot::scoped_connections device_grabber_connections_;
 
   std::unique_ptr<configuration_monitor> configuration_monitor_;
+  pqrs::signal_slot::scoped_connections configuration_monitor_connections_;
   pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration_;
 
   std::unique_ptr<event_tap_monitor> event_tap_monitor_;
+  std::shared_ptr<pqrs::signal_slot::scoped_connections> event_tap_connections_;
   std::shared_ptr<bool> event_tap_monitor_lifetime_ = std::make_shared<bool>();
   std::optional<bool> pending_event_tap_monitor_configuration_;
   bool event_tap_monitor_stopping_ = false;
@@ -1317,6 +1329,7 @@ private:
   std::unique_ptr<pqrs::osx::iokit_hid_manager> hid_manager_;
   pqrs::signal_slot::scoped_connection hid_manager_subscription_;
   std::unordered_map<device_id, pqrs::not_null_shared_ptr_t<device_grabber_details::entry>> entries_;
+  std::unordered_map<device_id, pqrs::signal_slot::scoped_connections> entry_connections_;
   std::unordered_set<device_id> temporarily_ignored_device_ids_;
 
   std::unique_ptr<pqrs::osx::hitoolbox::secure_event_input_monitor> secure_event_input_monitor_;
