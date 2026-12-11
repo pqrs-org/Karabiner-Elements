@@ -13,8 +13,8 @@
 
 namespace krbn::core_service::daemon::device_grabber_details {
 //
-// game_pad_stick_converter takes value_arrived data as input and outputs poinitng motion.
-// Due to the following characteristics, it is not possible to directly convert HID values from a gamepad into poinitng motion without using a converter.
+// game_pad_stick_converter takes value_arrived data as input and outputs pointing motion.
+// Due to the following characteristics, it is not possible to directly convert HID values from a gamepad into pointing motion without using a converter.
 //
 // - The game pad's stick only sends events when the value changes.
 //   We want the pointer to move while the stick is completely tilted, even if the value does not change.
