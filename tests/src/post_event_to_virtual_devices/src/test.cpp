@@ -5,6 +5,19 @@
 #include "run_loop_thread_utility.hpp"
 #include <boost/ut.hpp>
 
+namespace {
+class dispatcher_test_task final : public pqrs::dispatcher::extra::dispatcher_client {
+public:
+  explicit dispatcher_test_task(std::weak_ptr<pqrs::dispatcher::dispatcher> dispatcher)
+      : dispatcher_client(std::move(dispatcher)) {
+  }
+
+  ~dispatcher_test_task() override {
+    detach_from_dispatcher();
+  }
+};
+} // namespace
+
 int main() {
   using namespace boost::ut;
   using namespace boost::ut::literals;
@@ -98,13 +111,13 @@ int main() {
     auto shared_dispatcher = dispatcher::extra::get_shared_dispatcher();
     auto previous_time_source = shared_dispatcher->lock_weak_time_source();
     shared_dispatcher->set_weak_time_source(time_source);
-    dispatcher::extra::dispatcher_client client(shared_dispatcher);
+    auto client = std::make_unique<dispatcher_test_task>(shared_dispatcher);
     const auto run_on_dispatcher = [&](std::function<void()> function) {
       auto wait = pqrs::make_thread_wait();
-      client.enqueue_to_dispatcher([function = std::move(function), wait] {
+      expect(client->enqueue_to_dispatcher([function = std::move(function), wait] {
         function();
         wait->notify();
-      });
+      })) << fatal;
       wait->wait_notice();
     };
     const auto advance = [&](int milliseconds) {
@@ -186,7 +199,7 @@ int main() {
       expect(has_scroll_from_allowed());
       rule->stop_action_timers_for_device(allowed);
     });
-    client.detach_from_dispatcher();
+    client.reset();
     shared_dispatcher->set_weak_time_source(previous_time_source);
   };
 

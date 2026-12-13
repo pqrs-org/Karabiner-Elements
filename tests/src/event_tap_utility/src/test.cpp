@@ -1,11 +1,60 @@
+#include "dispatcher_utility.hpp"
 #include "event_tap_utility.hpp"
 #include "keyboard_suppression.hpp"
+#include "monitor/event_tap_monitor.hpp"
 #include "pressed_keys_manager.hpp"
 #include <boost/ut.hpp>
+#include <future>
 
 int main() {
   using namespace boost::ut;
   using namespace boost::ut::literals;
+  using namespace std::chrono_literals;
+
+  "event tap delivers pending keyboard notifications before stop completes"_test = [] {
+    auto dispatcher_manager = krbn::dispatcher_utility::initialize_dispatchers();
+    auto completed = std::make_shared<std::promise<bool>>();
+    auto result = completed->get_future();
+    auto monitor = std::make_unique<krbn::event_tap_monitor>(
+        true,
+        std::make_shared<krbn::pressed_keys_manager>(),
+        std::make_shared<krbn::keyboard_suppression>());
+
+    auto delivered = std::make_shared<bool>(false);
+    auto connection = monitor->keyboard_capture_interrupted.connect([delivered] {
+      *delivered = true;
+    });
+    monitor->async_reset_keyboard_capture();
+    krbn::event_tap_monitor::async_stop(std::move(monitor), [completed, delivered] {
+      completed->set_value(*delivered);
+    });
+
+    if (expect(result.wait_for(5s) == std::future_status::ready)) {
+      expect(result.get());
+    }
+  };
+
+  "shutdown waits for event tap destruction after the dispatcher stops"_test = [] {
+    auto dispatcher_manager = krbn::dispatcher_utility::initialize_dispatchers();
+    auto dispatcher = pqrs::dispatcher::extra::get_shared_dispatcher();
+    auto destroyed = std::make_shared<std::promise<void>>();
+    auto result = destroyed->get_future();
+    auto pressed_keys = std::shared_ptr<krbn::pressed_keys_manager>(
+        new krbn::pressed_keys_manager,
+        [destroyed](auto* manager) {
+          delete manager;
+          destroyed->set_value();
+        });
+    auto monitor = std::make_unique<krbn::event_tap_monitor>(
+        false,
+        std::move(pressed_keys),
+        std::make_shared<krbn::keyboard_suppression>());
+
+    dispatcher->terminate();
+    krbn::event_tap_monitor::async_stop(std::move(monitor), {});
+    krbn::event_tap_monitor::wait_for_pending_stops();
+    expect(result.wait_for(0s) == std::future_status::ready);
+  };
 
   "a new event tap passes through repeats and releases from a native press"_test = [] {
     using krbn::event_tap_utility;

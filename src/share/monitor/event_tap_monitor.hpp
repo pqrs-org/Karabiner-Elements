@@ -1,8 +1,7 @@
 #pragma once
 
 // `krbn::event_tap_monitor` can be used safely in a multi-threaded environment.
-// The owner must call async_stop and wait for its completion before releasing
-// the last reference.
+// Transfer ownership to async_stop to stop the run loop before destruction.
 
 #include "event_tap_utility.hpp"
 #include "keyboard_fallback_loop_guard.hpp"
@@ -13,7 +12,9 @@
 #include <chrono>
 #include <cstdlib>
 #include <deque>
+#include <dispatch/dispatch.h>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <pqrs/cf/cf_ptr.hpp>
 #include <pqrs/cf/run_loop_thread.hpp>
@@ -22,6 +23,7 @@
 #include <pqrs/osx/cg_event_tap.hpp>
 #include <pqrs/osx/chrono.hpp>
 #include <pqrs/signal_slot/signal.hpp>
+#include <type_traits>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -55,11 +57,8 @@ public:
   }
 
   ~event_tap_monitor() {
-    // async_stop has already stopped the run loop before the owner releases
-    // the last reference, so terminate only has to join the stopped thread.
+    // async_stop joins the run-loop thread before releasing the monitor.
     detach_from_dispatcher();
-
-    cf_run_loop_thread_->terminate();
 
     // Releasing the EventTap resources without completing async_stop can race
     // with a callback on the run-loop thread. Treat this lifetime contract
@@ -86,33 +85,53 @@ public:
     });
   }
 
-  void async_stop(std::function<void()> completion) {
+  static void async_stop(std::unique_ptr<event_tap_monitor> monitor,
+                         std::function<void()> completion) {
+    struct stop_state final {
+      std::unique_ptr<event_tap_monitor> monitor;
+      std::function<void()> completion;
+    };
+
+    auto group = pending_stop_group();
+    auto state = new stop_state{std::move(monitor), std::move(completion)};
+    dispatch_group_enter(group);
+    auto stop = std::shared_ptr<stop_state>(state, [group](auto* state) {
+      delete state;
+      dispatch_group_leave(group);
+    });
+
     // Pass through new input while the run loop finishes any callback already
     // in progress. A keyboard event already intercepted must still be delivered.
-    stopping_.store(true);
-    pointing_device_event_arrived.unsafe_disconnect_all_slots();
+    stop->monitor->stopping_.store(true);
+    stop->monitor->pointing_device_event_arrived.unsafe_disconnect_all_slots();
 
-    // EventTap callbacks and this cleanup run serially on the same run loop.
-    // If a callback is in progress, this block runs after it returns. Performing
-    // the cleanup here prevents the EventTap and its source from being destroyed
-    // concurrently with a callback.
-    cf_run_loop_thread_->enqueue(^{
-      std::lock_guard<std::mutex> lock(event_tap_mutex_);
+    // Keep ownership on a separate queue until the run-loop thread exits,
+    // even if the dispatcher rejects or discards the completion.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+      auto tap = stop->monitor.get();
+      tap->cf_run_loop_thread_->enqueue(^{
+        // Remove the tap on its run loop after any in-progress callback.
+        std::lock_guard<std::mutex> lock(tap->event_tap_mutex_);
+        tap->event_tap_ = nullptr;
+      });
+      // terminate queues CFRunLoopStop after the cleanup block and joins.
+      tap->cf_run_loop_thread_->terminate();
+      tap->event_tap_cleanup_completed_ = true;
 
-      event_tap_ = nullptr;
-
-      event_tap_cleanup_completed_ = true;
-      CFRunLoopStop(cf_run_loop_thread_->get_run_loop());
-      logger::get_logger()->debug("event_tap_monitor run loop stop requested");
-
-      // Deliver completion on the shared dispatcher. The completion retains
-      // this instance until the run loop has stopped, and releasing it there
-      // keeps a potentially slow callback from blocking the dispatcher.
-      enqueue_to_dispatcher([this, completion] {
-        keyboard_event_arrived.unsafe_disconnect_all_slots();
-        completion();
+      // The run loop has already queued its last keyboard events. Deliver
+      // completion after those events, while their subscriptions are live.
+      tap->enqueue_to_dispatcher([stop] {
+        stop->monitor->keyboard_event_arrived.unsafe_disconnect_all_slots();
+        if (stop->completion) {
+          stop->completion();
+        }
       });
     });
+  }
+
+  // Call after stopping the dispatcher and releasing its queued work.
+  static void wait_for_pending_stops() {
+    dispatch_group_wait(pending_stop_group(), DISPATCH_TIME_FOREVER);
   }
 
   void async_start() {
@@ -120,6 +139,9 @@ public:
       {
         std::lock_guard<std::mutex> lock(event_tap_mutex_);
 
+        if (stopping_.load()) {
+          return;
+        }
         if (event_tap_) {
           logger::get_logger()->debug("event_tap_monitor start is skipped (already started)");
           return;
@@ -163,6 +185,9 @@ public:
       {
         std::lock_guard<std::mutex> lock(event_tap_mutex_);
 
+        if (stopping_.load()) {
+          return;
+        }
         event_tap_ = std::move(event_tap);
 
         if (event_tap_ &&
@@ -190,6 +215,14 @@ public:
   }
 
 private:
+  static dispatch_group_t _Nonnull pending_stop_group() {
+    static const std::unique_ptr<std::remove_pointer_t<dispatch_group_t>, void (*)(dispatch_group_t)> group(
+        dispatch_group_create(), [](dispatch_group_t group) {
+          dispatch_release(group);
+        });
+    return group.get();
+  }
+
   // Run on the tap's run loop so the interruption follows earlier keyboard
   // events and reaches the dispatcher before any newly captured events.
   void reset_keyboard_capture() {

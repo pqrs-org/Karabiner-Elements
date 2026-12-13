@@ -1266,19 +1266,14 @@ private:
       return;
     }
 
-    // Remove the monitor from device_grabber immediately so shutdown or a new
-    // setup can continue without waiting for its run-loop thread. Keep it alive
-    // through the completion until EventTap cleanup has finished on that thread.
-    std::shared_ptr<event_tap_monitor> event_tap_monitor(std::move(event_tap_monitor_));
     // Keep the subscriptions through the last keyboard events from the old tap.
-    event_tap_monitor->async_stop([event_tap_monitor, connections = std::move(event_tap_connections_), completion] {
-      connections->reset();
-      // Keep event_tap_monitor alive until its run loop has stopped, then
-      // continue a pending replacement if the owner is still alive.
-      if (completion) {
-        completion();
-      }
-    });
+    event_tap_monitor::async_stop(std::move(event_tap_monitor_),
+                                  [connections = std::move(event_tap_connections_), completion = std::move(completion)] {
+                                    connections->reset();
+                                    if (completion) {
+                                      completion();
+                                    }
+                                  });
   }
 
   // Some input paths (for example around secure event input transitions or CGEventTap fallback re-entry)
