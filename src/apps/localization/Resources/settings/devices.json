@@ -149,6 +149,18 @@
         ,"ru": "Назначение кнопок Logitech HID++"
         ,"zh-Hans": "Logitech HID++ 按钮分配"
     },
+    "settings.devices.logitech_hidpp_enable": {
+        "en": "Enable Logitech HID++ button management"
+        ,"ja": "Logitech HID++ ボタン管理を有効にする"
+        ,"ru": "Включить управление кнопками Logitech HID++"
+        ,"zh-Hans": "启用 Logitech HID++ 按钮管理"
+    },
+    "settings.devices.logitech_hidpp_hint": {
+        "en": "Keep this disabled if you use Logi Options+ to manage this device"
+        ,"ja": "Logi Options+でこのデバイスを管理する場合は無効のままにしてください"
+        ,"ru": "Оставьте этот параметр выключенным, если вы используете Logi Options+ для управления этим устройством"
+        ,"zh-Hans": "如果您使用 Logi Options+ 管理此设备，请保持此项关闭"
+    },
     "settings.devices.modify_events": {
         "en": "Modify events"
         ,"ja": "イベントを変更"

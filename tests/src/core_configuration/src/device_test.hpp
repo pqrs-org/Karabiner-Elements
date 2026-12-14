@@ -454,13 +454,50 @@ void run_device_test() {
     // Empty settings are accepted and omitted from the normalized JSON.
     for (const auto& logitech_hidpp : {
              nlohmann::json::object(),
+             nlohmann::json({{"enabled", false}}),
              nlohmann::json({{"buttons", nlohmann::json::array()}}),
+             nlohmann::json({{"enabled", false}, {"buttons", nlohmann::json::array()}}),
          }) {
       device d(nlohmann::json({{"logitech_hidpp", logitech_hidpp}}),
                error_handling::strict);
       expect(d.get_logitech_hidpp().has_value());
+      expect(!d.get_logitech_hidpp()->get_enabled());
       expect(d.get_logitech_hidpp()->get_buttons().empty());
       expect(!d.to_json().contains("logitech_hidpp"));
+    }
+
+    // Opt-in enabled without buttons is preserved in JSON for discovery.
+    {
+      nlohmann::json json({
+          {"logitech_hidpp", {{"enabled", true}}},
+      });
+      device d(json, error_handling::strict);
+      expect(d.get_logitech_hidpp().has_value());
+      expect(d.get_logitech_hidpp()->get_enabled());
+      expect(d.get_logitech_hidpp()->get_buttons().empty());
+      expect(d.to_json().at("logitech_hidpp") == nlohmann::json({{"enabled", true}}));
+    }
+
+    // Disabled with preserved buttons keeps enabled: false and buttons.
+    {
+      nlohmann::json json({
+          {"logitech_hidpp",
+           {
+               {"enabled", false},
+               {"buttons",
+                {
+                    {
+                        {"control_id", 82},
+                        {"enabled", true},
+                        {"to", {{{"key_code", "a"}}}},
+                    },
+                }},
+           }},
+      });
+      device d(json, error_handling::strict);
+      expect(d.get_logitech_hidpp().has_value());
+      expect(!d.get_logitech_hidpp()->get_enabled());
+      expect(d.to_json().at("logitech_hidpp") == json.at("logitech_hidpp"));
     }
 
     // Unknown keys are ignored semantically and preserved for forward compatibility.
@@ -506,9 +543,11 @@ void run_device_test() {
       });
       device d(json, error_handling::strict);
       expect(d.get_logitech_hidpp().has_value());
+      expect(d.get_logitech_hidpp()->get_enabled());
       expect(d.get_logitech_hidpp()->get_enabled_control_ids() == std::vector<uint16_t>({82}));
       expect(d.get_logitech_hidpp()->is_enabled(82));
       expect(!d.get_logitech_hidpp()->is_enabled(196));
+      json["logitech_hidpp"]["enabled"] = true;
       std::ranges::reverse(json["logitech_hidpp"]["buttons"]);
       expect(json == d.to_json()) << UT_SHOW_LINE;
 
@@ -561,6 +600,7 @@ void run_device_test() {
       device d(json, error_handling::strict);
       expect(d.get_logitech_hidpp()->is_enabled(196));
       expect(d.to_json().at("logitech_hidpp") == nlohmann::json({
+                                                     {"enabled", true},
                                                      {"buttons",
                                                       {
                                                           {
