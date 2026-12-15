@@ -80,6 +80,33 @@ std::vector<uint8_t> deft_descriptor() {
   // clang-format on
 }
 
+std::vector<uint8_t> xt4dr_descriptor() {
+  // Complete USB report descriptor from an M-XT4DR receiver (056e:018e).
+  // Report 1 has eight one-bit fields, Usage Maximum 5 and zero bits of padding.
+  // clang-format off
+  return {
+      0x05, 0x01, 0x09, 0x02, 0xa1, 0x01, 0x09, 0x01, 0xa1, 0x00, 0x85, 0x01,
+      0x05, 0x09, 0x19, 0x01, 0x29, 0x05, 0x15, 0x00, 0x25, 0x01, 0x95, 0x08,
+      0x75, 0x01, 0x81, 0x02, 0x95, 0x01, 0x75, 0x00, 0x81, 0x01, 0x05, 0x01,
+      0x09, 0x30, 0x09, 0x31, 0x16, 0x00, 0x80, 0x26, 0xff, 0x7f, 0x75, 0x10,
+      0x95, 0x02, 0x81, 0x06, 0xc0, 0xa1, 0x00, 0x05, 0x01, 0x09, 0x38, 0x15,
+      0x81, 0x25, 0x7f, 0x75, 0x08, 0x95, 0x01, 0x81, 0x06, 0xc0, 0xa1, 0x00,
+      0x05, 0x0c, 0x0a, 0x38, 0x02, 0x95, 0x01, 0x75, 0x08, 0x15, 0x81, 0x25,
+      0x7f, 0x81, 0x06, 0xc0, 0xc0, 0x06, 0x01, 0xff, 0x09, 0x00, 0xa1, 0x01,
+      0x85, 0x02, 0x09, 0x00, 0x15, 0x00, 0x26, 0xff, 0x00, 0x75, 0x08, 0x95,
+      0x07, 0x81, 0x02, 0xc0, 0x05, 0x0c, 0x09, 0x01, 0xa1, 0x01, 0x85, 0x05,
+      0x15, 0x00, 0x26, 0x3c, 0x02, 0x19, 0x00, 0x2a, 0x3c, 0x02, 0x75, 0x10,
+      0x95, 0x01, 0x81, 0x00, 0xc0, 0x05, 0x01, 0x09, 0x80, 0xa1, 0x01, 0x85,
+      0x03, 0x19, 0x81, 0x29, 0x83, 0x15, 0x00, 0x25, 0x01, 0x95, 0x03, 0x75,
+      0x01, 0x81, 0x02, 0x95, 0x01, 0x75, 0x05, 0x81, 0x01, 0xc0, 0x06, 0xbc,
+      0xff, 0x09, 0x88, 0xa1, 0x01, 0x85, 0x04, 0x95, 0x01, 0x75, 0x08, 0x15,
+      0x00, 0x26, 0xff, 0x00, 0x19, 0x00, 0x2a, 0xff, 0x00, 0x81, 0x00, 0xc0,
+      0x06, 0x02, 0xff, 0x09, 0x02, 0xa1, 0x01, 0x85, 0x06, 0x09, 0x02, 0x15,
+      0x00, 0x26, 0xff, 0x00, 0x75, 0x08, 0x95, 0x07, 0xb1, 0x02, 0xc0,
+  };
+  // clang-format on
+}
+
 krbn::device_identifiers make_identifiers(
     uint16_t vendor_id,
     uint16_t product_id,
@@ -126,6 +153,7 @@ void run_elecom_trackball_test() {
              pqrs::hid::product_id::value_t(0x010c),
              pqrs::hid::product_id::value_t(0x010d),
              pqrs::hid::product_id::value_t(0x011c),
+             pqrs::hid::product_id::value_t(0x018e),
              pqrs::hid::product_id::value_t(0x01aa),
              pqrs::hid::product_id::value_t(0x01ab),
              pqrs::hid::product_id::value_t(0x01ac),
@@ -160,6 +188,56 @@ void run_elecom_trackball_test() {
     expect(configuration->buttons_bit_offset == 13_u);
     expect(configuration->button_count == 3_u);
     expect(configuration->first_button == 6_u);
+  };
+
+  "recover only M-XT4DR button 6 from report 1"_test = [] {
+    auto handler = elecom_trackball::make_report_handler(
+        make_identifiers(0x056e, 0x018e),
+        xt4dr_descriptor());
+    expect(handler != nullptr) << fatal;
+
+    // Press and release captured with Karabiner-EventViewer, Mouse Assistant disabled.
+    const std::vector<uint8_t> down{0x01, 0x20, 0, 0, 0, 0, 0, 0};
+    const std::vector<uint8_t> up{0x01, 0x00, 0, 0, 0, 0, 0, 0};
+    expect(handler->should_accept_report(1, down));
+    expect(!handler->should_accept_report(2, down));
+    expect(!handler->should_accept_report(1, std::vector<uint8_t>{0x01}));
+    auto pressed = handler->handle(1, down, time_stamp);
+    expect(pressed == std::vector<pqrs::osx::iokit_hid_value>{button_value(6, true)});
+    expect(handler->handle(1, down, time_stamp).empty());
+    // Horizontal wheel deltas while holding button 6 must not retrigger it.
+    for (uint8_t tilt : {0xff, 0x01}) {
+      auto tilted = down;
+      tilted.back() = tilt;
+      expect(handler->handle(1, tilted, time_stamp).empty());
+    }
+    auto released = handler->handle(1, up, time_stamp);
+    expect(released == std::vector<pqrs::osx::iokit_hid_value>{button_value(6, false)});
+
+    // Changes to buttons 1-5, the two unused bits, motion and scroll are ignored.
+    expect(handler->handle(1, std::vector<uint8_t>{0x01, 0xdf, 1, 2, 3, 4, 5, 6}, time_stamp).empty());
+    pressed = handler->handle(1, std::vector<uint8_t>{0x01, 0x30, 0, 0, 0, 0, 0, 0}, time_stamp);
+    expect(pressed == std::vector<pqrs::osx::iokit_hid_value>{button_value(6, true)});
+    released = handler->handle(1, up, time_stamp);
+    expect(released == std::vector<pqrs::osx::iokit_hid_value>{button_value(6, false)});
+  };
+
+  "restrict M-XT4DR recovery to the known descriptor layout"_test = [] {
+    const auto ids = make_identifiers(0x056e, 0x018e);
+    expect(!elecom_trackball::find_configuration(ids, huge_plus_descriptor()));
+    expect(!elecom_trackball::find_configuration(make_identifiers(0x056e, 0x01aa), xt4dr_descriptor()));
+    expect(!elecom_trackball::find_configuration(make_identifiers(0x046d, 0x018e), xt4dr_descriptor()));
+    expect(!elecom_trackball::find_configuration(make_identifiers(0x056e, 0x018e, false), xt4dr_descriptor()));
+
+    auto descriptor = xt4dr_descriptor();
+    descriptor[17] = 6; // A future revision declares the sixth usage.
+    expect(!elecom_trackball::find_configuration(ids, descriptor));
+    descriptor = xt4dr_descriptor();
+    descriptor[11] = 7; // Different report ID.
+    expect(!elecom_trackball::find_configuration(ids, descriptor));
+    descriptor = xt4dr_descriptor();
+    descriptor[31] = 1; // Nonzero padding width.
+    expect(!elecom_trackball::find_configuration(ids, descriptor));
   };
 
   "accept HUGE PLUS product family"_test = [] {
