@@ -158,6 +158,10 @@ public:
     return device_events_monitor_->async_stop(std::move(completion));
   }
 
+  void async_reevaluate_stop() {
+    device_events_monitor_->async_reevaluate_stop();
+  }
+
   [[nodiscard]] bool seized() const {
     return device_events_monitor_->seized();
   }

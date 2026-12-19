@@ -19,11 +19,12 @@ namespace krbn::core_service::daemon::device_grabber_details {
 // Routes HID++ controls of a seized device by using logitech::hidpp::session.
 //
 // Thread responsibilities:
-// - The shared run loop thread handles the IOKit device lifecycle and writes HID++ requests.
-//   It also handles input from all devices, so read-only discovery queries use
+// - The dedicated HID++ run loop writes HID++ requests for all devices.
+//   Read-only discovery queries use
 //   IOHIDDeviceSetReportWithCallback and a short timeout instead of blocking the thread.
 //   Requests which change the reporting of controls (divert and restore) are written synchronously, so that a
-//   restore is written after a preceding divert and before a later IOHIDDeviceClose.
+//   restore is written after a preceding divert; the owner waits for queued
+//   restore writes before requesting a later IOHIDDeviceClose.
 //   Requests are written only while controls are activated and restored, never per button press.
 // - The shared dispatcher thread receives input reports from hid_device_events_monitor and updates the HID++
 //   protocol state. It never waits for a HID++ reply.

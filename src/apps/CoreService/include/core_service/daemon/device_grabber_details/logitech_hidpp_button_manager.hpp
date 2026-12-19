@@ -4,9 +4,11 @@
 #include "hid_report_only_events/logitech/hidpp/button.hpp"
 #include "logitech_hidpp_session_controller.hpp"
 #include "manipulator/types/to_event_definition.hpp"
+#include "shared_logitech_hidpp_run_loop_thread.hpp"
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>
 #include <pqrs/signal_slot/signal.hpp>
+#include <pqrs/thread_wait.hpp>
 
 namespace krbn::core_service::daemon::device_grabber_details {
 class logitech_hidpp_button_manager final : public pqrs::dispatcher::dispatcher_client {
@@ -19,11 +21,10 @@ public:
 
   logitech_hidpp_button_manager(const logitech_hidpp_button_manager&) = delete;
 
-  logitech_hidpp_button_manager(pqrs::not_null_shared_ptr_t<pqrs::cf::run_loop_thread> run_loop_thread,
-                                IOHIDDeviceRef device,
+  logitech_hidpp_button_manager(IOHIDDeviceRef device,
                                 const std::string& log_prefix)
       : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
-        run_loop_thread_(run_loop_thread),
+        run_loop_lease_(shared_logitech_hidpp_run_loop_thread::instance().acquire()),
         device_(device),
         log_prefix_(log_prefix) {
     dispatcher_client_constructor_guard_.initialize([] {});
@@ -111,6 +112,12 @@ public:
         hid_values_generated(std::make_shared<std::vector<pqrs::osx::iokit_hid_value>>(
             std::move(values)));
       }
+
+      // The input monitor closes on a different run loop. Finish restore
+      // writes here before the caller requests that close or a reopen.
+      auto drained = pqrs::make_thread_wait();
+      run_loop_lease_.thread()->enqueue(^{ drained->notify(); });
+      drained->wait_notice();
 
       session_controller_connection_.reset();
       session_controller_ = nullptr;
@@ -227,7 +234,7 @@ private:
     applied_configuration_ = desired;
     applied_control_ids_ = desired_control_ids;
 
-    session_controller_ = std::make_shared<logitech_hidpp_session_controller>(run_loop_thread_,
+    session_controller_ = std::make_shared<logitech_hidpp_session_controller>(run_loop_lease_.thread(),
                                                                               *device_,
                                                                               desired_control_ids,
                                                                               log_prefix_);
@@ -238,7 +245,7 @@ private:
     session_controller_->start();
   }
 
-  pqrs::not_null_shared_ptr_t<pqrs::cf::run_loop_thread> run_loop_thread_;
+  shared_logitech_hidpp_run_loop_thread::lease run_loop_lease_;
   pqrs::cf::cf_ptr<IOHIDDeviceRef> device_;
   std::string log_prefix_;
   std::optional<core_configuration::details::logitech_hidpp> applied_configuration_;

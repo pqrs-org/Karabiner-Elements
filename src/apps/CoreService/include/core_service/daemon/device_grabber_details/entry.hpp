@@ -11,7 +11,6 @@
 #include "iokit_utility.hpp"
 #include "logitech_hidpp_button_manager.hpp"
 #include "pressed_keys_manager.hpp"
-#include "run_loop_thread_utility.hpp"
 #include "types.hpp"
 #include <ApplicationServices/ApplicationServices.h>
 #include <algorithm>
@@ -245,6 +244,7 @@ public:
       pointing_motion_connection_.reset();
       logitech_hidpp_connections_.reset();
       // Restore the control before hid_device_events_monitor_ closes the device.
+      stop_logitech_hidpp_button();
       logitech_hidpp_button_manager_ = nullptr;
       hid_device_events_monitor_ = nullptr;
       game_pad_stick_converter_ = nullptr;
@@ -401,18 +401,25 @@ public:
     }
   }
 
-  void async_stop_hid_device_events_monitor(bool wait_for_input_release = false) {
+  hid_device_events_monitor::submission_status async_stop_hid_device_events_monitor(
+      bool wait_for_input_release = false,
+      hid_device_events_monitor::completion_handler completion = {}) {
     // Release a held button while the device is still seized,
     // and restore the control before hid_device_events_monitor_ closes the device.
     stop_logitech_hidpp_button();
 
     if (wait_for_input_release) {
-      hid_device_events_monitor_->async_stop([pressed_keys = pressed_keys_manager_] {
+      return hid_device_events_monitor_->async_stop([pressed_keys = pressed_keys_manager_] {
         return pressed_keys->empty();
-      });
+      },
+                                                    std::move(completion));
     } else {
-      hid_device_events_monitor_->async_stop();
+      return hid_device_events_monitor_->async_stop({}, std::move(completion));
     }
+  }
+
+  void async_reevaluate_stop_hid_device_events_monitor() {
+    hid_device_events_monitor_->async_reevaluate_stop();
   }
 
   [[nodiscard]] bool seized() const {
@@ -501,7 +508,6 @@ private:
     }
 
     logitech_hidpp_button_manager_ = std::make_shared<logitech_hidpp_button_manager>(
-        pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
         device,
         fmt::format("{0} logitech_hidpp_button:", device_name_));
 

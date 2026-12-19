@@ -1,3 +1,4 @@
+#include "core_service/daemon/device_grabber_details/shared_logitech_hidpp_run_loop_thread.hpp"
 #include "core_service/main/agent.hpp"
 #include "core_service/main/daemon.hpp"
 #include "dispatcher_utility.hpp"
@@ -30,6 +31,8 @@ int main(int argc, const char* argv[]) {
 
     // LaunchDaemons run as root and LaunchAgents run as the user.
     if (geteuid() == 0) {
+      krbn::core_service::daemon::device_grabber_details::shared_logitech_hidpp_run_loop_thread::scoped_manager hidpp_run_loop(
+          pqrs::cf::run_loop_thread::failure_policy::exit);
       krbn::shared_event_tap_run_loop_thread::scoped_manager event_tap_run_loop(
           pqrs::cf::run_loop_thread::failure_policy::exit);
       result = krbn::core_service::main::daemon();

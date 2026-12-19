@@ -29,6 +29,7 @@
 #include "virtual_hid_device_manager.hpp"
 #include <array>
 #include <atomic>
+#include <cstdlib>
 #include <dlfcn.h>
 #include <fstream>
 #include <nlohmann/json.hpp>
@@ -54,6 +55,10 @@
 namespace krbn::core_service::daemon {
 class device_grabber final : public pqrs::dispatcher::dispatcher_client {
   pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+
+  struct physical_hid_stop_attempt final {
+    std::size_t remaining;
+  };
 
 public:
   // Signals (invoked from the shared dispatcher thread)
@@ -138,7 +143,7 @@ public:
           }));
           device_grabber_connections_.add(virtual_hid_devices_->keyboard_recreation_finished.connect([this] {
             post_event_to_virtual_devices_manipulator_->set_virtual_hid_keyboard_reports_enabled(true);
-            physical_hid_stop_attempt_finished_.reset();
+            physical_hid_stop_attempt_.reset();
             keyboard_input_release_check_.cancel();
             if (remapping_paused_for_keyboard_recreation_) {
               wait_for_native_keyboard_release_ = true;
@@ -859,7 +864,8 @@ private:
   }
 
   // This method is executed in the shared dispatcher thread.
-  void grab_device(device_grabber_details::entry& entry) const {
+  void grab_device(device_grabber_details::entry& entry,
+                   hid_device_events_monitor::completion_handler stop_completion = {}) const {
     if (remapping_paused_for_keyboard_recreation_ &&
         !entry.get_device_properties()->get_device_identifiers().get_is_virtual_device()) {
       entry.set_wait_for_native_input_before_seize(true);
@@ -876,11 +882,16 @@ private:
       case grabbable_state::state::end_:
         // Keep a device seized for its pending releases only while we can
         // still deliver its input to the virtual devices.
-        entry.async_stop_hid_device_events_monitor(
+        const auto completion_required = static_cast<bool>(stop_completion);
+        const auto submission = entry.async_stop_hid_device_events_monitor(
             remapping_paused_for_keyboard_recreation_ &&
-            virtual_hid_devices_->get_state().get_virtual_hid_keyboard_ready() &&
-            (!needs_prepare_virtual_hid_pointing_device() ||
-             virtual_hid_devices_->get_state().get_virtual_hid_pointing_ready()));
+                virtual_hid_devices_->get_state().get_virtual_hid_keyboard_ready() &&
+                (!needs_prepare_virtual_hid_pointing_device() ||
+                 virtual_hid_devices_->get_state().get_virtual_hid_pointing_ready()),
+            std::move(stop_completion));
+        if (completion_required && submission != hid_device_events_monitor::submission_status::accepted) {
+          std::abort();
+        }
         break;
     }
   }
@@ -1017,30 +1028,46 @@ private:
   }
 
   void try_releasing_physical_hid_for_keyboard_recreation() {
-    physical_hid_stop_attempt_finished_ = std::make_shared<std::atomic<bool>>(false);
-    for (auto&& entry : entries_ | std::views::values) {
-      grab_device(*entry);
+    std::size_t pending_stops = 0;
+    for (const auto& entry : entries_ | std::views::values) {
+      if (!entry->get_device_properties()->get_device_identifiers().get_is_virtual_device()) {
+        ++pending_stops;
+      }
     }
 
-    // Check the result after all close attempts and any open already in flight.
-    auto finished = physical_hid_stop_attempt_finished_;
-    pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread()->enqueue(^{
-      finished->store(true);
-    });
+    physical_hid_stop_attempt_ = std::make_shared<physical_hid_stop_attempt>(pending_stops);
+    auto attempt = physical_hid_stop_attempt_;
+    for (auto&& entry : entries_ | std::views::values) {
+      if (entry->get_device_properties()->get_device_identifiers().get_is_virtual_device()) {
+        grab_device(*entry);
+      } else {
+        grab_device(*entry, [attempt](const auto&) {
+          --attempt->remaining;
+        });
+      }
+    }
   }
 
   void finish_releasing_input_for_keyboard_recreation() {
-    if (!physical_hid_stop_attempt_finished_ || !virtual_hid_devices_->prepare_keyboard_recreation()) {
+    if (!physical_hid_stop_attempt_ || !virtual_hid_devices_->prepare_keyboard_recreation()) {
       return;
     }
 
-    const auto attempt_finished = physical_hid_stop_attempt_finished_->load();
+    const auto attempt_finished = physical_hid_stop_attempt_->remaining == 0;
     const auto device_still_seized = std::ranges::any_of(entries_ | std::views::values, [](const auto& entry) {
       return entry->seized();
     });
     if (!attempt_finished || device_still_seized) {
       if (attempt_finished) {
         try_releasing_physical_hid_for_keyboard_recreation();
+      } else {
+        // A close guarded by pending input has no completion until its guard
+        // becomes true. Recheck it as keyboard state changes.
+        for (const auto& entry : entries_ | std::views::values) {
+          if (!entry->get_device_properties()->get_device_identifiers().get_is_virtual_device()) {
+            entry->async_reevaluate_stop_hid_device_events_monitor();
+          }
+        }
       }
       keyboard_input_release_check_.debounce_after([this] {
         finish_releasing_input_for_keyboard_recreation();
@@ -1055,13 +1082,13 @@ private:
 
     // The HID run loop can have queued device-ungrabbed callbacks that still
     // need to reach the manipulator pipeline.
-    enqueue_to_dispatcher([this, attempt = physical_hid_stop_attempt_finished_] {
+    enqueue_to_dispatcher([this, attempt = physical_hid_stop_attempt_] {
       finish_keyboard_recreation_input_cleanup(attempt);
     });
   }
 
-  void finish_keyboard_recreation_input_cleanup(const std::shared_ptr<std::atomic<bool>>& attempt) {
-    if (physical_hid_stop_attempt_finished_ != attempt || !virtual_hid_devices_->prepare_keyboard_recreation()) {
+  void finish_keyboard_recreation_input_cleanup(const std::shared_ptr<physical_hid_stop_attempt>& attempt) {
+    if (physical_hid_stop_attempt_ != attempt || !virtual_hid_devices_->prepare_keyboard_recreation()) {
       return;
     }
 
@@ -1076,7 +1103,7 @@ private:
       return;
     }
 
-    physical_hid_stop_attempt_finished_.reset();
+    physical_hid_stop_attempt_.reset();
     virtual_hid_devices_->keyboard_input_released();
   }
 
@@ -1276,7 +1303,7 @@ private:
   std::optional<bool> last_caps_lock_state_;
   bool remapping_paused_for_keyboard_recreation_ = false;
   bool wait_for_native_keyboard_release_ = false;
-  std::shared_ptr<std::atomic<bool>> physical_hid_stop_attempt_finished_;
+  std::shared_ptr<physical_hid_stop_attempt> physical_hid_stop_attempt_;
   std::unique_ptr<pqrs::osx::iokit_hid_manager> hid_manager_;
   std::unordered_map<device_id, pqrs::not_null_shared_ptr_t<device_grabber_details::entry>> entries_;
   std::unordered_map<device_id, pqrs::signal_slot::scoped_connections> entry_connections_;
