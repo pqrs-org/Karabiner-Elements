@@ -8,7 +8,7 @@
 
 namespace mouse_motion_to_scroll = krbn::manipulator::manipulators::mouse_motion_to_scroll;
 
-class counter_test final : pqrs::dispatcher::extra::dispatcher_client {
+class counter_test final : pqrs::dispatcher::dispatcher_client {
 public:
   counter_test(pqrs::not_null_shared_ptr_t<pqrs::dispatcher::pseudo_time_source> time_source,
                std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher,

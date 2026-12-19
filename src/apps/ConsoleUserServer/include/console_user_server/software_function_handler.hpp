@@ -14,11 +14,11 @@
 #include <regex>
 
 namespace krbn::console_user_server {
-class software_function_handler final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class software_function_handler final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
-  software_function_handler() {
+  software_function_handler() : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()) {
     dispatcher_client_constructor_guard_.initialize();
   }
 

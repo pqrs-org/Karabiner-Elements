@@ -52,8 +52,8 @@
 #include <unordered_set>
 
 namespace krbn::core_service::daemon {
-class device_grabber final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class device_grabber final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   // Signals (invoked from the shared dispatcher thread)
@@ -66,7 +66,8 @@ public:
 
   device_grabber(std::weak_ptr<console_user_server_peer> weak_console_user_server_peer,
                  std::weak_ptr<core_service_daemon_state_manager> weak_core_service_daemon_state_manager)
-      : weak_console_user_server_peer_(weak_console_user_server_peer),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        weak_console_user_server_peer_(weak_console_user_server_peer),
         weak_core_service_daemon_state_manager_(weak_core_service_daemon_state_manager),
         core_configuration_(std::make_shared<core_configuration::core_configuration>()),
         logger_unique_filter_(logger::get_logger()) {
@@ -213,11 +214,6 @@ public:
                   pqrs::hid::usage::consumer::programmable_buttons),
           };
 
-          hid_manager_ = std::make_unique<pqrs::osx::iokit_hid_manager>(weak_dispatcher_,
-                                                                        pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
-                                                                        matching_dictionaries,
-                                                                        std::chrono::milliseconds(1000));
-
           auto on_device_matched = [this](auto&& registry_entry_id, auto&& device_ptr) {
             if (device_ptr) {
               auto device_id = make_device_id(registry_entry_id);
@@ -347,11 +343,14 @@ public:
             logger_unique_filter_.reset();
           };
 
-          hid_manager_subscription_ = hid_manager_->connect({
+          hid_manager_ = pqrs::osx::iokit_hid_manager::make(weak_dispatcher_, matching_dictionaries, {
               .device_matched = std::move(on_device_matched),
               .device_terminated = std::move(on_device_terminated),
               .error_occurred = std::move(on_error_occurred),
-          });
+          }, std::chrono::milliseconds(1000));
+          if (!hid_manager_) {
+            logger::get_logger()->error("Failed to create IOKit HID manager");
+          }
 
           //
           // secure_event_input_monitor_
@@ -474,7 +473,9 @@ public:
           if (hid_manager_) {
             hid_manager_->async_set_device_matched_delay(
                 profile.get_parameters()->get_delay_milliseconds_before_open_device());
-            hid_manager_->async_start();
+            if (!hid_manager_->async_start()) {
+              logger::get_logger()->error("Failed to start HID manager");
+            }
           }
 
           device_key_code_manipulator_manager_->update(profile);
@@ -650,7 +651,6 @@ public:
 
 private:
   void cleanup() {
-    hid_manager_subscription_.reset();
     hid_manager_ = nullptr;
 
     external_signal_connections_.clear();
@@ -1322,7 +1322,6 @@ private:
   bool wait_for_native_keyboard_release_ = false;
   std::shared_ptr<std::atomic<bool>> physical_hid_stop_attempt_finished_;
   std::unique_ptr<pqrs::osx::iokit_hid_manager> hid_manager_;
-  pqrs::signal_slot::scoped_connection hid_manager_subscription_;
   std::unordered_map<device_id, pqrs::not_null_shared_ptr_t<device_grabber_details::entry>> entries_;
   std::unordered_map<device_id, pqrs::signal_slot::scoped_connections> entry_connections_;
   std::unordered_set<device_id> temporarily_ignored_device_ids_;

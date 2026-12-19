@@ -13,31 +13,36 @@
 namespace {
 auto global_wait = pqrs::make_thread_wait();
 
-class components_manager final : public pqrs::dispatcher::extra::dispatcher_client {
+class components_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+
 public:
   components_manager(const components_manager&) = delete;
 
-  components_manager() {
-    client_ = std::make_unique<krbn::core_service_daemon_client>();
+  components_manager()
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()) {
+    dispatcher_client_constructor_guard_.initialize([&] {
+      client_ = std::make_unique<krbn::core_service_daemon_client>();
 
-    client_connections_.add(client_->connected.connect([this] {
-      std::cerr << "core_service_daemon_client connected" << std::endl;
-      client_->async_get_manipulator_environment();
-    }));
+      client_connections_.add(client_->connected.connect([this] {
+        std::cerr << "core_service_daemon_client connected" << std::endl;
+        client_->async_get_manipulator_environment();
+      }));
 
-    client_connections_.add(client_->connect_failed.connect([](auto&&) {
-      std::cerr << "core_service_daemon_client connect_failed" << std::endl;
-    }));
+      client_connections_.add(client_->connect_failed.connect([](auto&&) {
+        std::cerr << "core_service_daemon_client connect_failed" << std::endl;
+      }));
 
-    client_connections_.add(client_->closed.connect([] {
-      std::cerr << "core_service_daemon_client closed" << std::endl;
-    }));
+      client_connections_.add(client_->closed.connect([] {
+        std::cerr << "core_service_daemon_client closed" << std::endl;
+      }));
 
-    client_connections_.add(client_->received.connect([](auto&& operation_type, auto&& json) {
-      if (operation_type == krbn::operation_type::manipulator_environment) {
-        std::cout << krbn::json_utility::dump(json.at("manipulator_environment")) << std::endl;
-      }
-    }));
+      client_connections_.add(client_->received.connect([](auto&& operation_type, auto&& json) {
+        if (operation_type == krbn::operation_type::manipulator_environment) {
+          std::cout << krbn::json_utility::dump(json.at("manipulator_environment")) << std::endl;
+        }
+      }));
+    });
   }
 
   ~components_manager() override {

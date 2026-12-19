@@ -25,8 +25,8 @@ namespace krbn::core_service::daemon::device_grabber_details {
 //   It is also known that Hall Effect Joysticks repeat minute value changes in the neutral position.
 //   We should ignore these values.
 //
-class game_pad_stick_converter final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class game_pad_stick_converter final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   //
@@ -68,8 +68,8 @@ public:
     double value_{0.0}; // -1.0 ... 1.0
   };
 
-  class stick final : public pqrs::dispatcher::extra::dispatcher_client {
-    pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+  class stick final : public pqrs::dispatcher::dispatcher_client {
+    pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
   public:
     //
@@ -82,7 +82,7 @@ public:
     // Methods
     //
 
-    stick() {
+    stick() : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()) {
       dispatcher_client_constructor_guard_.initialize();
     }
 
@@ -243,7 +243,8 @@ public:
 
   game_pad_stick_converter(pqrs::not_null_shared_ptr_t<device_properties> device_properties,
                            pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration)
-      : device_properties_(device_properties),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        device_properties_(device_properties),
         core_configuration_(core_configuration),
         x_formula_(exprtk_utility::compile("")),
         y_formula_(exprtk_utility::compile("")),

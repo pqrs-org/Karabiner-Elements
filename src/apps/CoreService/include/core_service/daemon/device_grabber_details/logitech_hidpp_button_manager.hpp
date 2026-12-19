@@ -9,8 +9,8 @@
 #include <pqrs/signal_slot/signal.hpp>
 
 namespace krbn::core_service::daemon::device_grabber_details {
-class logitech_hidpp_button_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class logitech_hidpp_button_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   pqrs::signal_slot::signal<void(const std::vector<uint16_t>&)> divertable_control_ids_changed;

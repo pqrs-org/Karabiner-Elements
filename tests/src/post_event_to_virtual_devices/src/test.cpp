@@ -6,7 +6,7 @@
 #include <boost/ut.hpp>
 
 namespace {
-class dispatcher_test_task final : public pqrs::dispatcher::extra::dispatcher_client {
+class dispatcher_test_task final : public pqrs::dispatcher::dispatcher_client {
 public:
   explicit dispatcher_test_task(std::weak_ptr<pqrs::dispatcher::dispatcher> dispatcher)
       : dispatcher_client(std::move(dispatcher)) {
@@ -22,12 +22,14 @@ int main() {
   using namespace boost::ut;
   using namespace boost::ut::literals;
 
+  auto time_source = std::make_shared<pqrs::dispatcher::pseudo_time_source>();
+  auto pseudo_dispatcher = std::make_shared<pqrs::dispatcher::dispatcher>(time_source);
   auto scoped_dispatcher_manager = krbn::dispatcher_utility::initialize_dispatchers();
   auto scoped_run_loop_thread_manager = krbn::run_loop_thread_utility::initialize_scoped_run_loop_thread_manager(
       pqrs::cf::run_loop_thread::failure_policy::abort);
 
-  "actual examples"_test = [] {
-    auto helper = std::make_unique<krbn::unit_testing::manipulator_helper>();
+  "actual examples"_test = [time_source, pseudo_dispatcher] {
+    auto helper = std::make_unique<krbn::unit_testing::manipulator_helper>(time_source, pseudo_dispatcher);
 
     helper->run_tests("json/test_cases",
                       krbn::unit_testing::manipulator_helper::result_type::virtual_device_reports);
@@ -102,16 +104,13 @@ int main() {
     expect(events[1].get_time_stamp() < delayed);
   };
 
-  "scroll conditions are evaluated for the device that started scrolling"_test = [] {
+  "scroll conditions are evaluated for the device that started scrolling"_test = [time_source, pseudo_dispatcher] {
     using namespace krbn;
     using namespace krbn::event_queue;
     namespace dispatcher = pqrs::dispatcher;
 
-    auto time_source = std::make_shared<dispatcher::pseudo_time_source>();
-    auto shared_dispatcher = dispatcher::extra::get_shared_dispatcher();
-    auto previous_time_source = shared_dispatcher->lock_weak_time_source();
-    shared_dispatcher->set_weak_time_source(time_source);
-    auto client = std::make_unique<dispatcher_test_task>(shared_dispatcher);
+    time_source->set_now(dispatcher::time_point(std::chrono::milliseconds(0)));
+    auto client = std::make_unique<dispatcher_test_task>(pseudo_dispatcher);
     const auto run_on_dispatcher = [&](std::function<void()> function) {
       auto wait = pqrs::make_thread_wait();
       expect(client->enqueue_to_dispatcher([function = std::move(function), wait] {
@@ -133,7 +132,8 @@ int main() {
       "from": { "modifiers": { "mandatory": ["left_shift"] } },
       "options": { "momentum_scroll_enabled": false }
     })"),
-                                                                   parameters);
+                                                                   parameters,
+                                                                   pseudo_dispatcher);
     rule->push_back_condition(manipulator::condition_factory::make_condition(nlohmann::json::parse(R"({
       "type": "device_if",
       "identifiers": [{ "vendor_id": 1 }]
@@ -200,7 +200,6 @@ int main() {
       rule->stop_action_timers_for_device(allowed);
     });
     client.reset();
-    shared_dispatcher->set_weak_time_source(previous_time_source);
   };
 
   "secure input releases CGEventTap output across pipeline stages"_test = [] {
@@ -475,5 +474,6 @@ int main() {
     }
   };
 
+  pseudo_dispatcher->terminate();
   return 0;
 }

@@ -15,13 +15,15 @@
 #include <vector>
 
 namespace krbn::manipulator::manipulators::basic {
-class basic final : public base, public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class basic final : public base, public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   basic(const nlohmann::json& json,
-        pqrs::not_null_shared_ptr_t<const core_configuration::details::complex_modifications_parameters> parameters)
-      : parameters_(parameters) {
+        pqrs::not_null_shared_ptr_t<const core_configuration::details::complex_modifications_parameters> parameters,
+        std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher)
+      : dispatcher_client(weak_dispatcher),
+        parameters_(parameters) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
           pqrs::json::requires_object(json, "json");
@@ -99,7 +101,7 @@ public:
 
             } else if (key == "to_if_held_down") {
               try {
-                to_if_held_down_ = std::make_shared<to_if_held_down>(value);
+                to_if_held_down_ = std::make_shared<to_if_held_down>(value, weak_dispatcher);
               } catch (const pqrs::json::unmarshal_error& e) {
                 throw pqrs::json::unmarshal_error(fmt::format("`{0}` error: {1}", key, e.what()));
               }
@@ -113,7 +115,7 @@ public:
 
             } else if (key == "to_delayed_action") {
               try {
-                to_delayed_action_ = std::make_shared<to_delayed_action>(value);
+                to_delayed_action_ = std::make_shared<to_delayed_action>(value, weak_dispatcher);
               } catch (const pqrs::json::unmarshal_error& e) {
                 throw pqrs::json::unmarshal_error(fmt::format("`{0}` error: {1}", key, e.what()));
               }
@@ -131,14 +133,24 @@ public:
         });
   }
 
+  basic(const nlohmann::json& json,
+        pqrs::not_null_shared_ptr_t<const core_configuration::details::complex_modifications_parameters> parameters)
+      : basic(json, std::move(parameters), pqrs::dispatcher::extra::get_shared_dispatcher()) {}
+
   // For simple_modifications
   basic(const from_event_definition& from,
-        const to_event_definitions& to)
-      : parameters_(std::make_shared<core_configuration::details::complex_modifications_parameters>()),
+        const to_event_definitions& to,
+        std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher)
+      : dispatcher_client(weak_dispatcher),
+        parameters_(std::make_shared<core_configuration::details::complex_modifications_parameters>()),
         from_(from),
         to_(to) {
     dispatcher_client_constructor_guard_.initialize();
   }
+
+  basic(const from_event_definition& from,
+        const to_event_definitions& to)
+      : basic(from, to, pqrs::dispatcher::extra::get_shared_dispatcher()) {}
 
   ~basic() override {
     detach_from_dispatcher();

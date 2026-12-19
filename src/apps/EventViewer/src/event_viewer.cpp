@@ -40,13 +40,14 @@ std::atomic<uint64_t> hid_input_report_capture_device_id{0};
 std::shared_ptr<krbn::core_service_daemon_client> core_service_daemon_client;
 std::shared_ptr<krbn::console_user_server_client> console_user_server_client;
 
-class hid_value_monitor final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class hid_value_monitor final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   hid_value_monitor(const hid_value_monitor&) = delete;
 
-  hid_value_monitor() {
+  hid_value_monitor()
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
           std::vector<pqrs::cf::cf_ptr<CFDictionaryRef>> matching_dictionaries{
@@ -80,11 +81,6 @@ public:
                   pqrs::hid::usage_page::consumer,
                   pqrs::hid::usage::consumer::programmable_buttons),
           };
-
-          hid_manager_ = std::make_unique<pqrs::osx::iokit_hid_manager>(
-              pqrs::dispatcher::extra::get_shared_dispatcher(),
-              pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
-              matching_dictionaries);
 
           auto on_device_matched = [this](auto&& registry_entry_id, auto&& device_ptr) {
             if (!device_ptr) {
@@ -169,13 +165,16 @@ public:
             krbn::logger::get_logger()->error("{0}: {1}", message, kern_return.to_string());
           };
 
-          hid_manager_subscription_ = hid_manager_->connect({
+          hid_manager_ = pqrs::osx::iokit_hid_manager::make(pqrs::dispatcher::extra::get_shared_dispatcher(), matching_dictionaries, {
               .device_matched = std::move(on_device_matched),
               .device_terminated = std::move(on_device_terminated),
               .error_occurred = std::move(on_error_occurred),
           });
-
-          hid_manager_->async_start();
+          if (hid_manager_) {
+            (void)hid_manager_->async_start();
+          } else {
+            krbn::logger::get_logger()->error("Failed to create IOKit HID manager");
+          }
         },
         [this] {
           cleanup();
@@ -232,7 +231,6 @@ public:
 
 private:
   void cleanup() {
-    hid_manager_subscription_.reset();
     hid_manager_ = nullptr;
     hid_device_monitor_connections_.clear();
     hid_device_events_monitors_.clear();
@@ -371,7 +369,6 @@ private:
   }
 
   std::unique_ptr<pqrs::osx::iokit_hid_manager> hid_manager_;
-  pqrs::signal_slot::scoped_connection hid_manager_subscription_;
   std::unordered_map<krbn::device_id,
                      pqrs::not_null_shared_ptr_t<krbn::hid_device_events_monitor>>
       hid_device_events_monitors_;
@@ -389,13 +386,14 @@ private:
 
 std::shared_ptr<hid_value_monitor> global_hid_value_monitor;
 
-class components_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class components_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   components_manager(const components_manager&) = delete;
 
-  components_manager() {
+  components_manager()
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
           //

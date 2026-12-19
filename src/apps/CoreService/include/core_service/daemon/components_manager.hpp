@@ -13,14 +13,15 @@
 #include <pqrs/signal_slot/scoped_connections.hpp>
 
 namespace krbn::core_service::daemon {
-class components_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class components_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   components_manager(const components_manager&) = delete;
 
   components_manager(std::weak_ptr<core_service_daemon_state_manager> weak_core_service_daemon_state_manager)
-      : weak_core_service_daemon_state_manager_(weak_core_service_daemon_state_manager) {
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        weak_core_service_daemon_state_manager_(weak_core_service_daemon_state_manager) {
     dispatcher_client_constructor_guard_.initialize();
   }
 

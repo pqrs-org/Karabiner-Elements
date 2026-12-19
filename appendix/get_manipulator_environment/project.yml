@@ -14,7 +14,6 @@ targets:
       OTHER_SWIFT_FLAGS: '-warnings-as-errors'
       SWIFT_OBJC_BRIDGING_HEADER: Bridging-Header.h
       SYSTEM_HEADER_SEARCH_PATHS:
-        - ../../vendor/Karabiner-DriverKit-VirtualHIDDevice/include
         - ../../vendor/vendor/include
       DEAD_CODE_STRIPPING: 'YES'
     type: tool

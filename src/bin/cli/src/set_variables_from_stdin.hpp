@@ -18,14 +18,15 @@
 #include <stdexcept>
 
 namespace krbn::cli::set_variables_from_stdin {
-class runner final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class runner final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   runner(const runner&) = delete;
 
   explicit runner(bool verbose)
-      : verbose_(verbose),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        verbose_(verbose),
         input_completion_wait_(pqrs::make_thread_wait()) {
     dispatcher_client_constructor_guard_.initialize();
   }
@@ -37,14 +38,15 @@ public:
   int run(std::istream& input);
 
 private:
-  class components_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-    pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+  class components_manager final : public pqrs::dispatcher::dispatcher_client {
+    pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
   public:
     components_manager(const components_manager&) = delete;
 
     explicit components_manager(runner& runner)
-        : runner_(runner),
+        : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+          runner_(runner),
           client_(std::make_shared<core_service_daemon_client>()) {
       dispatcher_client_constructor_guard_.initialize(
           [&] {

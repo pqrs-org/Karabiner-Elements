@@ -17,8 +17,8 @@
 #include <pqrs/signal_slot/signal.hpp>
 
 namespace krbn::manipulator::manipulators::mouse_motion_to_scroll {
-class counter final : pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class counter final : pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   using chunk_accumulated_values_entry_t = std::pair<pqrs::dispatcher::time_point, int>;

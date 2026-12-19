@@ -7,8 +7,8 @@
 #include <pqrs/osx/system_preferences.hpp>
 
 namespace krbn::manipulator::manipulators::post_event_to_virtual_devices {
-class mouse_key_handler final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class mouse_key_handler final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   class count_converter final {
@@ -46,9 +46,13 @@ public:
     int count_{0};
   };
 
-  mouse_key_handler(queue& queue) : queue_(queue) {
+  mouse_key_handler(queue& queue, std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher)
+      : dispatcher_client(weak_dispatcher), queue_(queue) {
     dispatcher_client_constructor_guard_.initialize();
   }
+
+  explicit mouse_key_handler(queue& queue)
+      : mouse_key_handler(queue, pqrs::dispatcher::extra::get_shared_dispatcher()) {}
 
   ~mouse_key_handler() override {
     detach_from_dispatcher([this] {

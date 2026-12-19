@@ -19,8 +19,8 @@ targets:
       HEADER_SEARCH_PATHS:
         - ../../share
         - ../../../vendor/duktape-src
-        - ../../../vendor/duktape-2.7.0/extras/console
-        - ../../../vendor/duktape-2.7.0/extras/module-node
+        - ../../../vendor/vendor/src/duktape/extras/console
+        - ../../../vendor/vendor/src/duktape/extras/module-node
       OTHER_LDFLAGS:
         - ../../../vendor/duktape-src/build/Release/libduktape.a
       CLANG_CXX_LANGUAGE_STANDARD: 'c++23'
@@ -30,7 +30,6 @@ targets:
       SWIFT_OBJC_BRIDGING_HEADER:
         - src/Bridging-Header.h
       SYSTEM_HEADER_SEARCH_PATHS:
-        - ../../../vendor/Karabiner-DriverKit-VirtualHIDDevice/include
         - ../../../vendor/vendor/include
       DEAD_CODE_STRIPPING: 'YES'
       SWIFT_VERSION: '6.0'

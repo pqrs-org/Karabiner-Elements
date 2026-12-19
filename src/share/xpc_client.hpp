@@ -23,8 +23,8 @@
 namespace krbn {
 namespace xpc = pqrs::osx::xpc;
 
-class xpc_client : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class xpc_client : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   struct parameters final {
@@ -44,7 +44,8 @@ public:
   xpc_client(const xpc_client&) = delete;
 
   explicit xpc_client(parameters parameters)
-      : parameters_(std::move(parameters)) {
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        parameters_(std::move(parameters)) {
     dispatcher_client_constructor_guard_.initialize();
   }
 
@@ -81,7 +82,7 @@ public:
       running_ = true;
       auto client_generation = ++client_generation_;
 
-      client_ = std::make_unique<xpc::client>(
+      auto created = xpc::client::make(
           weak_dispatcher_,
           xpc::client_options({
               .common_parameters = {
@@ -95,6 +96,13 @@ public:
                   .privileged = parameters_.privileged,
               },
           }));
+      if (!created) {
+        running_ = false;
+        logger::get_logger()->error("{0} has invalid XPC client options", parameters_.client_name);
+        connect_failed(std::make_error_code(std::errc::invalid_argument));
+        return;
+      }
+      client_ = std::move(*created);
 
       client_connection_ = client_->connect({
           .client_recovery_required = [this, client_generation](const auto& request) {

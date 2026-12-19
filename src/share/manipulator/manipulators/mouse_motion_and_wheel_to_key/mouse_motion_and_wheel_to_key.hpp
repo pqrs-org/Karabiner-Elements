@@ -13,12 +13,13 @@
 
 namespace krbn::manipulator::manipulators::mouse_motion_and_wheel_to_key {
 // Manipulation, environment updates and timer callbacks run on the shared dispatcher.
-class mouse_motion_and_wheel_to_key final : public base, public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class mouse_motion_and_wheel_to_key final : public base, public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   mouse_motion_and_wheel_to_key(const nlohmann::json& json,
-                                pqrs::not_null_shared_ptr_t<const core_configuration::details::complex_modifications_parameters> parameters) {
+                                pqrs::not_null_shared_ptr_t<const core_configuration::details::complex_modifications_parameters> parameters,
+                                std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher) : dispatcher_client(weak_dispatcher) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
           pqrs::json::requires_object(json, "json");
@@ -105,6 +106,10 @@ public:
           }
         });
   }
+
+  mouse_motion_and_wheel_to_key(const nlohmann::json& json,
+                                pqrs::not_null_shared_ptr_t<const core_configuration::details::complex_modifications_parameters> parameters)
+      : mouse_motion_and_wheel_to_key(json, std::move(parameters), pqrs::dispatcher::extra::get_shared_dispatcher()) {}
 
   ~mouse_motion_and_wheel_to_key() override {
     detach_from_dispatcher([this] {

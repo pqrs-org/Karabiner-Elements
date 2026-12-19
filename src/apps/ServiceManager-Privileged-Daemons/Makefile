@@ -6,7 +6,7 @@ all:
 # Copy LaunchDaemons
 	mkdir -p 'build/Release/Karabiner-Elements Privileged Daemons v3.app/Contents/Library/LaunchDaemons'
 	cp \
-		'../../../vendor/Karabiner-DriverKit-VirtualHIDDevice/files/LaunchDaemons/org.pqrs.service.daemon.Karabiner-VirtualHIDDevice-Daemon.plist' \
+		'../../../vendor/vendor/files/LaunchDaemons/org.pqrs.service.daemon.Karabiner-VirtualHIDDevice-Daemon.plist' \
 		'build/Release/Karabiner-Elements Privileged Daemons v3.app/Contents/Library/LaunchDaemons/org.pqrs.service.daemon.Karabiner-VirtualHIDDevice-Daemon-v3.plist'
 	/usr/libexec/PlistBuddy \
 		-c 'Set :Label org.pqrs.service.daemon.Karabiner-VirtualHIDDevice-Daemon-v3' \

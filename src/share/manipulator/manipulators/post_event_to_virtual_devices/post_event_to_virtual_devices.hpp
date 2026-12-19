@@ -16,25 +16,36 @@
 #include <pqrs/karabiner/driverkit/virtual_hid_device_service.hpp>
 
 namespace krbn::manipulator::manipulators::post_event_to_virtual_devices {
-class post_event_to_virtual_devices final : public base, public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class post_event_to_virtual_devices final : public base, public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   post_event_to_virtual_devices(std::weak_ptr<console_user_server_peer> weak_console_user_server_peer,
                                 std::weak_ptr<notification_message_manager> weak_notification_message_manager,
-                                std::weak_ptr<caps_lock_led_override_manager> weak_caps_lock_led_override_manager)
-      : weak_console_user_server_peer_(weak_console_user_server_peer),
+                                std::weak_ptr<caps_lock_led_override_manager> weak_caps_lock_led_override_manager,
+                                std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher)
+      : dispatcher_client(weak_dispatcher),
+        weak_console_user_server_peer_(weak_console_user_server_peer),
         weak_notification_message_manager_(weak_notification_message_manager),
         weak_caps_lock_led_override_manager_(weak_caps_lock_led_override_manager),
         virtual_hid_keyboard_pressed_keys_manager_(std::make_shared<pressed_keys_manager>()),
         keyboard_suppression_(std::make_shared<keyboard_suppression>()),
         queue_(virtual_hid_keyboard_pressed_keys_manager_,
-               keyboard_suppression_) {
+               keyboard_suppression_,
+               weak_dispatcher) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
-          mouse_key_handler_ = std::make_unique<mouse_key_handler>(queue_);
+          mouse_key_handler_ = std::make_unique<mouse_key_handler>(queue_, weak_dispatcher);
         });
   }
+
+  post_event_to_virtual_devices(std::weak_ptr<console_user_server_peer> weak_console_user_server_peer,
+                                std::weak_ptr<notification_message_manager> weak_notification_message_manager,
+                                std::weak_ptr<caps_lock_led_override_manager> weak_caps_lock_led_override_manager)
+      : post_event_to_virtual_devices(weak_console_user_server_peer,
+                                      weak_notification_message_manager,
+                                      weak_caps_lock_led_override_manager,
+                                      pqrs::dispatcher::extra::get_shared_dispatcher()) {}
 
   ~post_event_to_virtual_devices() override {
     detach_from_dispatcher([this] {

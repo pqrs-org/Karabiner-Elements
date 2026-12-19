@@ -28,15 +28,16 @@ namespace {
 std::shared_ptr<krbn::dispatcher_utility::scoped_dispatcher_manager> scoped_dispatcher_manager_;
 std::shared_ptr<krbn::run_loop_thread_utility::scoped_run_loop_thread_manager> scoped_run_loop_thread_manager_;
 
-class settings_process_lifecycle_components_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class settings_process_lifecycle_components_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   settings_process_lifecycle_components_manager(const settings_process_lifecycle_components_manager&) = delete;
 
   settings_process_lifecycle_components_manager(const settings_components_manager::callbacks& callbacks,
                                                 krbn_components_manager_stopped_t components_manager_stopped_callback)
-      : components_manager_(std::make_shared<settings_components_manager>(callbacks)),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        components_manager_(std::make_shared<settings_components_manager>(callbacks)),
         components_manager_stopped_callback_(components_manager_stopped_callback) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {

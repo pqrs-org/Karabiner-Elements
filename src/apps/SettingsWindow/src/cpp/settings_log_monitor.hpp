@@ -11,14 +11,15 @@
 #include <set>
 #include <tuple>
 
-class settings_log_monitor final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class settings_log_monitor final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   settings_log_monitor(const settings_log_monitor&) = delete;
 
   explicit settings_log_monitor(krbn_log_messages_updated_t callback)
-      : callback_(callback) {
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        callback_(callback) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
           start();

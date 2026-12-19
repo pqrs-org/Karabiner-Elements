@@ -8,15 +8,16 @@
 #include <pqrs/signal_slot/signal.hpp>
 
 namespace krbn::core_service::daemon {
-class core_service_daemon_state_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class core_service_daemon_state_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   pqrs::signal_slot::signal<void(const core_service_daemon_state&)> core_service_daemon_state_changed;
 
   core_service_daemon_state_manager(const core_service_daemon_state_manager&) = delete;
 
-  core_service_daemon_state_manager() {
+  core_service_daemon_state_manager()
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()) {
     dispatcher_client_constructor_guard_.initialize();
   }
 

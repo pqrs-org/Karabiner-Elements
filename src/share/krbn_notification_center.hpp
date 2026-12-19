@@ -10,7 +10,7 @@ public:
   public:
     pqrs::signal_slot::signal<void()> input_event_arrived;
 
-    void enqueue_input_event_arrived(pqrs::dispatcher::extra::dispatcher_client& client) {
+    void enqueue_input_event_arrived(pqrs::dispatcher::dispatcher_client& client) {
       client.enqueue_to_dispatcher([this] {
         input_event_arrived();
       });

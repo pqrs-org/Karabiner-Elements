@@ -19,8 +19,8 @@
 namespace krbn {
 // Publishes the values exposed by IOHIDQueue and, when a handler is supplied,
 // events recovered directly from raw input reports through one chronologically consistent stream.
-class hid_device_events_monitor final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class hid_device_events_monitor final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   //

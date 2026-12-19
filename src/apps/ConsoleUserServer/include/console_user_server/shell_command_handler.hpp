@@ -5,13 +5,13 @@
 #include <pqrs/signal_slot/scoped_connection.hpp>
 
 namespace krbn::console_user_server {
-class shell_command_handler final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class shell_command_handler final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   shell_command_handler(const shell_command_handler&) = delete;
 
-  shell_command_handler() {
+  shell_command_handler() : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()) {
     dispatcher_client_constructor_guard_.initialize();
   }
 

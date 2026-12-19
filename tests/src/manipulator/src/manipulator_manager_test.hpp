@@ -9,12 +9,13 @@
 #include <pqrs/gsl.hpp>
 #include <tuple>
 
-void run_manipulator_manager_test() {
+void run_manipulator_manager_test(pqrs::not_null_shared_ptr_t<pqrs::dispatcher::pseudo_time_source> pseudo_time_source,
+                                  std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher) {
   using namespace boost::ut;
   using namespace boost::ut::literals;
 
-  "manipulator.manipulator_manager"_test = [] {
-    auto helper = std::make_unique<krbn::unit_testing::manipulator_helper>();
+  "manipulator.manipulator_manager"_test = [pseudo_time_source, weak_dispatcher] {
+    auto helper = std::make_unique<krbn::unit_testing::manipulator_helper>(pseudo_time_source, weak_dispatcher);
     helper->run_tests("json/manipulator_manager/test_cases",
                       krbn::unit_testing::manipulator_helper::result_type::event_queue);
 

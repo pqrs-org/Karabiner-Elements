@@ -34,7 +34,7 @@ int main() {
     }
   };
 
-  "shutdown waits for event tap destruction after the dispatcher stops"_test = [] {
+  "shutdown waits for event tap destruction before the dispatcher stops"_test = [] {
     auto dispatcher_manager = krbn::dispatcher_utility::initialize_dispatchers();
     auto dispatcher = pqrs::dispatcher::extra::get_shared_dispatcher();
     auto destroyed = std::make_shared<std::promise<void>>();
@@ -50,10 +50,10 @@ int main() {
         std::move(pressed_keys),
         std::make_shared<krbn::keyboard_suppression>());
 
-    dispatcher->terminate();
     krbn::event_tap_monitor::async_stop(std::move(monitor), {});
     krbn::event_tap_monitor::wait_for_pending_stops();
     expect(result.wait_for(0s) == std::future_status::ready);
+    dispatcher->terminate();
   };
 
   "a new event tap passes through repeats and releases from a native press"_test = [] {

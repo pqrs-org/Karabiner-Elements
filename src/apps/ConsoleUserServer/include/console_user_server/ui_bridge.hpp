@@ -7,8 +7,8 @@
 #include <string>
 
 namespace krbn::console_user_server {
-class ui_bridge final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class ui_bridge final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   pqrs::signal_slot::signal<void(size_t)> profile_selection_requested;
@@ -16,7 +16,7 @@ public:
 
   using string_callback = void (*)(const char*);
 
-  ui_bridge() {
+  ui_bridge() : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()) {
     dispatcher_client_constructor_guard_.initialize();
   }
 

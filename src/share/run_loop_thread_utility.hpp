@@ -3,6 +3,7 @@
 #include <pqrs/cf/run_loop_thread.hpp>
 #include <pqrs/gsl.hpp>
 #include <pqrs/osx/autorelease_pool.hpp>
+#include <pqrs/osx/iokit_service_monitor.hpp>
 
 namespace krbn {
 class run_loop_thread_utility {
@@ -18,14 +19,20 @@ public:
         get_power_management_run_loop_thread() = std::make_shared<pqrs::cf::run_loop_thread>(
             failure_policy,
             pqrs::osx::autorelease_pool::execute_with_autorelease_pool);
+        pqrs::osx::iokit_service_monitor::initialize_shared_run_loop_thread(failure_policy);
       } catch (...) {
         // The destructor is not called if construction fails.
+        if (get_power_management_run_loop_thread()) {
+          get_power_management_run_loop_thread()->terminate();
+          get_power_management_run_loop_thread() = nullptr;
+        }
         pqrs::cf::run_loop_thread::extra::terminate_shared_run_loop_thread();
         throw;
       }
     }
 
     ~scoped_run_loop_thread_manager() {
+      pqrs::osx::iokit_service_monitor::terminate_shared_run_loop_thread();
       if (get_power_management_run_loop_thread()) {
         get_power_management_run_loop_thread()->terminate();
         get_power_management_run_loop_thread() = nullptr;

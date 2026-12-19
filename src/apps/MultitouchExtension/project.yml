@@ -14,7 +14,6 @@ targets:
       CODE_SIGN_IDENTITY: '-'
       CODE_SIGN_STYLE: Manual
       SYSTEM_HEADER_SEARCH_PATHS:
-        - ../../../vendor/Karabiner-DriverKit-VirtualHIDDevice/include
         - ../../../vendor/vendor/include
       HEADER_SEARCH_PATHS:
         - ../../share

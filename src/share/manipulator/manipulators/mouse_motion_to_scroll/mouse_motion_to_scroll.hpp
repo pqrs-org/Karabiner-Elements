@@ -11,13 +11,15 @@
 #include <unordered_map>
 
 namespace krbn::manipulator::manipulators::mouse_motion_to_scroll {
-class mouse_motion_to_scroll final : public base, public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class mouse_motion_to_scroll final : public base, public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   mouse_motion_to_scroll(const nlohmann::json& json,
-                         pqrs::not_null_shared_ptr_t<const core_configuration::details::complex_modifications_parameters> parameters)
-      : parameters_(std::move(parameters)) {
+                         pqrs::not_null_shared_ptr_t<const core_configuration::details::complex_modifications_parameters> parameters,
+                         std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher)
+      : dispatcher_client(weak_dispatcher),
+        parameters_(std::move(parameters)) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
           pqrs::json::requires_object(json, "json");
@@ -61,6 +63,10 @@ public:
           }
         });
   }
+
+  mouse_motion_to_scroll(const nlohmann::json& json,
+                         pqrs::not_null_shared_ptr_t<const core_configuration::details::complex_modifications_parameters> parameters)
+      : mouse_motion_to_scroll(json, std::move(parameters), pqrs::dispatcher::extra::get_shared_dispatcher()) {}
 
   ~mouse_motion_to_scroll() override {
     detach_from_dispatcher([this] {

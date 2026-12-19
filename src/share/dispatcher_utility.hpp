@@ -24,5 +24,6 @@ public:
   [[nodiscard]] static pqrs::not_null_shared_ptr_t<scoped_dispatcher_manager> initialize_dispatchers() {
     return std::make_shared<scoped_dispatcher_manager>();
   }
+
 };
 } // namespace krbn

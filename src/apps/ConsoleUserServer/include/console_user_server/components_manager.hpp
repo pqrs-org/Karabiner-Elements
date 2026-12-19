@@ -28,15 +28,16 @@
 #include <unistd.h>
 
 namespace krbn::console_user_server {
-class components_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class components_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   components_manager(const components_manager&) = delete;
 
   components_manager(std::shared_ptr<ui_bridge> ui_bridge,
                      std::weak_ptr<update_check_scheduler> weak_update_check_scheduler)
-      : session_monitor_(std::make_unique<pqrs::osx::session::monitor>(weak_dispatcher_)),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        session_monitor_(std::make_unique<pqrs::osx::session::monitor>(weak_dispatcher_)),
         configuration_monitor_(std::make_unique<configuration_monitor>(constants::get_user_core_configuration_file_path().string(),
                                                                        geteuid(),
                                                                        core_configuration::error_handling::loose)),

@@ -15,8 +15,8 @@
 #include <pqrs/signal_slot/signal.hpp>
 
 namespace krbn {
-class configuration_monitor final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class configuration_monitor final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   // Signals (invoked from the shared dispatcher thread)
@@ -31,7 +31,8 @@ public:
                         uid_t expected_user_core_configuration_file_owner,
                         core_configuration::error_handling error_handling,
                         const std::string& system_core_configuration_file_path = constants::get_system_core_configuration_file_path())
-      : user_core_configuration_file_path_(user_core_configuration_file_path),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        user_core_configuration_file_path_(user_core_configuration_file_path),
         expected_user_core_configuration_file_owner_(expected_user_core_configuration_file_owner),
         error_handling_(error_handling),
         system_core_configuration_file_path_(system_core_configuration_file_path) {

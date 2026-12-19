@@ -9,8 +9,8 @@
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/signal_slot/scoped_connections.hpp>
 
-class settings_configuration_monitor final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class settings_configuration_monitor final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   settings_configuration_monitor(const settings_configuration_monitor&) = delete;
@@ -18,7 +18,8 @@ public:
   settings_configuration_monitor(
       krbn_core_configuration_updated_t callback,
       krbn_core_configuration_load_state_changed_t load_state_changed_callback)
-      : configuration_store_(std::make_shared<settings_configuration_store>(
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        configuration_store_(std::make_shared<settings_configuration_store>(
             settings_configuration_store::callbacks{
                 .updated = [callback](const auto& value) {
                   auto json = krbn::json_utility::dump(value);

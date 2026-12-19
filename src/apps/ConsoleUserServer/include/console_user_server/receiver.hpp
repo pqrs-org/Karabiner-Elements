@@ -21,8 +21,8 @@
 namespace krbn::console_user_server {
 namespace xpc = pqrs::osx::xpc;
 
-class receiver final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class receiver final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   // Signals (invoked from the shared dispatcher thread)
@@ -36,7 +36,8 @@ public:
   receiver(std::weak_ptr<settings_window_guidance_manager> weak_settings_window_guidance_manager,
            std::weak_ptr<software_function_handler> weak_software_function_handler,
            std::weak_ptr<update_check_scheduler> weak_update_check_scheduler)
-      : weak_settings_window_guidance_manager_(weak_settings_window_guidance_manager),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        weak_settings_window_guidance_manager_(weak_settings_window_guidance_manager),
         weak_software_function_handler_(weak_software_function_handler),
         weak_update_check_scheduler_(weak_update_check_scheduler),
         input_source_selector_(std::make_unique<pqrs::osx::input_source_selector::selector>(weak_dispatcher_)),
@@ -44,7 +45,7 @@ public:
         send_user_command_handler_(std::make_unique<send_user_command_handler>()) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
-          server_ = std::make_shared<xpc::listener>(
+          auto result = xpc::listener::make(
               weak_dispatcher_,
               xpc::listener_options({
                   .common_parameters = {
@@ -59,6 +60,11 @@ public:
                       .service_name = constants::get_console_user_server_mach_service_name(),
                   },
               }));
+          if (!result) {
+            logger::get_logger()->error("Failed to create ConsoleUserServer XPC listener");
+            return;
+          }
+          server_ = std::shared_ptr<xpc::listener>(std::move(*result));
 
           server_connection_ = server_->connect({
               .listener_started = [] {

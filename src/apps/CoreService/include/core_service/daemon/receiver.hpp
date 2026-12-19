@@ -30,8 +30,8 @@
 namespace krbn::core_service::daemon {
 namespace xpc = pqrs::osx::xpc;
 
-class receiver final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class receiver final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   // Signals (invoked from the shared dispatcher thread)
@@ -45,7 +45,8 @@ public:
 
   receiver(std::optional<uid_t> current_console_user_id,
            std::weak_ptr<core_service_daemon_state_manager> weak_core_service_daemon_state_manager)
-      : current_console_user_id_(current_console_user_id),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        current_console_user_id_(current_console_user_id),
         weak_core_service_daemon_state_manager_(weak_core_service_daemon_state_manager) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
@@ -61,7 +62,7 @@ public:
           // Setup server_
           //
 
-          server_ = std::make_shared<xpc::listener>(
+          auto result = xpc::listener::make(
               weak_dispatcher_,
               xpc::listener_options({
                   .common_parameters = {
@@ -79,6 +80,11 @@ public:
                       .service_name = constants::get_core_service_daemon_mach_service_name(),
                   },
               }));
+          if (!result) {
+            logger::get_logger()->error("Failed to create CoreService XPC listener");
+            return;
+          }
+          server_ = std::shared_ptr<xpc::listener>(std::move(*result));
 
           server_connection_ = server_->connect({
               .listener_started = [] {

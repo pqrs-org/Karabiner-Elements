@@ -34,7 +34,6 @@ clean-launch-services-database:
 gitclean:
 	git clean -f -x -d
 	(cd vendor/vendor-package-manager && git clean -f -x -d)
-	(cd vendor/Karabiner-DriverKit-VirtualHIDDevice && git clean -f -x -d)
 
 notarize:
 	xcrun notarytool \

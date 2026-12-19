@@ -39,9 +39,9 @@ namespace krbn::core_service::daemon::device_grabber_details {
 // a HID++ error, a failed diversion, or a second timeout is not recovered, and the controls stay with the firmware
 // until the next activation.
 //
-class logitech_hidpp_session_controller final : public pqrs::dispatcher::extra::dispatcher_client,
+class logitech_hidpp_session_controller final : public pqrs::dispatcher::dispatcher_client,
                                                 public std::enable_shared_from_this<logitech_hidpp_session_controller> {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   pqrs::signal_slot::signal<void(const std::vector<uint16_t>&)> divertable_control_ids_changed;
@@ -53,7 +53,7 @@ public:
                                     IOHIDDeviceRef device,
                                     std::vector<uint16_t> control_ids,
                                     const std::string& log_prefix)
-      : dispatcher_client(),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
         run_loop_thread_(run_loop_thread),
         device_(device),
         log_prefix_(log_prefix),

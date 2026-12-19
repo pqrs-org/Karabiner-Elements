@@ -8,11 +8,13 @@
 #include <vector>
 
 namespace krbn::manipulator::manipulators::basic {
-class to_if_held_down final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class to_if_held_down final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
-  to_if_held_down(const nlohmann::json& json) {
+  to_if_held_down(const nlohmann::json& json,
+                  std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher)
+      : dispatcher_client(weak_dispatcher) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
           if (json.is_object()) {

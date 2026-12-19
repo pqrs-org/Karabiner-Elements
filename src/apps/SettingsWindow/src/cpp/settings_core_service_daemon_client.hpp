@@ -11,8 +11,8 @@
 #include <pqrs/signal_slot/scoped_connections.hpp>
 #include <utility>
 
-class settings_core_service_daemon_client final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class settings_core_service_daemon_client final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   settings_core_service_daemon_client(const settings_core_service_daemon_client&) = delete;
@@ -20,7 +20,8 @@ public:
   settings_core_service_daemon_client(std::function<void(const krbn::connected_devices&)> connected_devices_updated_callback,
                                       krbn_core_service_daemon_client_connected_devices_received_t connected_devices_received_callback,
                                       krbn_core_service_daemon_client_system_variables_received_t system_variables_received_callback)
-      : connected_devices_updated_callback_(std::move(connected_devices_updated_callback)),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        connected_devices_updated_callback_(std::move(connected_devices_updated_callback)),
         connected_devices_received_callback_(connected_devices_received_callback),
         system_variables_received_callback_(system_variables_received_callback) {
     dispatcher_client_constructor_guard_.initialize(

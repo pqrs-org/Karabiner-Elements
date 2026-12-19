@@ -2,7 +2,6 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "13.0" CACHE STRING "Minimum OS X deployment ver
 
 set(CMAKE_CXX_STANDARD 23)
 
-include_directories(SYSTEM ${CMAKE_CURRENT_LIST_DIR}/../vendor/Karabiner-DriverKit-VirtualHIDDevice/include)
 include_directories(SYSTEM ${CMAKE_CURRENT_LIST_DIR}/../vendor/vendor/include)
 include_directories(${CMAKE_CURRENT_LIST_DIR}/../src/share)
 
@@ -41,8 +40,8 @@ endfunction()
 #
 
 include_directories(SYSTEM ${CMAKE_CURRENT_LIST_DIR}/../vendor/duktape-src)
-include_directories(SYSTEM ${CMAKE_CURRENT_LIST_DIR}/../vendor/duktape-2.7.0/extras/console)
-include_directories(SYSTEM ${CMAKE_CURRENT_LIST_DIR}/../vendor/duktape-2.7.0/extras/module-node)
+include_directories(SYSTEM ${CMAKE_CURRENT_LIST_DIR}/../vendor/vendor/src/duktape/extras/console)
+include_directories(SYSTEM ${CMAKE_CURRENT_LIST_DIR}/../vendor/vendor/src/duktape/extras/module-node)
 
 add_library(libduktape STATIC IMPORTED)
 set_target_properties(libduktape PROPERTIES IMPORTED_LOCATION ${CMAKE_CURRENT_LIST_DIR}/../vendor/duktape-src/build/Release/libduktape.a)

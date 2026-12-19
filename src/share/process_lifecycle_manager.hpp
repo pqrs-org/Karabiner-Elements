@@ -14,8 +14,8 @@
 #include <utility>
 
 namespace krbn {
-class process_lifecycle_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class process_lifecycle_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   using termination_completion_handler_t = std::function<void()>;
@@ -107,12 +107,13 @@ public:
   }
 
 private:
-  using components_manager_maker = std::function<std::unique_ptr<pqrs::dispatcher::extra::dispatcher_client>()>;
+  using components_manager_maker = std::function<std::unique_ptr<pqrs::dispatcher::dispatcher_client>()>;
 
   process_lifecycle_manager(components_manager_maker make_components_manager,
                             termination_completion_handler_t termination_completion_handler,
                             std::chrono::milliseconds system_will_sleep_delay)
-      : components_manager_maker_(std::move(make_components_manager)),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        components_manager_maker_(std::move(make_components_manager)),
         termination_completion_handler_(std::move(termination_completion_handler)),
         system_will_sleep_delay_(system_will_sleep_delay) {
     dispatcher_client_constructor_guard_.initialize(
@@ -193,7 +194,7 @@ private:
   inline static std::shared_ptr<process_lifecycle_manager> instance_;
 
   components_manager_maker components_manager_maker_;
-  std::unique_ptr<pqrs::dispatcher::extra::dispatcher_client> components_manager_;
+  std::unique_ptr<pqrs::dispatcher::dispatcher_client> components_manager_;
   std::unique_ptr<pqrs::osx::iokit_power_management::monitor> power_management_monitor_;
   pqrs::signal_slot::scoped_connection power_management_monitor_connection_;
   termination_completion_handler_t termination_completion_handler_;

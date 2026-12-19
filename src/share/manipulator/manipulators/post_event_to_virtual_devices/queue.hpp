@@ -14,8 +14,8 @@
 #include <variant>
 
 namespace krbn::manipulator::manipulators::post_event_to_virtual_devices {
-class queue final : pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class queue final : pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   class event final {
@@ -342,11 +342,19 @@ public:
   };
 
   queue(pqrs::not_null_shared_ptr_t<pressed_keys_manager> virtual_hid_keyboard_pressed_keys_manager,
-        pqrs::not_null_shared_ptr_t<keyboard_suppression> keyboard_suppression)
-      : virtual_hid_keyboard_pressed_keys_manager_(virtual_hid_keyboard_pressed_keys_manager),
+        pqrs::not_null_shared_ptr_t<keyboard_suppression> keyboard_suppression,
+        std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher)
+      : dispatcher_client(weak_dispatcher),
+        virtual_hid_keyboard_pressed_keys_manager_(virtual_hid_keyboard_pressed_keys_manager),
         keyboard_suppression_(keyboard_suppression) {
     dispatcher_client_constructor_guard_.initialize();
   }
+
+  queue(pqrs::not_null_shared_ptr_t<pressed_keys_manager> virtual_hid_keyboard_pressed_keys_manager,
+        pqrs::not_null_shared_ptr_t<keyboard_suppression> keyboard_suppression)
+      : queue(std::move(virtual_hid_keyboard_pressed_keys_manager),
+              std::move(keyboard_suppression),
+              pqrs::dispatcher::extra::get_shared_dispatcher()) {}
 
   ~queue() override {
     detach_from_dispatcher();

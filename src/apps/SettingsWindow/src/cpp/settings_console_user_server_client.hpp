@@ -9,8 +9,8 @@
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/signal_slot/scoped_connections.hpp>
 
-class settings_console_user_server_client final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class settings_console_user_server_client final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   settings_console_user_server_client(const settings_console_user_server_client&) = delete;
@@ -18,7 +18,8 @@ public:
   settings_console_user_server_client(uid_t,
                                       krbn_console_user_server_client_status_changed_t status_changed_callback,
                                       krbn_console_user_server_client_settings_window_guidance_received_t settings_window_guidance_received_callback)
-      : status_changed_callback_(status_changed_callback),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        status_changed_callback_(status_changed_callback),
         settings_window_guidance_received_callback_(settings_window_guidance_received_callback) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {

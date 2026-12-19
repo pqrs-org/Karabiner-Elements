@@ -28,8 +28,8 @@
 #include <unordered_set>
 
 namespace krbn {
-class event_tap_monitor final : pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class event_tap_monitor final : pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   // Signals (invoked from the shared dispatcher thread)
@@ -45,7 +45,8 @@ public:
   event_tap_monitor(bool cgeventtap_fallback_enabled,
                     pqrs::not_null_shared_ptr_t<pressed_keys_manager> virtual_hid_keyboard_pressed_keys_manager,
                     pqrs::not_null_shared_ptr_t<keyboard_suppression> keyboard_suppression)
-      : cgeventtap_fallback_enabled_(cgeventtap_fallback_enabled),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        cgeventtap_fallback_enabled_(cgeventtap_fallback_enabled),
         virtual_hid_keyboard_pressed_keys_manager_(virtual_hid_keyboard_pressed_keys_manager),
         keyboard_suppression_(keyboard_suppression) {
     dispatcher_client_constructor_guard_.initialize(

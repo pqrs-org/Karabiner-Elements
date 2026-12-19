@@ -16,8 +16,8 @@
 
 // Configuration and child objects are accessed only on the dispatcher thread.
 // UI callers submit value-only commands and receive serialized snapshots.
-class settings_configuration_store final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class settings_configuration_store final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   using completion = std::function<void(const nlohmann::json&)>;
@@ -29,7 +29,8 @@ public:
   };
 
   explicit settings_configuration_store(callbacks callbacks)
-      : updated_(std::move(callbacks.updated)),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        updated_(std::move(callbacks.updated)),
         save_(std::move(callbacks.save)) {
     dispatcher_client_constructor_guard_.initialize();
   }

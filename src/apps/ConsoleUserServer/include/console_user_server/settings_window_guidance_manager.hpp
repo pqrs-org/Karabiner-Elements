@@ -13,8 +13,8 @@
 #include <pqrs/dispatcher.hpp>
 
 namespace krbn::console_user_server {
-class settings_window_guidance_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class settings_window_guidance_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   using guidance_context_maker = std::function<settings_window_guidance_context()>;

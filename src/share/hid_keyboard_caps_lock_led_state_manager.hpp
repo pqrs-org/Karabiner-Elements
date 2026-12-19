@@ -12,12 +12,13 @@
 #include <pqrs/osx/iokit_return.hpp>
 
 namespace krbn {
-class hid_keyboard_caps_lock_led_state_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class hid_keyboard_caps_lock_led_state_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   hid_keyboard_caps_lock_led_state_manager(IOHIDDeviceRef device)
-      : device_(device) {
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        device_(device) {
     dispatcher_client_constructor_guard_.initialize(
         [&] {
           if (device_) {

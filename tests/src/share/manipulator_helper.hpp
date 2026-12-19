@@ -23,22 +23,16 @@ namespace krbn::unit_testing {
 using namespace boost::ut;
 using namespace boost::ut::literals;
 
-class manipulator_helper final : pqrs::dispatcher::extra::dispatcher_client {
+class manipulator_helper final : pqrs::dispatcher::dispatcher_client {
 
 public:
-  manipulator_helper() : pseudo_time_source_(std::make_shared<pqrs::dispatcher::pseudo_time_source>()) {
-    if (auto d = weak_dispatcher_.lock()) {
-      original_weak_time_source_ = d->lock_weak_time_source();
-      d->set_weak_time_source(pqrs::make_weak(pseudo_time_source_));
-    }
-  }
+  manipulator_helper(pqrs::not_null_shared_ptr_t<pqrs::dispatcher::pseudo_time_source> pseudo_time_source,
+                     std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher)
+      : dispatcher_client(weak_dispatcher),
+        pseudo_time_source_(std::move(pseudo_time_source)) {}
 
   ~manipulator_helper() override {
-    detach_from_dispatcher([this] {
-      if (auto d = weak_dispatcher_.lock()) {
-        d->set_weak_time_source(original_weak_time_source_);
-      }
-    });
+    detach_from_dispatcher();
   }
 
   enum class result_type {
@@ -83,8 +77,8 @@ public:
       pseudo_time_source_->set_now(pqrs::dispatcher::time_point(std::chrono::milliseconds(0)));
 
       auto core_configuration = std::make_shared<krbn::core_configuration::core_configuration>();
-      auto notification_message_manager = std::make_shared<krbn::notification_message_manager>();
-      auto caps_lock_led_override_manager = std::make_shared<krbn::caps_lock_led_override_manager>();
+      auto notification_message_manager = std::make_shared<krbn::notification_message_manager>(weak_dispatcher_);
+      auto caps_lock_led_override_manager = std::make_shared<krbn::caps_lock_led_override_manager>(weak_dispatcher_);
       auto connector = std::make_shared<manipulator::manipulator_managers_connector>();
       auto manipulator_managers = std::make_shared<std::vector<pqrs::not_null_shared_ptr_t<manipulator::manipulator_manager>>>();
       auto event_queues = std::make_shared<std::vector<pqrs::not_null_shared_ptr_t<event_queue::queue>>>();
@@ -102,7 +96,8 @@ public:
             parameters->update(*values, core_configuration::error_handling::loose);
           }
           auto m = manipulator::manipulator_factory::make_manipulator(j,
-                                                                      parameters);
+                                                                      parameters,
+                                                                      weak_dispatcher_);
 
           if (auto conditions = j.find("conditions"); conditions != j.end() && conditions->is_array()) {
             for (const auto& c : *conditions) {
@@ -154,7 +149,8 @@ public:
         to_event_definitions.push_back(std::make_shared<manipulator::to_event_definition>(to_json));
 
         auto m = std::make_shared<manipulator::manipulators::basic::basic>(manipulator::manipulators::basic::from_event_definition(from_json),
-                                                                           to_event_definitions);
+                                                                           to_event_definitions,
+                                                                           weak_dispatcher_);
         m->push_back_condition(manipulator::condition_factory::make_event_changed_if_condition(false));
 
         manipulator_managers->back()->push_back_manipulator(m);
@@ -180,7 +176,8 @@ public:
             std::make_shared<krbn::manipulator::manipulators::post_event_to_virtual_devices::post_event_to_virtual_devices>(
                 std::weak_ptr<krbn::console_user_server_peer>(),
                 notification_message_manager,
-                caps_lock_led_override_manager);
+                caps_lock_led_override_manager,
+                weak_dispatcher_);
 
         manipulator_managers->push_back(std::make_shared<manipulator::manipulator_manager>());
         manipulator_managers->back()->push_back_manipulator(post_event_to_virtual_devices_manipulator);
@@ -364,7 +361,6 @@ private:
     }
   }
 
-  std::weak_ptr<pqrs::dispatcher::time_source> original_weak_time_source_;
   pqrs::not_null_shared_ptr_t<pqrs::dispatcher::pseudo_time_source> pseudo_time_source_;
   absolute_time_point now_;
 };

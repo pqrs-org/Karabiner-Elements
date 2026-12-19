@@ -23,8 +23,8 @@
 #include <ranges>
 
 namespace krbn::core_service::daemon::device_grabber_details {
-class entry final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class entry final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   //
@@ -55,7 +55,8 @@ public:
   entry(device_id device_id,
         IOHIDDeviceRef device,
         pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration)
-      : device_id_(device_id),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        device_id_(device_id),
         device_(device),
         core_configuration_(core_configuration),
         device_properties_(device_properties::make_device_properties(

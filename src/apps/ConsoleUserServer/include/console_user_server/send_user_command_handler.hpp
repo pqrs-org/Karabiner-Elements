@@ -12,8 +12,8 @@
 
 namespace krbn::console_user_server {
 
-class send_user_command_handler final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class send_user_command_handler final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   static constexpr int send_buffer_size = 32 * 1024;
@@ -21,7 +21,8 @@ public:
   send_user_command_handler(const send_user_command_handler&) = delete;
 
   send_user_command_handler()
-      : io_context_(),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        io_context_(),
         work_guard_(asio::make_work_guard(io_context_)),
         socket_(io_context_) {
     dispatcher_client_constructor_guard_.initialize(

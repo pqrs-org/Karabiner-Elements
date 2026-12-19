@@ -21,8 +21,8 @@ namespace krbn {
 // The LED is owned by Karabiner-Core-Service (device_grabber), so this manager lives in the daemon
 // and `post_event_to_virtual_devices` calls it directly instead of forwarding the event to
 // Karabiner-Console-User-Server.
-class caps_lock_led_override_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class caps_lock_led_override_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   // The new override. std::nullopt means that no override is set.

@@ -10,13 +10,13 @@
 #include <random>
 
 namespace krbn::console_user_server {
-class update_check_scheduler final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class update_check_scheduler final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
 public:
   update_check_scheduler(const update_check_scheduler&) = delete;
 
-  update_check_scheduler() {
+  update_check_scheduler() : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()) {
     dispatcher_client_constructor_guard_.initialize();
   }
 

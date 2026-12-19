@@ -22,8 +22,8 @@
 namespace krbn::core_service::daemon {
 // Call from the shared dispatcher. The grabber handles physical input release
 // and acknowledges it before this manager replaces the virtual keyboard.
-class virtual_hid_device_manager final : public pqrs::dispatcher::extra::dispatcher_client {
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
+class virtual_hid_device_manager final : public pqrs::dispatcher::dispatcher_client {
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
   using client = pqrs::karabiner::driverkit::virtual_hid_device_service::client;
   using keyboard_type = pqrs::osx::iokit_keyboard_type::value_t;
@@ -47,7 +47,8 @@ public:
   pqrs::signal_slot::signal<void(bool)> pointing_ready_changed;
 
   explicit virtual_hid_device_manager(std::weak_ptr<core_service_daemon_state_manager> weak_state_manager)
-      : weak_state_manager_(weak_state_manager),
+      : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        weak_state_manager_(weak_state_manager),
         client_(std::make_shared<client>()) {
     dispatcher_client_constructor_guard_.initialize([this] {
       client_connection_ = client_->connect({
@@ -213,9 +214,12 @@ private:
       return;
     }
 
-    caps_lock_delay_monitor_ = std::make_unique<pqrs::osx::iokit_service_monitor>(weak_dispatcher_,
-                                                                                  pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
-                                                                                  matching_dictionary.get());
+    caps_lock_delay_monitor_ = pqrs::osx::iokit_service_monitor::make(weak_dispatcher_,
+                                                                      matching_dictionary.get());
+    if (!caps_lock_delay_monitor_) {
+      logger::get_logger()->error("Failed to create caps lock delay monitor");
+      return;
+    }
     caps_lock_delay_subscription_ = caps_lock_delay_monitor_->connect({
         .service_matched = [this](auto registry_entry_id, const auto& service) {
           pqrs::osx::iokit_registry_entry entry(service);
