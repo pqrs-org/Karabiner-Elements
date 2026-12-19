@@ -20,13 +20,13 @@
 #include <utility>
 
 namespace pqrs::spdlog {
-class monitor final : public dispatcher::extra::dispatcher_client {
+class monitor final : public dispatcher::dispatcher_client {
 private:
   using log_lines = pqrs::not_null_shared_ptr_t<const std::deque<std::string>>;
   using log_file_updated_signal = signal_slot::signal<void(log_lines)>;
 
   // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
   struct handlers final {

@@ -18,12 +18,12 @@
 #include "peer_credentials.hpp"
 #include "types.hpp"
 #include <atomic>
+#include <expected>
 #include <filesystem>
 #include <functional>
 #include <mutex>
 #include <optional>
 #include <pqrs/dispatcher.hpp>
-#include <stdexcept>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -36,11 +36,11 @@ namespace pqrs::unix_domain_stream {
 
 namespace impl {
 
-class server_state final : public dispatcher::extra::dispatcher_client,
+class server_state final : public dispatcher::dispatcher_client,
                            public std::enable_shared_from_this<server_state> {
 private:
   // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
   struct handlers final {
@@ -66,19 +66,16 @@ public:
 
   server_state(const server_state&) = delete;
 
-  server_state(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
+  server_state(validated_arguments,
+               std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
                const std::filesystem::path& socket_file_path,
                const server_options& options,
                std::function<bool(const peer_credentials&)> verify_peer)
       : dispatcher_client(weak_dispatcher),
         socket_file_path_(socket_file_path),
         options_(options),
-        verify_peer_(require_peer_verifier(verify_peer)) {
-    dispatcher_client_constructor_exception_guard_.initialize([&] {
-      if (!options_.validate()) {
-        throw std::invalid_argument("invalid Unix domain stream options");
-      }
-    });
+        verify_peer_(verify_peer) {
+    dispatcher_client_constructor_exception_guard_.initialize();
   }
 
   ~server_state() override {
@@ -190,7 +187,7 @@ public:
                                                std::chrono::milliseconds timeout,
                                                async_request_callback_with_context callback) {
     if (!callback) {
-      throw std::invalid_argument("async_request requires a completion handler");
+      return submission_result::permanent_failure;
     }
 
     return submit(
@@ -903,15 +900,31 @@ private:
 
 // A facade that lets the public object be destroyed without waiting for the
 // I/O thread while server_state remains alive until queued shutdown work ends.
-class server final : public dispatcher::extra::dispatcher_client {
+class server final : public dispatcher::dispatcher_client {
 private:
   // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
   not_null_shared_ptr_t<impl::server_state> state_;
 
 public:
   using handlers = impl::server_state::handlers;
+
+  // Report invalid options or an empty verifier without throwing.
+  // Standard C++ allocation failures may still throw.
+  [[nodiscard]] static std::expected<std::unique_ptr<server>, make_error> make(
+      std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
+      const std::filesystem::path& socket_file_path,
+      const server_options& options = {},
+      std::function<bool(const peer_credentials&)> verify_peer = default_verify_peer) {
+    if (!options.validate()) {
+      return std::unexpected(make_error::invalid_options);
+    }
+    if (!verify_peer) {
+      return std::unexpected(make_error::empty_peer_verifier);
+    }
+    return std::unique_ptr<server>(new server(std::move(weak_dispatcher), socket_file_path, options, std::move(verify_peer)));
+  }
 
   // Retain the returned subscription to receive callbacks on the dispatcher.
   [[nodiscard]] signal_slot::scoped_connection connect(const handlers& callbacks) const {
@@ -924,21 +937,21 @@ public:
 
   server(const server&) = delete;
 
-  // An explicitly supplied verifier must be callable. Empty verifiers throw std::invalid_argument.
-  // Returning false or throwing from the verifier rejects the peer.
-  // Invalid options throw std::invalid_argument. See options.hpp for valid values.
+private:
   server(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
          const std::filesystem::path& socket_file_path,
-         const server_options& options = {},
-         std::function<bool(const peer_credentials&)> verify_peer = default_verify_peer)
+         const server_options& options,
+         std::function<bool(const peer_credentials&)> verify_peer)
       : dispatcher_client(weak_dispatcher),
-        state_(std::make_shared<impl::server_state>(weak_dispatcher,
+        state_(std::make_shared<impl::server_state>(impl::validated_arguments{},
+                                                    weak_dispatcher,
                                                     socket_file_path,
                                                     options,
                                                     std::move(verify_peer))) {
     dispatcher_client_constructor_exception_guard_.initialize();
   }
 
+public:
   ~server() override {
     detach_from_dispatcher();
     state_->async_shutdown();
@@ -975,7 +988,7 @@ public:
                                  data);
   }
 
-  // An empty completion handler throws std::invalid_argument. Rejected
+  // An empty completion handler returns permanent_failure. Rejected
   // submissions do not call the handler. An accepted request whose peer is
   // no longer available completes with asio::error::not_connected.
   // The deadline includes time spent waiting to send. Expiry completes the

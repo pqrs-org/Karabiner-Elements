@@ -6,24 +6,38 @@
 
 // `pqrs::dispatcher::dispatcher` can be used safely in a multi-threaded environment.
 
-#include "object_id.hpp"
+#include "detail/object_id.hpp"
 #include "time_source.hpp"
 #include <algorithm>
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <cstdlib>
 #include <deque>
 #include <exception>
 #include <functional>
+#include <future>
 #include <memory>
 #include <mutex>
 #include <optional>
-#include <pqrs/thread_wait.hpp>
 #include <thread>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace pqrs::dispatcher {
+class dispatcher_client;
+namespace detail {
+class dispatcher_test_access;
+}
+
 class dispatcher final {
+  friend class dispatcher_client;
+  friend class detail::dispatcher_test_access;
+
 public:
   // `execution_wrapper` must invoke the supplied function exactly once,
-  // synchronously, and return after the function has finished.
+  // synchronously, and return after the function has finished. Violations abort.
   using execution_wrapper = std::function<void(const std::function<void()>&)>;
 
   dispatcher(const dispatcher&) = delete;
@@ -37,164 +51,48 @@ public:
              execution_wrapper execution_wrapper)
       : weak_time_source_(std::move(weak_time_source)),
         execution_wrapper_(std::move(execution_wrapper)) {
-    worker_thread_id_wait_->wait_notice();
-
-    attach(object_id_);
   }
 
   ~dispatcher() noexcept {
     if (worker_thread_.joinable()) {
       terminate();
     }
-  }
 
-  void set_weak_time_source(std::weak_ptr<time_source> value) {
-    std::lock_guard<std::mutex> lock(weak_time_source_mutex_);
-
-    weak_time_source_ = value;
-  }
-
-  std::shared_ptr<time_source> lock_weak_time_source() const {
-    std::lock_guard<std::mutex> lock(weak_time_source_mutex_);
-
-    return weak_time_source_.lock();
-  }
-
-  // Returns false if the dispatcher is terminating or already terminated.
-  bool attach(const object_id& object_id) {
-    std::scoped_lock lock(object_ids_mutex_, mutex_);
-
-    if (exit_) {
-      return false;
-    }
-
-    object_ids_.insert(object_id.get());
-    return true;
-  }
-
-  bool detach(const object_id& object_id) {
-    // Erase `object_id` from object_ids_ if exists.
-
-    {
-      std::scoped_lock lock(object_ids_mutex_, mutex_);
-
-      if (!object_ids_.contains(object_id.get())) {
-        return false;
-      }
-
-      object_ids_.erase(object_id.get());
-
-      std::erase_if(queue_, [&](const auto& e) {
-        return e->get_object_id_value() == object_id.get();
-      });
-    }
-
-    if (!dispatcher_thread()) {
-      // Wait the running function if the running function is owned by object_id.
-
-      std::unique_lock<std::mutex> lock(running_function_object_id_mutex_);
-
-      running_function_object_id_cv_.wait(lock, [this, &object_id] {
-        return running_function_object_id_ != object_id.get();
-      });
-    }
-
-    return true;
-  }
-
-  // Note:
-  // - `function` is intended for cleanup and `detach` does not return until `function` is finished.
-  // - Do not wait (thread::join, etc.) in `function` in order to avoid a deadlock.
-  // - If `detach` is called from the dispatcher thread, `function` is executed inline.
-  //   In that case, `function` might still run even if `terminate()` starts concurrently after `detach` begins.
-  void detach(const object_id& object_id,
-              std::function<void()> function) {
-    if (!detach(object_id)) {
-      return;
-    }
-
-    //
-    // Execute function
-    //
-
-    if (dispatcher_thread()) {
-      function();
-    } else {
-      auto w = make_thread_wait();
-
-      // Run detached function with dispatcher's object_id.
-      // (`object_id` in arguments is already detached.)
-
-      if (enqueue(
-              object_id_,
-              [w, function] {
-                function();
-                w->notify();
-              },
-              when_internal_detached())) {
-        w->wait_notice();
-      }
-    }
-  }
-
-  [[nodiscard]] bool attached(const object_id& object_id) {
-    std::lock_guard<std::mutex> lock(object_ids_mutex_);
-
-    return object_ids_.contains(object_id.get());
+    // Release captures before destroying the state they may call back into.
+    decltype(queue_) canceled_entries;
+    canceled_entries.swap(queue_);
+    canceled_entries.clear();
+    execution_wrapper_ = nullptr;
   }
 
   [[nodiscard]] bool dispatcher_thread() const noexcept {
-    return std::this_thread::get_id() == worker_thread_id_;
+    return current_dispatcher_ == this;
   }
 
-  [[nodiscard]] bool running_detached_function() const {
-    std::lock_guard<std::mutex> lock(running_function_object_id_mutex_);
-
-    return running_function_object_id_ == object_id_.get();
-  }
-
+  // All attached objects must be detached before termination. Pending
+  // ordinary tasks are canceled, and accepted cleanup runs before the worker exits.
   void terminate() {
-    // We should separate `~dispatcher` and `terminate` to ensure dispatcher exists until all jobs are processed.
-    //
-    // Example:
-    // ----------------------------------------
-    // class example final {
-    // public:
-    //   example() : object_id_(pqrs::dispatcher::make_new_object_id()) {
-    //     dispatcher_ = std::make_unique<pqrs::dispatcher::dispatcher>();
-    //     dispatcher_->attach(object_id_);
-    //
-    //     dispatcher_->enqueue(
-    //         object_id_,
-    //         [this] {
-    //           // `dispatcher_` might be nullptr if we call `terminate` before `dispatcher_ = nullptr`.
-    //           dispatcher_->enqueue(
-    //               object_id_,
-    //               [] {
-    //                 std::cout << "hello" << std::endl;
-    //               });
-    //         });
-    //
-    //     dispatcher_->terminate(); // SEGV if comment out this line
-    //     dispatcher_ = nullptr;
-    //   }
-    //
-    // private:
-    //   pqrs::dispatcher::object_id object_id_;
-    //   std::unique_ptr<pqrs::dispatcher::dispatcher> dispatcher_;
-    // };
-    // ----------------------------------------
-
-    if (dispatcher_thread()) {
-      // Do not call pqrs::dispatcher::terminate in the dispatcher thread.
+    if (dispatcher_thread() || cleanup_detach_reservation::active_for(this)) {
+      // Neither the worker nor a cleanup detach can wait for itself to finish.
       abort();
     }
 
+    std::lock_guard<std::mutex> termination_lock(termination_mutex_);
+
     if (worker_thread_.joinable()) {
       {
-        std::lock_guard<std::mutex> lock(mutex_);
+        std::unique_lock<std::mutex> lock(mutex_);
 
-        exit_ = true;
+        // An attached object could no longer run its cleanup on the worker.
+        // A detach that already removed its ID may still be running cleanup.
+        if (!object_ids_.empty()) {
+          abort();
+        }
+        state_ = state::stopping;
+        pending_cleanup_detaches_cv_.wait(lock, [this] {
+          return pending_cleanup_detaches_ == 0;
+        });
+        state_ = state::stopped;
       }
 
       cv_.notify_all();
@@ -202,69 +100,12 @@ public:
     }
   }
 
-  // Note:
-  // - Returns false if the dispatcher is terminating, already terminated, or `object_id` is not attached.
-  // - Do not wait (thread::join, etc.) in `function` in order to avoid a deadlock.
-  bool enqueue(const object_id& object_id,
-               std::function<void()> function,
-               time_point when = when_immediately()) {
-    auto id = object_id.get();
-
-    {
-      std::scoped_lock lock(object_ids_mutex_, mutex_);
-
-      if (!object_ids_.contains(id)) {
-        return false;
-      }
-
-      if (exit_) {
-        return false;
-      }
-
-      auto new_entry = std::make_unique<entry>(
-          id,
-          [this, id, function = std::move(function)] {
-            // Check `id` is attached.
-
-            {
-              std::lock_guard<std::mutex> lock(object_ids_mutex_);
-
-              if (!object_ids_.contains(id)) {
-                return;
-              }
-            }
-
-            // Execute `function`.
-
-            function();
-          },
-          when);
-
-      if (when == when_internal_detached()) {
-        queue_.push_front(std::move(new_entry));
-      } else {
-        // queue_ must be sorted by when_.
-        auto it = std::ranges::upper_bound(
-            queue_,
-            when,
-            std::less<>{},
-            [](const auto& e) {
-              return e->get_when();
-            });
-        queue_.insert(it, std::move(new_entry));
-      }
-    }
-
-    cv_.notify_all();
-    return true;
-  }
-
   void invoke() noexcept {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      ++time_update_count_;
+    }
     cv_.notify_all();
-  }
-
-  static constexpr time_point when_internal_detached() noexcept {
-    return time_point(duration::zero());
   }
 
   static constexpr time_point when_immediately() noexcept {
@@ -272,195 +113,375 @@ public:
   }
 
 private:
-  class entry final {
+  std::shared_ptr<time_source> lock_weak_time_source() const {
+    return weak_time_source_.lock();
+  }
+
+  enum class state {
+    running,
+    stopping,
+    stopped,
+  };
+
+  bool attach(const detail::object_id& object_id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    if (state_ != state::running) {
+      return false;
+    }
+
+    object_ids_.insert(object_id.get());
+    return true;
+  }
+
+  class cleanup_detach_reservation final {
   public:
-    entry(uint64_t object_id_value,
-          std::function<void()> function,
-          time_point when)
-        : object_id_value_(object_id_value),
-          function_(std::move(function)),
-          when_(when) {
+    explicit cleanup_detach_reservation(dispatcher& dispatcher) noexcept
+        : dispatcher_(dispatcher) {
     }
 
-    [[nodiscard]] uint64_t get_object_id_value() const noexcept {
-      return object_id_value_;
+    cleanup_detach_reservation(const cleanup_detach_reservation&) = delete;
+    cleanup_detach_reservation& operator=(const cleanup_detach_reservation&) = delete;
+
+    ~cleanup_detach_reservation() {
+      if (active_) {
+        if (current_ != this) {
+          abort();
+        }
+        current_ = previous_;
+        dispatcher_.finish_cleanup_detach();
+      }
     }
 
-    [[nodiscard]] time_point get_when() const noexcept {
-      return when_;
+    void activate() noexcept {
+      previous_ = current_;
+      current_ = this;
+      active_ = true;
     }
 
-    void call_function() const {
-      function_();
+    [[nodiscard]] static bool active_for(const dispatcher* dispatcher) noexcept {
+      for (auto current = current_; current; current = current->previous_) {
+        if (&current->dispatcher_ == dispatcher) {
+          return true;
+        }
+      }
+      return false;
     }
 
   private:
-    uint64_t object_id_value_;
-    std::function<void()> function_;
-    time_point when_;
+    dispatcher& dispatcher_;
+    cleanup_detach_reservation* previous_{nullptr};
+    bool active_{false};
+    inline static thread_local cleanup_detach_reservation* current_{nullptr};
+  };
+
+  // Returns false if the ID is no longer attached. That result does not wait
+  // for another detach of the same ID or for its running callback to finish.
+  bool detach(const detail::object_id& object_id) {
+    return detach_impl(object_id, nullptr);
+  }
+
+  bool detach_impl(const detail::object_id& object_id,
+                   cleanup_detach_reservation* reservation) {
+    // Erase `object_id` from object_ids_ if exists.
+
+    const auto id = object_id.get();
+    std::vector<std::unique_ptr<entry>> canceled_entries;
+
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+
+      if (!object_ids_.contains(id)) {
+        return false;
+      }
+
+      canceled_entries.reserve(queue_.size());
+      if (reservation) {
+        reservation->activate();
+        ++pending_cleanup_detaches_;
+      }
+      object_ids_.erase(id);
+
+      std::erase_if(queue_, [&](auto& e) {
+        if (e->object_id_value != id) {
+          return false;
+        }
+        canceled_entries.push_back(std::move(e));
+        return true;
+      });
+    }
+
+    // Captured objects may call back into the dispatcher when destroyed.
+    canceled_entries.clear();
+
+    if (!dispatcher_thread()) {
+      // Wait the running function if the running function is owned by object_id.
+
+      std::unique_lock<std::mutex> lock(mutex_);
+
+      running_function_object_id_cv_.wait(lock, [this, id] {
+        return running_function_object_id_ != id;
+      });
+    }
+
+    return true;
+  }
+
+  // Note:
+  // - Returns true if the object was detached and `function` finished.
+  //   Returns false if the object was already detached.
+  //   An already detached result does not wait for another detach to finish.
+  // - Exceptions from cleanup propagate to the caller of detach.
+  // - An empty function detaches without running cleanup.
+  // - Do not wait (thread::join, etc.) in `function` in order to avoid a deadlock.
+  // - If `detach` is called from the dispatcher thread, `function` is executed inline.
+  //   Termination waits for an accepted detach to finish preparing cleanup.
+  bool detach(const detail::object_id& object_id,
+              std::function<void()> function) {
+    if (!function) {
+      return detach(object_id);
+    }
+
+    cleanup_detach_reservation reservation(*this);
+    if (!detach_impl(object_id, &reservation)) {
+      return false;
+    }
+
+    if (dispatcher_thread()) {
+      function();
+      return true;
+    }
+
+    auto completion = std::make_shared<std::promise<void>>();
+    auto result = completion->get_future();
+    auto cleanup = std::make_unique<entry>(
+        std::nullopt,
+        [completion, function = std::move(function)]() mutable {
+          try {
+            function();
+          } catch (...) {
+            auto exception = std::current_exception();
+            function = nullptr;
+            completion->set_exception(exception);
+            return;
+          }
+          // Release cleanup captures before waking the detaching thread.
+          function = nullptr;
+          completion->set_value();
+        });
+
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      cleanup_queue_.push_back(std::move(cleanup));
+    }
+
+    cv_.notify_all();
+    result.get();
+    return true;
+  }
+
+  void finish_cleanup_detach() {
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+      --pending_cleanup_detaches_;
+    }
+    pending_cleanup_detaches_cv_.notify_all();
+  }
+
+  [[nodiscard]] bool attached(const detail::object_id& object_id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    return object_ids_.contains(object_id.get());
+  }
+
+  // Note:
+  // - Returns false if `function` is empty, the dispatcher is terminating or
+  //   already terminated, or `object_id` is not attached.
+  // - Do not wait (thread::join, etc.) in `function` in order to avoid a deadlock.
+  bool enqueue(const detail::object_id& object_id,
+               std::function<void()> function,
+               time_point when = when_immediately()) {
+    if (!function) {
+      return false;
+    }
+
+    auto id = object_id.get();
+    std::unique_ptr<entry> new_entry;
+
+    {
+      std::lock_guard<std::mutex> lock(mutex_);
+
+      if (state_ != state::running || !object_ids_.contains(id)) {
+        return false;
+      }
+
+      new_entry = std::make_unique<entry>(id, std::move(function), when);
+      auto it = std::ranges::upper_bound(
+          queue_,
+          when,
+          std::less<>{},
+          [](const auto& e) {
+            return e->when;
+          });
+      queue_.insert(it, std::move(new_entry));
+    }
+
+    cv_.notify_all();
+    return true;
+  }
+
+  struct entry final {
+    std::optional<uint64_t> object_id_value;
+    std::function<void()> function;
+    time_point when{};
   };
 
   void run_worker() {
-    worker_thread_id_ = std::this_thread::get_id();
-    worker_thread_id_wait_->notify();
-
     while (true) {
       std::unique_ptr<entry> e;
 
       {
         std::unique_lock<std::mutex> lock(mutex_);
 
-        // ----------------------------------------
+        cv_.wait(lock, [this] {
+          return state_ == state::stopped || !cleanup_queue_.empty() || !queue_.empty();
+        });
 
-        const auto calculate_duration = [this] {
-          auto now = when_immediately();
-          auto when = when_immediately();
-
-          if (auto s = lock_weak_time_source()) {
-            auto n = s->now();
-            if (now < n) {
-              now = n;
-            }
-          }
-
-          if (!queue_.empty()) {
-            when = queue_.front()->get_when();
-          }
-
-          if (now < when) {
-            return when - now;
-          }
-
-          return duration::zero();
-        };
-
-        // ----------------------------------------
-        // Wait
-
-        auto d = calculate_duration();
-
-        if (d == duration::zero()) {
-          cv_.wait(lock, [this] {
-            return exit_ || !queue_.empty();
-          });
-        } else {
-          // when > now
-          cv_.wait_for(lock, d, [this, &calculate_duration] {
-            if (exit_) {
-              return true;
-            }
-
-            if (queue_.empty()) {
-              return false;
-            }
-
-            if (calculate_duration() == duration::zero()) {
-              return true;
-            }
-
-            return false;
-          });
-        }
-
-        // ----------------------------------------
-        // Check condition
-
-        if (exit_) {
+        // Accepted cleanup functions must finish before terminate joins the worker.
+        if (!cleanup_queue_.empty()) {
+          e = std::move(cleanup_queue_.front());
+          cleanup_queue_.pop_front();
+        } else if (state_ == state::stopped) {
           break;
-        }
+        } else {
+          // A custom time source can call back into the dispatcher.
+          const auto time_update_count = time_update_count_;
+          lock.unlock();
+          auto now = when_immediately();
+          if (auto s = lock_weak_time_source()) {
+            now = std::max(now, s->now());
+          }
+          lock.lock();
 
-        // Check `duration` again.
-
-        d = calculate_duration();
-
-        if (d > duration::zero()) {
-          continue;
-        }
-
-        // ----------------------------------------
-
-        if (!queue_.empty()) {
+          // Recheck shutdown and queue state after sampling the clock. An
+          // invoke during the sample can also make the sampled time stale.
+          if (state_ == state::stopped || !cleanup_queue_.empty() || queue_.empty() ||
+              time_update_count_ != time_update_count) {
+            continue;
+          }
+          auto when = queue_.front()->when;
+          if (now < when) {
+            cv_.wait_for(lock, when - now);
+            continue;
+          }
           e = std::move(queue_.front());
           queue_.pop_front();
         }
+        // Publish the running ID before releasing the lock used by detach.
+        running_function_object_id_ = e->object_id_value;
       }
 
-      if (e) {
-        // Set running_function_object_id_
-
-        {
-          std::lock_guard<std::mutex> lock(running_function_object_id_mutex_);
-
-          running_function_object_id_ = e->get_object_id_value();
+      const auto call_function = [this, &e] {
+        try {
+          bool should_call = true;
+          if (e->object_id_value) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            should_call = object_ids_.contains(*e->object_id_value);
+          }
+          if (should_call) {
+            e->function();
+          }
+        } catch (...) {
+          // Release captures inside execution_wrapper before propagating.
+          e.reset();
+          throw;
         }
 
-        running_function_object_id_cv_.notify_all();
+        // Release captures inside execution_wrapper, even for canceled work.
+        e.reset();
+      };
 
-        // Run function
-
-        const auto call_function = [&e] {
-          try {
-            e->call_function();
-          } catch (...) {
-            // Release resources captured by the entry inside execution_wrapper
-            // before propagating the exception to it.
-            e.reset();
-            throw;
+      if (execution_wrapper_) {
+        enum class wrapper_call_state {
+          not_called,
+          running,
+          completed,
+        };
+        auto state = std::make_shared<std::atomic<wrapper_call_state>>(wrapper_call_state::not_called);
+        const auto checked_call_function = [state, &call_function] {
+          auto expected = wrapper_call_state::not_called;
+          if (!state->compare_exchange_strong(expected, wrapper_call_state::running)) {
+            abort();
           }
 
-          // Release resources captured by the entry inside execution_wrapper.
-          e.reset();
+          try {
+            call_function();
+          } catch (...) {
+            state->store(wrapper_call_state::completed);
+            throw;
+          }
+          state->store(wrapper_call_state::completed);
         };
 
-        if (execution_wrapper_) {
-          execution_wrapper_(call_function);
-        } else {
-          call_function();
+        execution_wrapper_(checked_call_function);
+        if (state->load() != wrapper_call_state::completed) {
+          abort();
         }
-
-        // Unset running_function_object_id_
-
-        {
-          std::lock_guard<std::mutex> lock(running_function_object_id_mutex_);
-
-          running_function_object_id_ = std::nullopt;
-        }
-
-        running_function_object_id_cv_.notify_all();
+      } else {
+        call_function();
       }
+
+      {
+        std::lock_guard<std::mutex> lock(mutex_);
+        running_function_object_id_.reset();
+      }
+      running_function_object_id_cv_.notify_all();
     }
   }
 
-  std::weak_ptr<time_source> weak_time_source_;
-  mutable std::mutex weak_time_source_mutex_;
+  const std::weak_ptr<time_source> weak_time_source_;
 
-  std::thread::id worker_thread_id_;
-  std::shared_ptr<thread_wait> worker_thread_id_wait_{make_thread_wait()};
+  // Each thread has its own copy, initially null. A worker sets its copy once
+  // before entering run_worker() and clears it when the loop exits, even if
+  // the dispatcher instance is still alive. Other threads keep a null copy.
+  //
+  // With two dispatcher instances A and B:
+  //
+  // Calling thread | current_dispatcher_ | A.dispatcher_thread() | B.dispatcher_thread()
+  // ---------------|---------------------|-----------------------|----------------------
+  // Main thread    | nullptr             | false                 | false
+  // A's worker     | &A                  | true                  | false
+  // B's worker     | &B                  | false                 | true
+  inline static thread_local const dispatcher* current_dispatcher_{nullptr};
 
   std::deque<std::unique_ptr<entry>> queue_;
-  bool exit_{false};
+  std::deque<std::unique_ptr<entry>> cleanup_queue_;
+  state state_{state::running};
+  uint64_t time_update_count_{0};
 
-  // Protects queue_, exit_, and the worker thread wait condition.
-  // Lock order: acquire object_ids_mutex_ before mutex_ if both are needed.
+  // Protects both queues, registered IDs, the running ID, and wakeup state.
   std::mutex mutex_;
 
   std::condition_variable cv_;
+  size_t pending_cleanup_detaches_{0};
+  std::condition_variable pending_cleanup_detaches_cv_;
 
-  // `object_id_` is for a function after detach
-  object_id object_id_{make_new_object_id()};
   std::unordered_set<uint64_t> object_ids_;
-  std::mutex object_ids_mutex_;
 
   std::optional<uint64_t> running_function_object_id_;
-  mutable std::mutex running_function_object_id_mutex_;
   std::condition_variable running_function_object_id_cv_;
 
   // This member must be initialized before worker_thread_ starts.
   execution_wrapper execution_wrapper_;
 
+  // Serializes joining the worker without holding its queue mutex.
+  std::mutex termination_mutex_;
+
   // Start the worker after all members it uses have been initialized.
   std::thread worker_thread_{[this] {
+    current_dispatcher_ = this;
     run_worker();
+    current_dispatcher_ = nullptr;
   }};
 };
 } // namespace pqrs::dispatcher

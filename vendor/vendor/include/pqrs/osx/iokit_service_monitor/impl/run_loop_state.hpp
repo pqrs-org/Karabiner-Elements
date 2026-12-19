@@ -11,15 +11,23 @@
 
 namespace pqrs::osx {
 struct iokit_service_monitor::run_loop_state final : std::enable_shared_from_this<run_loop_state> {
-  run_loop_state(pqrs::not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread,
+private:
+  detail::iokit_service_monitor_shared_run_loop_thread::lease run_loop_lease_;
+
+public:
+  run_loop_state(detail::iokit_service_monitor_shared_run_loop_thread::lease run_loop_lease,
                  CFDictionaryRef _Nonnull matching_dictionary,
                  pqrs::not_null_shared_ptr_t<dispatcher_state> dispatcher_state)
-      : run_loop_thread_(run_loop_thread),
+      : run_loop_lease_(std::move(run_loop_lease)),
         matching_dictionary_(matching_dictionary),
         dispatcher_state_(dispatcher_state) {
   }
 
-  // This method is executed in run_loop_thread_.
+  [[nodiscard]] cf::run_loop_thread& run_loop_thread() const noexcept {
+    return *run_loop_lease_.thread();
+  }
+
+  // This method is executed on the shared run loop thread.
   void start(const std::shared_ptr<start_completion_handler>& completion) {
     if (!dispatcher_state_->active_.load()) {
       finish_start({start_status::cancelled}, completion);
@@ -42,7 +50,7 @@ struct iokit_service_monitor::run_loop_state final : std::enable_shared_from_thi
       }
 
       if (auto loop_source = IONotificationPortGetRunLoopSource(notification_port_)) {
-        run_loop_thread_->add_source(loop_source);
+        run_loop_thread().add_source(loop_source);
       } else {
         IONotificationPortDestroy(notification_port_);
         notification_port_ = nullptr;
@@ -108,14 +116,16 @@ struct iokit_service_monitor::run_loop_state final : std::enable_shared_from_thi
     finish_start(result, completion);
   }
 
-  // This method is executed in run_loop_thread_.
+  // This method is executed on the shared run loop thread.
   void stop(const std::shared_ptr<stop_completion_handler>& completion) {
     if (dispatcher_state_->active_.load()) {
       stop_notifications();
     }
 
     complete_after_dispatch(completion, stop_status::stopped, stop_status::cancelled,
-                            [](dispatcher_state& output, stop_status&) { output.stop(); });
+                            [](dispatcher_state& output, stop_status&) {
+                              output.stop();
+                            });
   }
 
   void dispose() {
@@ -130,14 +140,14 @@ struct iokit_service_monitor::run_loop_state final : std::enable_shared_from_thi
     dispatcher_state_->finish_shutdown();
   }
 
-  // This method is executed in run_loop_thread_.
+  // This method is executed on the shared run loop thread.
   void stop_notifications() {
     matched_notification_ = iokit_iterator();
     terminated_notification_ = iokit_iterator();
 
     if (notification_port_) {
       if (auto loop_source = IONotificationPortGetRunLoopSource(notification_port_)) {
-        run_loop_thread_->remove_source(loop_source);
+        run_loop_thread().remove_source(loop_source);
       }
 
       IONotificationPortDestroy(notification_port_);
@@ -150,7 +160,9 @@ private:
 
   void finish_start(start_result result, const std::shared_ptr<start_completion_handler>& completion) {
     complete_after_dispatch(completion, result, start_result{start_status::cancelled},
-                            [](dispatcher_state& output, start_result& result) { output.finish_start(result); });
+                            [](dispatcher_state& output, start_result& result) {
+                              output.finish_start(result);
+                            });
   }
 
   template <typename Handler, typename Result, typename Task>
@@ -202,7 +214,7 @@ private:
           if (auto completion = weak_completion.lock()) {
             // The handler can trigger shutdown. Queue bookkeeping first.
             if (auto self = weak.lock()) {
-              self->run_loop_thread_->enqueue(^{
+              self->run_loop_thread().enqueue(^{
                 if (auto self = weak.lock()) {
                   self->remove_completion(id);
                 }
@@ -242,7 +254,7 @@ private:
     if (!completion_watch_timer_) {
       std::abort();
     }
-    CFRunLoopAddTimer(run_loop_thread_->get_run_loop(), *completion_watch_timer_, kCFRunLoopCommonModes);
+    CFRunLoopAddTimer(run_loop_thread().get_run_loop(), *completion_watch_timer_, kCFRunLoopCommonModes);
   }
 
   void stop_watching_completions() {
@@ -290,10 +302,6 @@ private:
     }
   }
 
-public:
-  pqrs::not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread_;
-
-private:
   cf::cf_ptr<CFDictionaryRef> matching_dictionary_;
   pqrs::not_null_shared_ptr_t<dispatcher_state> dispatcher_state_;
 

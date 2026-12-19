@@ -14,9 +14,9 @@
 namespace pqrs::osx {
 // Hold signals separately from the public object so an in-flight callback
 // can finish even if it releases the last owner of the monitor.
-struct iokit_hid_device_events_monitor::delivery final : dispatcher::extra::dispatcher_client,
+struct iokit_hid_device_events_monitor::delivery final : dispatcher::dispatcher_client,
                                                          std::enable_shared_from_this<delivery> {
-  dispatcher::extra::dispatcher_client_constructor_exception_guard guard{*this};
+  dispatcher::dispatcher_client_constructor_exception_guard guard{*this};
 
   explicit delivery(std::weak_ptr<dispatcher::dispatcher> dispatcher)
       : dispatcher_client(std::move(dispatcher)) {
@@ -28,12 +28,7 @@ struct iokit_hid_device_events_monitor::delivery final : dispatcher::extra::disp
   }
 
   [[nodiscard]] bool can_deliver() const {
-    if (auto dispatcher = weak_dispatcher_.lock(); dispatcher && active) {
-      // Attaching the existing ID is idempotent and checks for termination
-      // under the dispatcher lock without adding work to its queue.
-      return dispatcher->attach(object_id_);
-    }
-    return false;
+    return active && attached();
   }
 
   template <typename Function>
@@ -71,7 +66,11 @@ struct iokit_hid_device_events_monitor::delivery final : dispatcher::extra::disp
     return notifications_.connect([weak = weak_from_this(), stored = std::move(stored)](const notification& event, std::exception_ptr& first_error) {
       if (auto self = weak.lock(); self && self->active) {
         try {
-          std::visit([&](const auto& payload) { payload.deliver(*stored); }, event);
+          std::visit(
+              [&](const auto& payload) {
+                payload.deliver(*stored);
+              },
+              event);
         } catch (...) {
           if (!first_error) {
             first_error = std::current_exception();

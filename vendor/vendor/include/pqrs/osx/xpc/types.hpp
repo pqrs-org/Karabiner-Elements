@@ -16,6 +16,10 @@
 
 namespace pqrs::osx::xpc {
 
+enum class make_error {
+  invalid_options,
+};
+
 // Describes local submission. Accepted requests report their eventual result
 // through the completion on the dispatcher.
 enum class submission_result {

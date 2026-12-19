@@ -16,9 +16,23 @@ namespace pqrs::osx::xpc {
 // Unexpected exceptions also stop processing and require owner recovery.
 class listener final : private impl::transport<listener_options> {
 public:
+  // Report invalid options without throwing. Standard C++ allocation failures may still throw.
+  [[nodiscard]] static std::expected<std::unique_ptr<listener>, make_error> make(
+      std::weak_ptr<pqrs::dispatcher::dispatcher> dispatcher,
+      const listener_options& options = {}) {
+    if (!options.validate()) {
+      return std::unexpected(make_error::invalid_options);
+    }
+    return std::unique_ptr<listener>(new listener(std::move(dispatcher), options));
+  }
+
+private:
   listener(std::weak_ptr<pqrs::dispatcher::dispatcher> dispatcher,
-           const listener_options& options = {})
+           const listener_options& options)
       : impl::transport<listener_options>(dispatcher, options) {}
+
+public:
+  ~listener() override = default;
 
   using impl::transport<listener_options>::async_cancel_peer;
   using impl::transport<listener_options>::async_reply;

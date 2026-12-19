@@ -15,9 +15,23 @@ namespace pqrs::osx::xpc {
 // returned, then follow client_recovery_request::recommended_action.
 class client final : private impl::transport<client_options> {
 public:
+  // Report invalid options without throwing. Standard C++ allocation failures may still throw.
+  [[nodiscard]] static std::expected<std::unique_ptr<client>, make_error> make(
+      std::weak_ptr<pqrs::dispatcher::dispatcher> dispatcher,
+      const client_options& options = {}) {
+    if (!options.validate()) {
+      return std::unexpected(make_error::invalid_options);
+    }
+    return std::unique_ptr<client>(new client(std::move(dispatcher), options));
+  }
+
+private:
   client(std::weak_ptr<pqrs::dispatcher::dispatcher> dispatcher,
-         const client_options& options = {})
+         const client_options& options)
       : impl::transport<client_options>(dispatcher, options) {}
+
+public:
+  ~client() override = default;
 
   using impl::transport<client_options>::async_cancel_peer;
   using impl::transport<client_options>::async_reply;

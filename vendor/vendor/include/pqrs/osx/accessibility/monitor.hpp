@@ -9,11 +9,9 @@
 #include "impl/impl.h"
 #include <atomic>
 #include <cstdlib>
-#include <dispatch/dispatch.h>
 #include <functional>
 #include <memory>
 #include <mutex>
-#include <optional>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>
@@ -22,7 +20,7 @@
 #include <variant>
 
 namespace pqrs::osx::accessibility {
-class monitor final : public dispatcher::extra::dispatcher_client {
+class monitor final : public dispatcher::dispatcher_client {
 public:
   // Selects the Accessibility features used by the monitor.
   struct configuration final {
@@ -57,10 +55,9 @@ public:
 
   // Omitted handlers are ignored. Both handlers run on the dispatcher thread.
   // Lvalues are copied. Rvalues are cleared when their handlers are taken.
-  // Stored captures are destroyed asynchronously on a background queue,
-  // including when an inactive monitor rejects the subscription.
   // Keep the connection while notifications are needed and reset or destroy
-  // it outside its callbacks.
+  // it outside its callbacks. Handler captures are destroyed synchronously
+  // by the thread that releases the last reference to them.
   [[nodiscard]] signal_slot::scoped_connection connect(const handlers& callbacks) {
     return connect(handlers(callbacks));
   }
@@ -70,12 +67,20 @@ public:
       return {};
     }
 
-    auto stored = store_handlers(callbacks);
+    auto stored = std::make_shared<handlers>();
+    // Moving a std::function can leave the source holding its target.
+    stored->frontmost_application_changed.swap(callbacks.frontmost_application_changed);
+    stored->focused_ui_element_changed.swap(callbacks.focused_ui_element_changed);
     if (!active_.load()) {
       return {};
     }
 
-    auto connection = notifications_.connect([callbacks = std::move(stored)](const notification& event) {
+    auto notifications = get_notifications();
+    if (!notifications) {
+      return {};
+    }
+
+    auto connection = notifications->connect([callbacks = std::move(stored)](const notification& event) {
       if (const auto* snapshot = std::get_if<application_snapshot>(&event)) {
         if (callbacks->frontmost_application_changed) {
           callbacks->frontmost_application_changed(*snapshot);
@@ -95,22 +100,8 @@ public:
 private:
   using notification = std::variant<application_snapshot, focused_ui_element_snapshot>;
 
-  static std::shared_ptr<handlers> store_handlers(handlers& callbacks) {
-    std::shared_ptr<handlers> stored(new handlers, [](handlers* value) {
-      // A capture destructor can wait for MainActor or the dispatcher.
-      dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), value, [](void* context) {
-        delete static_cast<handlers*>(context);
-      });
-    });
-
-    // Moving a std::function can leave the source holding its target.
-    stored->frontmost_application_changed.swap(callbacks.frontmost_application_changed);
-    stored->focused_ui_element_changed.swap(callbacks.focused_ui_element_changed);
-    return stored;
-  }
-
   // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
   monitor(const monitor&) = delete;
 
@@ -144,7 +135,14 @@ private:
     unregister_callback();
 
     detach_from_dispatcher();
-    notifications_.unsafe_disconnect_all_slots();
+
+    // A caller may retain this monitor and its connection after termination.
+    // Destroy the signal now to disconnect those handles and release handlers.
+    std::shared_ptr<notification_signal> notifications;
+    {
+      std::lock_guard lock(notifications_mutex_);
+      notifications.swap(notifications_);
+    }
   }
 
 public:
@@ -352,12 +350,16 @@ private:
       // `force` is non-zero when async_trigger() explicitly requests callbacks even if the snapshot is unchanged.
       if (forced || *last_application_ != *current_application) {
         last_application_ = current_application;
-        notifications_(current_application);
+        if (auto notifications = get_notifications()) {
+          (*notifications)(current_application);
+        }
       }
 
       if (forced || *last_focused_ui_element_ != *current_focused_ui_element) {
         last_focused_ui_element_ = current_focused_ui_element;
-        notifications_(current_focused_ui_element);
+        if (auto notifications = get_notifications()) {
+          (*notifications)(current_focused_ui_element);
+        }
       }
     });
   }
@@ -367,7 +369,14 @@ private:
   // Distinguishes delayed operations from a previous shared monitor instance.
   static inline std::atomic_uint64_t next_generation_{1};
 
-  signal_slot::signal<void(const notification&)> notifications_;
+  using notification_signal = signal_slot::signal<void(const notification&)>;
+  std::shared_ptr<notification_signal> get_notifications() {
+    std::lock_guard lock(notifications_mutex_);
+    return notifications_;
+  }
+
+  std::mutex notifications_mutex_;
+  std::shared_ptr<notification_signal> notifications_{std::make_shared<notification_signal>()};
   application_snapshot last_application_{std::make_shared<const application>()};
   focused_ui_element_snapshot last_focused_ui_element_{std::make_shared<const focused_ui_element>()};
   const uint64_t generation_{next_generation_.fetch_add(1)};

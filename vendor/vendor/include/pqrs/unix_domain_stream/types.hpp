@@ -15,6 +15,31 @@
 
 namespace pqrs::unix_domain_stream {
 
+class client;
+class server;
+
+namespace impl {
+class state_test_access;
+
+// Only the checked public factories can create this token in normal code.
+class validated_arguments final {
+  friend class ::pqrs::unix_domain_stream::client;
+  friend class ::pqrs::unix_domain_stream::server;
+  friend class state_test_access;
+
+public:
+  validated_arguments(const validated_arguments&) = default;
+
+private:
+  validated_arguments() = default;
+};
+} // namespace impl
+
+enum class make_error {
+  invalid_options,
+  empty_peer_verifier,
+};
+
 // An accepted operation entered the local submission queue. Requests report
 // subsequent send or response failures through their completion handler.
 enum class submission_result {

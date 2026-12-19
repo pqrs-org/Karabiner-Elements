@@ -20,10 +20,10 @@
 #include <utility>
 
 namespace pqrs::osx::session {
-class monitor final : public dispatcher::extra::dispatcher_client {
+class monitor final : public dispatcher::dispatcher_client {
 private:
   // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
   struct handlers final {

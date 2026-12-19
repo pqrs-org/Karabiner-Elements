@@ -1,6 +1,6 @@
 #pragma once
 
-// pqrs::osx::file_monitor v4.0.0
+// pqrs::osx::file_monitor v4.1.0
 
 // (C) Copyright Takayama Fumihiko 2018.
 // Distributed under the Boost Software License, Version 1.0.
@@ -46,10 +46,10 @@
 #include <vector>
 
 namespace pqrs::osx {
-class file_monitor final : public dispatcher::extra::dispatcher_client {
+class file_monitor final : public dispatcher::dispatcher_client {
 private:
   // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
   struct parameters final {

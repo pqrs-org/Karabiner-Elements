@@ -35,14 +35,14 @@ extern char** environ;
 
 namespace pqrs::process {
 // Capture output from commands such as top -l as it arrives.
-class process final : public dispatcher::extra::dispatcher_client {
+class process final : public dispatcher::dispatcher_client {
 private:
   friend struct process_test_access;
 
   using output_buffer = std::shared_ptr<const std::vector<uint8_t>>;
 
   // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
   struct handlers final {

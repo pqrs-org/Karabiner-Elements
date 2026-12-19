@@ -6,7 +6,7 @@
 
 // `pqrs::dispatcher::extra::timer` can be used safely in a multi-threaded environment.
 
-#include "dispatcher_client.hpp"
+#include "../dispatcher_client.hpp"
 #include <atomic>
 #include <utility>
 
@@ -21,35 +21,43 @@ namespace pqrs::dispatcher::extra {
 
 class timer final {
 public:
-  timer(dispatcher_client& dispatcher_client) noexcept
-      : dispatcher_client_(dispatcher_client) {
+  timer(dispatcher_client& client) noexcept
+      : client_(client) {
   }
 
   ~timer() {
-    if (dispatcher_client_.attached()) {
-      // Do not release timer before `dispatcher_client_` is detached.
+    if (client_.attached()) {
+      // Do not release timer before `client_` is detached.
       abort();
     }
   }
 
   // First, `function` is called once, and then `function` is called every interval specified by `interval`.
+  // An empty function or a zero or negative interval stops the timer.
   void start(std::function<void()> function,
              duration interval) {
-    enabled_ = dispatcher_client_.enqueue_to_dispatcher([this, function = std::move(function), interval] {
+    if (!function || interval <= duration::zero()) {
+      stop();
+      return;
+    }
+
+    enabled_ = client_.enqueue_to_dispatcher([this, function = std::move(function), interval] mutable {
+      // The old callback can own the timer. Release it after the update.
+      auto previous_function = std::exchange(function_, std::move(function));
       ++current_function_id_;
-      function_ = function;
       interval_ = interval;
 
-      call_function(current_function_id_);
+      call_function(current_function_id_, callback_kind::initial);
     });
   }
 
   void stop() {
     enabled_ = false;
 
-    dispatcher_client_.enqueue_to_dispatcher([this] {
+    client_.enqueue_to_dispatcher([this] {
+      // The old callback can own the timer. Release it after the update.
+      auto previous_function = std::exchange(function_, nullptr);
       ++current_function_id_;
-      function_ = nullptr;
       interval_ = duration::zero();
     });
   }
@@ -59,17 +67,21 @@ public:
     return enabled_;
   }
 
-  // Update the interval.
-  // Any `function` call reserved before calling this method will be canceled, and the `function` will be called after `interval` duration.
+  // Update the interval on the dispatcher. Once the change is processed,
+  // pending periodic callbacks from the old interval are canceled and the
+  // next tick is scheduled using the new interval. The initial callback
+  // queued by start() still runs.
   //
   // Special cases:
-  // - If `interval` == duration::zero(), this method works same as `stop`.
+  // - A zero or negative interval stops the timer.
   // - If `interval` is same as the current interval, this method does nothing.
+  // - While stopped, a positive interval is stored without scheduling callbacks.
+  //   A subsequent `start` uses the interval passed to it.
   void set_interval(duration interval) {
-    if (interval == duration::zero()) {
+    if (interval <= duration::zero()) {
       stop();
     } else {
-      if (!dispatcher_client_.enqueue_to_dispatcher([this, interval] {
+      if (!client_.enqueue_to_dispatcher([this, interval] {
             if (interval_ == interval) {
               return;
             }
@@ -77,7 +89,7 @@ public:
             ++current_function_id_;
             interval_ = interval;
 
-            if (!enqueue(current_function_id_)) {
+            if (function_ && !enqueue(current_function_id_)) {
               enabled_ = false;
             }
           })) {
@@ -87,23 +99,25 @@ public:
   }
 
 private:
+  enum class callback_kind {
+    initial,
+    periodic,
+  };
+
   // This method is executed in the dispatcher thread.
-  void call_function(int function_id) {
-    if (current_function_id_ != function_id) {
+  void call_function(int function_id, callback_kind kind) {
+    if (current_function_id_ != function_id || !function_) {
       return;
     }
 
-    if (function_) {
-      // We should capture function_ to call proper function even if function_ is updated in `start` or `stop` method.
-      auto f = function_;
-
-      // The `function_` call must be wrapped in enqueue_to_dispatcher in order to avoid heap-use-after-free when the timer itself is destroyed in `function_`.
-      if (!dispatcher_client_.enqueue_to_dispatcher([f] {
-            f();
-          })) {
-        enabled_ = false;
-        return;
-      }
+    // Run the callback separately so it can destroy the timer safely.
+    if (!client_.enqueue_to_dispatcher([this, function = function_, function_id, kind] {
+          if (kind == callback_kind::initial || current_function_id_ == function_id) {
+            function();
+          }
+        })) {
+      enabled_ = false;
+      return;
     }
 
     if (!enqueue(function_id)) {
@@ -112,14 +126,14 @@ private:
   }
 
   bool enqueue(int function_id) {
-    return dispatcher_client_.enqueue_to_dispatcher(
+    return client_.enqueue_to_dispatcher(
         [this, function_id] {
-          call_function(function_id);
+          call_function(function_id, callback_kind::periodic);
         },
-        dispatcher_client_.when_now() + interval_);
+        client_.when_now() + interval_);
   }
 
-  dispatcher_client& dispatcher_client_;
+  dispatcher_client& client_;
   int current_function_id_{0};
   std::function<void()> function_;
   duration interval_{duration::zero()};

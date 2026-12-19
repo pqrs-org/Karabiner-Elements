@@ -1,6 +1,6 @@
 #pragma once
 
-// pqrs::osx::iokit_service_monitor v7.0.0
+// pqrs::osx::iokit_service_monitor v9.0.0
 
 // (C) Copyright Takayama Fumihiko 2018.
 // Distributed under the Boost Software License, Version 1.0.
@@ -17,6 +17,7 @@
 #include <pqrs/osx/iokit_iterator.hpp>
 #include <pqrs/osx/iokit_object_ptr.hpp>
 #include <pqrs/osx/iokit_registry_entry.hpp>
+#include <pqrs/osx/iokit_service_monitor/impl/shared_run_loop_thread.hpp>
 #include <pqrs/osx/iokit_types.hpp>
 #include <pqrs/osx/kern_return.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>
@@ -74,9 +75,10 @@ public:
   // the monitor, that handler can finish and later handlers are skipped.
   // If handlers throw, delivery continues and the first exception is rethrown
   // on the dispatcher after delivery of the notification or the current scan.
-  // Once stored, subscription and completion handlers are destroyed on a
-  // background queue when their last reference is released. This includes
-  // handlers rejected because shutdown has already begun.
+  // Subscription and completion handlers are destroyed synchronously on the
+  // thread that releases their last reference, including rejected handlers.
+  // Capture destructors must not synchronously wait for the dispatcher or run
+  // loop, since either worker can release a handler.
   // Omitted handlers are ignored. The returned handle owns the whole subscription.
   // Copy lvalue handlers and transfer rvalue handlers into the subscription.
   // Reset or destroy the handle outside its callbacks to disconnect and wait for delivery.
@@ -85,20 +87,26 @@ public:
 
   iokit_service_monitor(const iokit_service_monitor&) = delete;
 
-  // Creating cf::run_loop_thread instances may rarely prevent CFRunLoop processing from starting,
-  // particularly when the system is under heavy load on macOS 26.
-  // In that situation, cf::run_loop_thread terminates the process to avoid hanging indefinitely.
-  // If monitor owned its own cf::run_loop_thread, repeated monitor construction would also repeatedly expose that failure path.
-  // For that reason, cf::run_loop_thread is injected from the outside.
-  // Matching criteria must form a property list and remain unchanged during
-  // construction. The monitor takes an immutable deep copy and throws
-  // std::invalid_argument if the dictionary is not a property list.
-  iokit_service_monitor(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
-                        pqrs::not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread,
-                        CFDictionaryRef _Nonnull matching_dictionary);
+  // Initialize once before creating monitors, then terminate after all monitors
+  // have been destroyed. The dedicated run loop remains alive across monitor
+  // recreation. The failure policy controls what happens if the run loop does
+  // not start in time. Duplicate initialization or termination, or termination
+  // while monitors still retain run-loop state, aborts.
+  static void initialize_shared_run_loop_thread(cf::run_loop_thread::failure_policy failure_policy);
+  static void terminate_shared_run_loop_thread();
 
-  // Destruction disables delivery and schedules native cleanup without
-  // waiting for it. Before stopping either injected worker, complete
+  // Take an immutable copy of the matching criteria. Return nullptr if the
+  // shared run loop is not initialized, the dispatcher is unavailable, or the
+  // dictionary is null, is not a property list, or cannot be copied.
+  // Standard C++ allocation failures can still throw.
+  [[nodiscard]] static std::unique_ptr<iokit_service_monitor> make(
+      std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
+      CFDictionaryRef _Nullable matching_dictionary);
+
+  // Destruction disables delivery and waits for native cleanup on the run loop
+  // if shutdown has not already begun. On the run loop, cleanup runs inline.
+  // Keep the shared run loop alive until destruction returns.
+  // Before stopping the dispatcher or shared run loop, complete
   // async_shutdown while the monitor and both workers are still alive.
   // This ordering also applies after async_stop, even without subscriptions
   // or completion handlers.
@@ -139,7 +147,7 @@ private:
   struct run_loop_state;
 
   iokit_service_monitor(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
-                        pqrs::not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread,
+                        detail::iokit_service_monitor_shared_run_loop_thread::lease run_loop_lease,
                         cf::cf_ptr<CFDictionaryRef> matching_dictionary);
 
   [[nodiscard]] static std::vector<iokit_registry_entry> make_services(const iokit_iterator& iterator);

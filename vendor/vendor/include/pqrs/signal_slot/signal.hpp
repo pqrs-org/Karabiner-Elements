@@ -13,6 +13,7 @@
 #include <mutex>
 #include <optional>
 #include <pqrs/gsl.hpp>
+#include <pqrs/signal_slot/detail/connection_state.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>
 #include <type_traits>
 #include <utility>
@@ -238,7 +239,7 @@ public:
     }
     owner->slots.push_back(subscription);
     owner->slots_changed = true;
-    return scoped_connection(connection(subscription));
+    return scoped_connection(subscription);
   }
 
   [[nodiscard]] bool empty() const {

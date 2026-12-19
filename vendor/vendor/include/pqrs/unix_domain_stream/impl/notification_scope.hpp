@@ -35,7 +35,7 @@ class notification_scope final {
 public:
   using token = uint64_t;
 
-  explicit notification_scope(dispatcher::extra::dispatcher_client& owner)
+  explicit notification_scope(dispatcher::dispatcher_client& owner)
       : owner_(owner) {
   }
 
@@ -75,7 +75,7 @@ public:
   }
 
 private:
-  dispatcher::extra::dispatcher_client& owner_;
+  dispatcher::dispatcher_client& owner_;
   std::atomic_bool running_{false};
   std::atomic<token> generation_{0};
 };

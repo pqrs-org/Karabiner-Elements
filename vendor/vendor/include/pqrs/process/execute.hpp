@@ -5,6 +5,7 @@
 // (See https://www.boost.org/LICENSE_1_0.txt)
 
 #include "process.hpp"
+#include <pqrs/thread_wait.hpp>
 #include <sstream>
 
 namespace pqrs::process {
@@ -54,10 +55,7 @@ public:
     stderr_ = stderr.str();
   }
 
-  ~execute() {
-    dispatcher_->terminate();
-    dispatcher_ = nullptr;
-  }
+  ~execute() = default;
 
   execute(const execute&) = delete;
   execute(execute&&) = delete;

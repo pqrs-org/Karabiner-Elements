@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../duktape-2.7.0/src/duk_config.h"
+#include "../vendor/src/duktape/duk_config.h"
 
 #include <stdint.h>
 #include <time.h>

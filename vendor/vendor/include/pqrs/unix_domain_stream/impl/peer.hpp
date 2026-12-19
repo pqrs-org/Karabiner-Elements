@@ -22,11 +22,11 @@
 
 namespace pqrs::unix_domain_stream::impl {
 
-class peer final : public dispatcher::extra::dispatcher_client,
+class peer final : public dispatcher::dispatcher_client,
                    public std::enable_shared_from_this<peer> {
 private:
   // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
   class receive_reservation final {
   public:

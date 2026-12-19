@@ -1,8 +1,10 @@
 [
   "cxxopts",
+  "duktape",
   "exprtk",
   "glob",
   "gsl",
+  "karabiner_driverkit_virtual_hid_device",
   "natural_sort",
   "pqrs_cf_bundle",
   "pqrs_cf_dictionary",

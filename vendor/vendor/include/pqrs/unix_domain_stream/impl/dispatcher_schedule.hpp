@@ -13,7 +13,7 @@
 
 namespace pqrs::unix_domain_stream::impl {
 
-inline void schedule_at(dispatcher::extra::dispatcher_client& owner,
+inline void schedule_at(dispatcher::dispatcher_client& owner,
                         dispatcher::extra::debounced_task& task,
                         dispatcher::time_point deadline,
                         std::function<void()> function) {
@@ -32,7 +32,7 @@ inline void schedule_at(dispatcher::extra::dispatcher_client& owner,
   }
 }
 
-inline void schedule_after(dispatcher::extra::dispatcher_client& owner,
+inline void schedule_after(dispatcher::dispatcher_client& owner,
                            dispatcher::extra::debounced_task& task,
                            std::chrono::milliseconds delay,
                            std::function<void()> function) {

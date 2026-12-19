@@ -6,7 +6,6 @@
 
 #include <atomic>
 #include <cstdint>
-#include <dispatch/dispatch.h>
 #include <exception>
 #include <mutex>
 #include <pqrs/signal_slot/signal.hpp>
@@ -15,9 +14,9 @@
 #include <variant>
 
 namespace pqrs::osx {
-struct iokit_service_monitor::dispatcher_state final : dispatcher::extra::dispatcher_client,
+struct iokit_service_monitor::dispatcher_state final : dispatcher::dispatcher_client,
                                                        std::enable_shared_from_this<dispatcher_state> {
-  dispatcher::extra::dispatcher_client_constructor_exception_guard guard_{*this};
+  dispatcher::dispatcher_client_constructor_exception_guard guard_{*this};
 
   dispatcher_state(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
                    CFDictionaryRef _Nonnull matching_dictionary)
@@ -31,12 +30,7 @@ struct iokit_service_monitor::dispatcher_state final : dispatcher::extra::dispat
   }
 
   [[nodiscard]] bool available() const {
-    // Reattaching an existing ID is idempotent. A terminating dispatcher
-    // rejects it even if it still owns queued functions for this client.
-    if (auto dispatcher = weak_dispatcher_.lock()) {
-      return dispatcher->attach(object_id_);
-    }
-    return false;
+    return attached();
   }
 
   signal_slot::scoped_connection connect(handlers& callbacks) {
@@ -45,15 +39,25 @@ struct iokit_service_monitor::dispatcher_state final : dispatcher::extra::dispat
     }
 
     auto stored = store_handler(callbacks);
-    std::lock_guard lock(handlers_mutex_);
-    if (!active_.load()) {
-      return {};
+    std::shared_ptr<notification_signal> notifications;
+    std::shared_ptr<handlers> retained;
+    {
+      std::lock_guard lock(handlers_mutex_);
+      if (!active_.load()) {
+        return {};
+      }
+      notifications = notifications_;
+      retained = retain_handler(stored);
     }
 
-    return notifications_->connect([weak = weak_from_this(), callbacks = retain_handler(stored)](const notification& event, std::exception_ptr& first_error) {
+    auto connection = notifications->connect([weak = weak_from_this(), callbacks = std::move(retained)](const notification& event, std::exception_ptr& first_error) {
       if (auto self = weak.lock(); self && self->active_.load()) {
         try {
-          std::visit([&](const auto& payload) { payload.deliver(*callbacks); }, event);
+          std::visit(
+              [&](const auto& payload) {
+                payload.deliver(*callbacks);
+              },
+              event);
         } catch (...) {
           if (!first_error) {
             first_error = std::current_exception();
@@ -61,6 +65,10 @@ struct iokit_service_monitor::dispatcher_state final : dispatcher::extra::dispat
         }
       }
     });
+    if (!active_.load()) {
+      return {};
+    }
+    return connection;
   }
 
   template <typename Handler, typename Submit>
@@ -76,13 +84,18 @@ struct iokit_service_monitor::dispatcher_state final : dispatcher::extra::dispat
 
   [[nodiscard]] bool begin_shutdown(shutdown_completion_handler& completion) {
     auto stored = completion ? store_handler(completion) : nullptr;
-    std::lock_guard lock(handlers_mutex_);
-    if (stored) {
-      // Shutdown completions report retirement of the other handlers.
-      shutdown_completions_.push_back(std::move(stored));
+    bool was_active;
+    std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> ready;
+    {
+      std::lock_guard lock(handlers_mutex_);
+      if (stored) {
+        // Shutdown completions report retirement of the other handlers.
+        shutdown_completions_.push_back(std::move(stored));
+      }
+      was_active = active_.exchange(false);
+      ready = take_ready_shutdown_completions();
     }
-    const auto was_active = active_.exchange(false);
-    post_shutdown_if_ready();
+    post_shutdown_completions(std::move(ready));
     return was_active;
   }
 
@@ -90,20 +103,33 @@ struct iokit_service_monitor::dispatcher_state final : dispatcher::extra::dispat
     enqueue_to_dispatcher([weak = weak_from_this()] {
       if (auto self = weak.lock()) {
         self->stop();
-        self->notifications_.reset();
+        std::shared_ptr<notification_signal> notifications;
+        {
+          std::lock_guard lock(self->handlers_mutex_);
+          notifications.swap(self->notifications_);
+        }
+        notifications.reset();
 
-        std::lock_guard lock(self->handlers_mutex_);
-        self->shutdown_drained_ = true;
-        self->post_shutdown_if_ready();
+        std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> ready;
+        {
+          std::lock_guard lock(self->handlers_mutex_);
+          self->shutdown_drained_ = true;
+          ready = self->take_ready_shutdown_completions();
+        }
+        self->post_shutdown_completions(std::move(ready));
       }
     });
   }
 
   [[nodiscard]] bool abandon() {
-    std::lock_guard lock(handlers_mutex_);
-    const auto needs_cleanup = active_.exchange(false);
-    abandoned_ = true;
-    shutdown_completions_.clear();
+    std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> completions;
+    bool needs_cleanup;
+    {
+      std::lock_guard lock(handlers_mutex_);
+      needs_cleanup = active_.exchange(false);
+      abandoned_ = true;
+      completions.swap(shutdown_completions_);
+    }
     return needs_cleanup;
   }
 
@@ -233,7 +259,14 @@ private:
 
   void deliver_notification(const notification& event, std::exception_ptr* _Nullable scan_callback_error = nullptr) {
     std::exception_ptr first_error;
-    (*notifications_)(event, scan_callback_error ? *scan_callback_error : first_error);
+    std::shared_ptr<notification_signal> notifications;
+    {
+      std::lock_guard lock(handlers_mutex_);
+      notifications = notifications_;
+    }
+    if (notifications) {
+      (*notifications)(event, scan_callback_error ? *scan_callback_error : first_error);
+    }
     if (first_error) {
       std::rethrow_exception(first_error);
     }
@@ -253,18 +286,17 @@ private:
     // A std::function move can leave the source holding the target.
     storage->callback.swap(handler);
     return std::shared_ptr<stored_handler<Handler>>(storage.release(), [](stored_handler<Handler>* value) {
-      // Capture destruction can depend on either worker. Report retirement
-      // after the destructor returns, without blocking either worker.
-      dispatch_async_f(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), value, [](void* context) {
-        auto value = static_cast<stored_handler<Handler>*>(context);
-        auto tracker = std::move(value->tracker);
-        delete value;
-        if (auto self = tracker.lock()) {
+      auto tracker = std::move(value->tracker);
+      delete value;
+      if (auto self = tracker.lock()) {
+        std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> ready;
+        {
           std::lock_guard lock(self->handlers_mutex_);
           --self->retained_handlers_;
-          self->post_shutdown_if_ready();
+          ready = self->take_ready_shutdown_completions();
         }
-      });
+        self->post_shutdown_completions(std::move(ready));
+      }
     });
   }
 
@@ -276,13 +308,17 @@ private:
     return std::shared_ptr<Handler>(stored, &stored->callback);
   }
 
-  // Called with handlers_mutex_ held. Each task delivers outside the lock.
-  void post_shutdown_if_ready() {
+  // Called with handlers_mutex_ held. Release the lock before queueing or
+  // destroying handlers because their capture destructors may re-enter us.
+  std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> take_ready_shutdown_completions() {
     if (!shutdown_drained_ || retained_handlers_ != 0 || shutdown_completions_.empty()) {
-      return;
+      return {};
     }
+    return std::exchange(shutdown_completions_, {});
+  }
 
-    for (auto& completion : std::exchange(shutdown_completions_, {})) {
+  void post_shutdown_completions(std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> completions) {
+    for (auto& completion : completions) {
       enqueue_to_dispatcher([weak = weak_from_this(), completion = std::move(completion)] {
         if (auto self = weak.lock(); self && !self->abandoned()) {
           completion->callback();
@@ -365,7 +401,8 @@ private:
   uint64_t scan_generation_{0};
   bool scan_on_next_tick_{true};
 
-  std::optional<signal_slot::signal<void(const notification&, std::exception_ptr&)>> notifications_{std::in_place};
+  using notification_signal = signal_slot::signal<void(const notification&, std::exception_ptr&)>;
+  std::shared_ptr<notification_signal> notifications_{std::make_shared<notification_signal>()};
   std::mutex handlers_mutex_;
   size_t retained_handlers_{0};
   bool shutdown_drained_{false};

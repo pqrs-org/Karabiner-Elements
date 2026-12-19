@@ -1,6 +1,6 @@
 #pragma once
 
-// pqrs::osx::input_source_monitor v2.0.0
+// pqrs::osx::input_source_monitor v2.1.0
 
 // (C) Copyright Takayama Fumihiko 2019.
 // Distributed under the Boost Software License, Version 1.0.
@@ -25,10 +25,10 @@
 #include <utility>
 
 namespace pqrs::osx {
-class input_source_monitor final : public dispatcher::extra::dispatcher_client {
+class input_source_monitor final : public dispatcher::dispatcher_client {
 private:
   // Keep the guard first so member initialization failures also detach.
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_exception_guard_{*this};
 
 public:
   struct handlers final {

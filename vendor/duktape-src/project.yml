@@ -8,8 +8,8 @@ targets:
       CODE_SIGN_STYLE: Manual
       SYSTEM_HEADER_SEARCH_PATHS:
         - .
-        - ../duktape-2.7.0/extras/console
-        - ../duktape-2.7.0/extras/module-node
+        - ../vendor/src/duktape/extras/console
+        - ../vendor/src/duktape/extras/module-node
       DEAD_CODE_STRIPPING: 'YES'
     type: library.static
     platform: macOS
@@ -22,7 +22,7 @@ targets:
           - -Wno-deprecated-declarations
           - -Wno-unused-but-set-variable
           - -Wno-shorten-64-to-32
-      - path: ../duktape-2.7.0/extras/console/duk_console.c
+      - path: ../vendor/src/duktape/extras/console/duk_console.c
         compilerFlags: *cflags
-      - path: ../duktape-2.7.0/extras/module-node/duk_module_node.c
+      - path: ../vendor/src/duktape/extras/module-node/duk_module_node.c
         compilerFlags: *cflags

@@ -1,1 +1,1 @@
-../duktape-2.7.0/src/duktape.c
+../vendor/src/duktape/duktape.c

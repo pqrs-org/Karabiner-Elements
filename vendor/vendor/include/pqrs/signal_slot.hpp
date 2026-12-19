@@ -1,6 +1,6 @@
 #pragma once
 
-// pqrs::signal_slot v1.0.0
+// pqrs::signal_slot v2.0.1
 
 // (C) Copyright Takayama Fumihiko 2026.
 // Distributed under the Boost Software License, Version 1.0.
@@ -58,8 +58,8 @@
 //   #include <pqrs/dispatcher.hpp>
 //   #include <utility>
 //
-//   class debounced_observer final : public pqrs::dispatcher::extra::dispatcher_client {
-//     pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard guard_{*this};
+//   class debounced_observer final : public pqrs::dispatcher::dispatcher_client {
+//     pqrs::dispatcher::dispatcher_client_constructor_exception_guard guard_{*this};
 //
 //   public:
 //     debounced_observer(std::weak_ptr<pqrs::dispatcher::dispatcher> dispatcher,
@@ -103,7 +103,6 @@
 //   Keep the dispatcher available while they finish and release any locks
 //   they need before waiting.
 
-#include <pqrs/signal_slot/connection.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>
 #include <pqrs/signal_slot/scoped_connections.hpp>
 #include <pqrs/signal_slot/signal.hpp>

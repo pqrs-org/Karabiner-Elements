@@ -24,7 +24,7 @@ public:
   request_manager(const request_manager&) = delete;
 
   request_manager(asio::io_context& io_ctx,
-                  dispatcher::extra::dispatcher_client& dispatcher_client,
+                  dispatcher::dispatcher_client& dispatcher_client,
                   size_t max_pending_count)
       : io_ctx_(io_ctx),
         dispatcher_client_(dispatcher_client),
@@ -203,7 +203,7 @@ private:
   }
 
   asio::io_context& io_ctx_;
-  dispatcher::extra::dispatcher_client& dispatcher_client_;
+  dispatcher::dispatcher_client& dispatcher_client_;
   const size_t max_pending_count_;
   request_id next_request_id_{0};
   // Nullopt is the client's bucket. Server requests are grouped by peer ID.

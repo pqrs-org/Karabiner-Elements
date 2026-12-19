@@ -29,10 +29,14 @@
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
 #include <pqrs/signal_slot.hpp>
-#include <stdexcept>
 #include <type_traits>
 #include <utility>
 #include <xpc/xpc.h>
+
+namespace pqrs::osx::xpc {
+class client;
+class listener;
+} // namespace pqrs::osx::xpc
 
 namespace pqrs::osx::xpc::impl {
 
@@ -93,7 +97,9 @@ struct transport_handlers<client_options> final {
 };
 
 template <typename Options>
-class transport : public pqrs::dispatcher::extra::dispatcher_client {
+class transport : public pqrs::dispatcher::dispatcher_client {
+  friend class ::pqrs::osx::xpc::client;
+  friend class ::pqrs::osx::xpc::listener;
   friend class transport_test_access;
 
   // The transport queue owns shutdown. The dispatcher can claim failure
@@ -107,7 +113,7 @@ class transport : public pqrs::dispatcher::extra::dispatcher_client {
     failed,
   };
 
-  pqrs::dispatcher::extra::dispatcher_client_constructor_exception_guard constructor_guard_{*this};
+  pqrs::dispatcher::dispatcher_client_constructor_exception_guard constructor_guard_{*this};
 
 public:
   using handlers = transport_handlers<Options>;
@@ -134,6 +140,7 @@ public:
     return subscribe(pqrs::make_weak(notifications_), std::move(callbacks));
   }
 
+private:
   transport(std::weak_ptr<pqrs::dispatcher::dispatcher> dispatcher,
             const Options& options)
       : dispatcher_client(dispatcher),
@@ -144,10 +151,6 @@ public:
                                  client_options>);
 
     constructor_guard_.initialize([&] {
-      if (!options_.validate()) {
-        throw std::invalid_argument("invalid XPC transport limits");
-      }
-
       queue_ = dispatch_queue_create("org.pqrs.xpc.transport",
                                      DISPATCH_QUEUE_SERIAL);
     });
@@ -155,6 +158,7 @@ public:
 
   transport(const transport&) = delete;
 
+public:
   ~transport() override {
     detach_from_dispatcher();
 
