@@ -1,29 +1,30 @@
 #pragma once
 
 // `krbn::event_tap_monitor` can be used safely in a multi-threaded environment.
-// Transfer ownership to async_stop to stop the run loop before destruction.
+// Destruction removes the tap from the shared run loop and delivers captured
+// keyboard events before returning.
+// Keep the dispatcher running until destruction completes. Destruction from
+// the tap's run loop or from one of its signal handlers aborts.
 
 #include "event_tap_utility.hpp"
 #include "keyboard_fallback_loop_guard.hpp"
 #include "keyboard_suppression.hpp"
 #include "logger.hpp"
 #include "pressed_keys_manager.hpp"
+#include "shared_event_tap_run_loop_thread.hpp"
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <deque>
-#include <dispatch/dispatch.h>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <pqrs/cf/cf_ptr.hpp>
-#include <pqrs/cf/run_loop_thread.hpp>
 #include <pqrs/dispatcher.hpp>
-#include <pqrs/osx/autorelease_pool.hpp>
 #include <pqrs/osx/cg_event_tap.hpp>
 #include <pqrs/osx/chrono.hpp>
 #include <pqrs/signal_slot/signal.hpp>
-#include <type_traits>
+#include <pqrs/thread_wait.hpp>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -46,29 +47,42 @@ public:
                     pqrs::not_null_shared_ptr_t<pressed_keys_manager> virtual_hid_keyboard_pressed_keys_manager,
                     pqrs::not_null_shared_ptr_t<keyboard_suppression> keyboard_suppression)
       : dispatcher_client(pqrs::dispatcher::extra::get_shared_dispatcher()),
+        run_loop_lease_(shared_event_tap_run_loop_thread::instance().acquire()),
         cgeventtap_fallback_enabled_(cgeventtap_fallback_enabled),
         virtual_hid_keyboard_pressed_keys_manager_(virtual_hid_keyboard_pressed_keys_manager),
         keyboard_suppression_(keyboard_suppression) {
-    dispatcher_client_constructor_guard_.initialize(
-        [&] {
-          cf_run_loop_thread_ = std::make_unique<pqrs::cf::run_loop_thread>(
-              pqrs::cf::run_loop_thread::failure_policy::exit,
-              pqrs::osx::autorelease_pool::execute_with_autorelease_pool);
-        });
+    dispatcher_client_constructor_guard_.initialize();
   }
 
   ~event_tap_monitor() {
-    // async_stop joins the run-loop thread before releasing the monitor.
-    detach_from_dispatcher();
-
-    // Releasing the EventTap resources without completing async_stop can race
-    // with a callback on the run-loop thread. Treat this lifetime contract
-    // violation as unrecoverable in every build configuration.
-    if (!event_tap_cleanup_completed_) {
+    // Waiting for the run loop or dispatcher from its own callback deadlocks.
+    auto run_loop = run_loop_lease_.thread();
+    if (CFRunLoopGetCurrent() == run_loop->get_run_loop() ||
+        (dispatcher_thread() && delivering_notification_)) {
       std::abort();
     }
-    cf_run_loop_thread_ = nullptr;
 
+    // The removal block follows callbacks already running on the shared run
+    // loop. Wait for it before the tap's refcon and state can be destroyed.
+    stopping_.store(true);
+    auto removed = pqrs::make_thread_wait();
+    run_loop->enqueue(^{
+      {
+        std::lock_guard<std::mutex> lock(event_tap_mutex_);
+        event_tap_ = nullptr;
+      }
+      removed->notify();
+    });
+    removed->wait_notice();
+
+    // Captured keyboard events must reach the dispatcher before the owner
+    // disconnects its handlers or releases the pressed-key state. The detach
+    // cleanup runs there even when destruction starts on another thread.
+    // During synchronous destruction, this can deliver the last events ahead
+    // of unrelated work already queued on the dispatcher.
+    detach_from_dispatcher([this] {
+      deliver_pending_keyboard_notifications();
+    });
     logger::get_logger()->debug("event_tap_monitor terminated");
   }
 
@@ -81,58 +95,9 @@ public:
   }
 
   void async_reset_keyboard_capture() {
-    cf_run_loop_thread_->enqueue(^{
+    run_loop_lease_.thread()->enqueue(^{
       reset_keyboard_capture();
     });
-  }
-
-  static void async_stop(std::unique_ptr<event_tap_monitor> monitor,
-                         std::function<void()> completion) {
-    struct stop_state final {
-      std::unique_ptr<event_tap_monitor> monitor;
-      std::function<void()> completion;
-    };
-
-    auto group = pending_stop_group();
-    auto state = new stop_state{std::move(monitor), std::move(completion)};
-    dispatch_group_enter(group);
-    auto stop = std::shared_ptr<stop_state>(state, [group](auto* state) {
-      delete state;
-      dispatch_group_leave(group);
-    });
-
-    // Pass through new input while the run loop finishes any callback already
-    // in progress. A keyboard event already intercepted must still be delivered.
-    stop->monitor->stopping_.store(true);
-    stop->monitor->pointing_device_event_arrived.unsafe_disconnect_all_slots();
-
-    // Keep ownership on a separate queue until the run-loop thread exits,
-    // even if the dispatcher rejects or discards the completion.
-    dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
-      auto tap = stop->monitor.get();
-      tap->cf_run_loop_thread_->enqueue(^{
-        // Remove the tap on its run loop after any in-progress callback.
-        std::lock_guard<std::mutex> lock(tap->event_tap_mutex_);
-        tap->event_tap_ = nullptr;
-      });
-      // terminate queues CFRunLoopStop after the cleanup block and joins.
-      tap->cf_run_loop_thread_->terminate();
-      tap->event_tap_cleanup_completed_ = true;
-
-      // The run loop has already queued its last keyboard events. Deliver
-      // completion after those events, while their subscriptions are live.
-      tap->enqueue_to_dispatcher([stop] {
-        stop->monitor->keyboard_event_arrived.unsafe_disconnect_all_slots();
-        if (stop->completion) {
-          stop->completion();
-        }
-      });
-    });
-  }
-
-  // Call after stopping the dispatcher and releasing its queued work.
-  static void wait_for_pending_stops() {
-    dispatch_group_wait(pending_stop_group(), DISPATCH_TIME_FOREVER);
   }
 
   void async_start() {
@@ -193,12 +158,12 @@ public:
 
         if (event_tap_ &&
             event_tap_->valid()) {
-          if (event_tap_->attach_to_run_loop(cf_run_loop_thread_->get_run_loop())) {
+          if (event_tap_->attach_to_run_loop(run_loop_lease_.thread()->get_run_loop())) {
             if (!event_tap_->enable()) {
               logger::get_logger()->error("event_tap_monitor failed to enable event tap");
             }
 
-            cf_run_loop_thread_->wake();
+            run_loop_lease_.thread()->wake();
 
             logger::get_logger()->debug("event_tap_monitor initialized");
           } else {
@@ -216,12 +181,53 @@ public:
   }
 
 private:
-  static dispatch_group_t _Nonnull pending_stop_group() {
-    static const std::unique_ptr<std::remove_pointer_t<dispatch_group_t>, void (*)(dispatch_group_t)> group(
-        dispatch_group_create(), [](dispatch_group_t group) {
-          dispatch_release(group);
-        });
-    return group.get();
+  struct notification_delivery_guard final {
+    explicit notification_delivery_guard(bool& flag) : flag(flag) {
+      if (flag) {
+        std::abort();
+      }
+      flag = true;
+    }
+
+    ~notification_delivery_guard() {
+      flag = false;
+    }
+
+    bool& flag;
+  };
+
+  void enqueue_keyboard_notification(std::function<void()> notification) {
+    {
+      std::lock_guard<std::mutex> lock(keyboard_notifications_mutex_);
+      pending_keyboard_notifications_.push_back(std::move(notification));
+    }
+
+    // Schedule each notification separately to preserve its position among
+    // other dispatcher work during normal operation.
+    enqueue_to_dispatcher([this] {
+      (void)deliver_next_keyboard_notification();
+    });
+  }
+
+  [[nodiscard]] bool deliver_next_keyboard_notification() {
+    std::function<void()> notification;
+    {
+      std::lock_guard<std::mutex> lock(keyboard_notifications_mutex_);
+      if (pending_keyboard_notifications_.empty()) {
+        return false;
+      }
+      notification = std::move(pending_keyboard_notifications_.front());
+      pending_keyboard_notifications_.pop_front();
+    }
+
+    notification_delivery_guard guard(delivering_notification_);
+    notification();
+    return true;
+  }
+
+  void deliver_pending_keyboard_notifications() {
+    while (deliver_next_keyboard_notification()) {
+    }
   }
 
   // Run on the tap's run loop so the interruption follows earlier keyboard
@@ -230,7 +236,7 @@ private:
     captured_keys_.clear();
     fn_pressed_ = false;
     fn_modified_key_down_event_counts_.clear();
-    enqueue_to_dispatcher([this] {
+    enqueue_keyboard_notification([this] {
       keyboard_capture_interrupted();
     });
   }
@@ -448,6 +454,7 @@ private:
         sync_pointing_event_modifier_flags(event);
         if (auto pair = event_tap_utility::make_event(type, event)) {
           enqueue_to_dispatcher([this, pair] {
+            notification_delivery_guard guard(delivering_notification_);
             pointing_device_event_arrived(pair->first, pair->second);
           });
         }
@@ -478,7 +485,7 @@ private:
               return event;
             }
 
-            enqueue_to_dispatcher([this, normalized_keyboard_event] {
+            enqueue_keyboard_notification([this, normalized_keyboard_event] {
               keyboard_event_arrived(normalized_keyboard_event.first, normalized_keyboard_event.second);
             });
 
@@ -533,7 +540,7 @@ private:
     return false;
   }
 
-  std::unique_ptr<pqrs::cf::run_loop_thread> cf_run_loop_thread_;
+  shared_event_tap_run_loop_thread::lease run_loop_lease_;
   bool cgeventtap_fallback_enabled_;
   // Written by the dispatcher and read by the event tap run-loop thread.
   std::atomic<bool> stopping_{false};
@@ -543,7 +550,10 @@ private:
   // event_tap_mutex_ needs synchronization because it is accessed from both the run loop thread and the dispatcher thread.
   mutable std::mutex event_tap_mutex_;
   std::unique_ptr<pqrs::osx::cg_event_tap> event_tap_;
-  bool event_tap_cleanup_completed_ = false;
+  std::mutex keyboard_notifications_mutex_;
+  std::deque<std::function<void()>> pending_keyboard_notifications_;
+  // Accessed only on the dispatcher thread.
+  bool delivering_notification_ = false;
   bool fn_pressed_{false};
   keyboard_fallback_loop_guard keyboard_fallback_loop_guard_;
   std::unordered_set<momentary_switch_event> captured_keys_;

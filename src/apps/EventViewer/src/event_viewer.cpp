@@ -92,7 +92,6 @@ public:
                                                                               *device_ptr);
             auto monitor = std::make_shared<krbn::hid_device_events_monitor>(
                 pqrs::dispatcher::extra::get_shared_dispatcher(),
-                pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
                 *device_ptr,
                 krbn::hid_device_events_monitor::configuration{
                     // Some devices, such as ELECOM trackballs, produce additional input
@@ -165,11 +164,14 @@ public:
             krbn::logger::get_logger()->error("{0}: {1}", message, kern_return.to_string());
           };
 
-          hid_manager_ = pqrs::osx::iokit_hid_manager::make(pqrs::dispatcher::extra::get_shared_dispatcher(), matching_dictionaries, {
-              .device_matched = std::move(on_device_matched),
-              .device_terminated = std::move(on_device_terminated),
-              .error_occurred = std::move(on_error_occurred),
-          });
+          hid_manager_ = pqrs::osx::iokit_hid_manager::make(
+              pqrs::dispatcher::extra::get_shared_dispatcher(),
+              matching_dictionaries,
+              {
+                  .device_matched = std::move(on_device_matched),
+                  .device_terminated = std::move(on_device_terminated),
+                  .error_occurred = std::move(on_error_occurred),
+              });
           if (hid_manager_) {
             (void)hid_manager_->async_start();
           } else {

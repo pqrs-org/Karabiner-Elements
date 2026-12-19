@@ -9,6 +9,7 @@
 #include <mutex>
 #include <pqrs/osx/iokit_hid_device.hpp>
 #include <pqrs/osx/iokit_hid_device_events_monitor/impl/delivery.hpp>
+#include <pqrs/osx/iokit_hid_device_events_monitor/impl/shared_run_loop_thread.hpp>
 #include <utility>
 #include <variant>
 
@@ -44,14 +45,17 @@ class iokit_hid_device_events_monitor::run_loop_state final : public std::enable
   };
 
 public:
-  run_loop_state(not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread,
+  run_loop_state(detail::iokit_hid_device_events_monitor_shared_run_loop_thread::lease run_loop_lease,
                  IOHIDDeviceRef device,
                  const parameters& options,
                  std::shared_ptr<delivery> notifications)
-      : run_loop_thread_(std::move(run_loop_thread)),
+      : run_loop_lease_(std::move(run_loop_lease)),
         device_(device),
         parameters_(options),
         notifications_(std::move(notifications)) {
+    if (!run_loop_lease_) {
+      std::abort();
+    }
     if (parameters_.observe_input_reports) {
       constexpr size_t minimum_buffer_size = 1024;
       auto size = device_.find_max_input_report_size();
@@ -67,7 +71,7 @@ public:
 
   void register_device() {
     auto self = shared_from_this();
-    run_loop_thread_->enqueue(^{
+    run_loop_lease_.thread()->enqueue(^{
       if (self->notifications_->active) {
         self->schedule_device();
       }
@@ -97,7 +101,7 @@ public:
       submitted->generation = ++latest_generation_;
       shutdown_requested_ = shutdown;
     }
-    run_loop_thread_->enqueue(^{
+    run_loop_lease_.thread()->enqueue(^{
       self->accept(std::move(*submitted));
     });
 
@@ -106,7 +110,7 @@ public:
 
   void reevaluate_stop() {
     auto weak = weak_from_this();
-    run_loop_thread_->enqueue(^{
+    run_loop_lease_.thread()->enqueue(^{
       if (auto self = weak.lock()) {
         self->try_pending_stop();
       }
@@ -116,7 +120,7 @@ public:
   void dispose() {
     notifications_->active = false;
     auto self = shared_from_this();
-    run_loop_thread_->enqueue(^{
+    run_loop_lease_.thread()->enqueue(^{
       self->cancel_pending();
       self->discard_connection(true);
       self->unschedule_device();
@@ -199,7 +203,7 @@ private:
       report_failure({error_source::open_retry_timer, kIOReturnNoResources});
       return;
     }
-    CFRunLoopAddTimer(run_loop_thread_->get_run_loop(), *retry_timer_, kCFRunLoopCommonModes);
+    CFRunLoopAddTimer(run_loop_lease_.thread()->get_run_loop(), *retry_timer_, kCFRunLoopCommonModes);
   }
 
   [[nodiscard]] bool watch_dispatcher() {
@@ -224,7 +228,7 @@ private:
     if (!dispatcher_watch_timer_) {
       return false;
     }
-    CFRunLoopAddTimer(run_loop_thread_->get_run_loop(), *dispatcher_watch_timer_, kCFRunLoopCommonModes);
+    CFRunLoopAddTimer(run_loop_lease_.thread()->get_run_loop(), *dispatcher_watch_timer_, kCFRunLoopCommonModes);
     return true;
   }
 
@@ -456,7 +460,7 @@ private:
     auto id = connection_->id;
     // Close outside the IOKit input callback. Subsequent attempts use the
     // dispatcher watch timer instead of retrying on every rejected input.
-    run_loop_thread_->enqueue(^{
+    run_loop_lease_.thread()->enqueue(^{
       if (auto self = weak.lock(); self && self->notifications_->active &&
                                    self->connection_ && self->connection_->id == id) {
         self->try_automatic_release();
@@ -599,7 +603,7 @@ private:
   void handle_report(uint32_t id, std::span<const uint8_t> report);
   void post_report_error(error_event error);
 
-  not_null_shared_ptr_t<cf::run_loop_thread> run_loop_thread_;
+  detail::iokit_hid_device_events_monitor_shared_run_loop_thread::lease run_loop_lease_;
   iokit_hid_device device_;
   parameters parameters_;
   std::shared_ptr<delivery> notifications_;

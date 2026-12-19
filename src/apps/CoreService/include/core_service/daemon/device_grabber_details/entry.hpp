@@ -80,7 +80,6 @@ public:
 
           hid_device_events_monitor_ = std::make_shared<hid_device_events_monitor>(
               pqrs::dispatcher::extra::get_shared_dispatcher(),
-              pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
               device,
               hid_device_events_monitor::configuration{
                   // Observe HID++ reports for every supported device, so logitech_hidpp_button can be enabled

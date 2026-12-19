@@ -1,7 +1,7 @@
 #include "core_service/main/agent.hpp"
 #include "core_service/main/daemon.hpp"
 #include "dispatcher_utility.hpp"
-#include "monitor/event_tap_monitor.hpp"
+#include "monitor/shared_event_tap_run_loop_thread.hpp"
 #include "run_loop_thread_utility.hpp"
 #include <IOKit/hidsystem/IOHIDLib.h>
 #include <pqrs/osx/process_info.hpp>
@@ -29,13 +29,14 @@ int main(int argc, const char* argv[]) {
     pqrs::osx::process_info::enable_sudden_termination();
 
     // LaunchDaemons run as root and LaunchAgents run as the user.
-    result = geteuid() == 0
-                 ? krbn::core_service::main::daemon()
-                 : krbn::core_service::main::agent(args);
+    if (geteuid() == 0) {
+      krbn::shared_event_tap_run_loop_thread::scoped_manager event_tap_run_loop(
+          pqrs::cf::run_loop_thread::failure_policy::exit);
+      result = krbn::core_service::main::daemon();
+    } else {
+      result = krbn::core_service::main::agent(args);
+    }
   }
 
-  // Dispatcher shutdown releases queued completions that may own stopped taps.
-  // Wait on the main thread before static resources such as the logger are destroyed.
-  krbn::event_tap_monitor::wait_for_pending_stops();
   return result;
 }

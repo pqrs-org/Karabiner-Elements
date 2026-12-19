@@ -17,7 +17,7 @@ inline void iokit_hid_device_events_monitor::run_loop_state::schedule_device() {
                                              this);
     }
     IOHIDDeviceRegisterRemovalCallback(*device, static_removal_callback, this);
-    IOHIDDeviceScheduleWithRunLoop(*device, run_loop_thread_->get_run_loop(), kCFRunLoopCommonModes);
+    IOHIDDeviceScheduleWithRunLoop(*device, run_loop_lease_.thread()->get_run_loop(), kCFRunLoopCommonModes);
     scheduled_ = true;
   }
 }
@@ -28,7 +28,7 @@ inline void iokit_hid_device_events_monitor::run_loop_state::unschedule_device()
   }
 
   auto device = device_.get_device();
-  IOHIDDeviceUnscheduleFromRunLoop(*device, run_loop_thread_->get_run_loop(), kCFRunLoopCommonModes);
+  IOHIDDeviceUnscheduleFromRunLoop(*device, run_loop_lease_.thread()->get_run_loop(), kCFRunLoopCommonModes);
 
   // IOKit removes callbacks by context. Removing a report callback
   // leaves the native report buffer installed, so also replace it with
@@ -53,7 +53,7 @@ inline bool iokit_hid_device_events_monitor::run_loop_state::make_values_queue()
     IOHIDQueueAddElement(*values_queue_, *element);
   }
   IOHIDQueueRegisterValueAvailableCallback(*values_queue_, static_values_callback, this);
-  IOHIDQueueScheduleWithRunLoop(*values_queue_, run_loop_thread_->get_run_loop(), kCFRunLoopCommonModes);
+  IOHIDQueueScheduleWithRunLoop(*values_queue_, run_loop_lease_.thread()->get_run_loop(), kCFRunLoopCommonModes);
   IOHIDQueueStart(*values_queue_);
   return true;
 }
@@ -66,7 +66,7 @@ inline void iokit_hid_device_events_monitor::run_loop_state::pause_values_queue(
 
 inline void iokit_hid_device_events_monitor::run_loop_state::release_values_queue() {
   if (values_queue_) {
-    IOHIDQueueUnscheduleFromRunLoop(*values_queue_, run_loop_thread_->get_run_loop(), kCFRunLoopCommonModes);
+    IOHIDQueueUnscheduleFromRunLoop(*values_queue_, run_loop_lease_.thread()->get_run_loop(), kCFRunLoopCommonModes);
     values_queue_ = nullptr;
   }
   drain_scheduled_ = false;
@@ -108,7 +108,7 @@ inline void iokit_hid_device_events_monitor::run_loop_state::drain_values() {
     drain_scheduled_ = true;
     auto weak = weak_from_this();
     auto id = connection_->id;
-    run_loop_thread_->enqueue(^{
+    run_loop_lease_.thread()->enqueue(^{
       if (auto self = weak.lock(); self && self->connection_ && self->connection_->id == id) {
         self->drain_scheduled_ = false;
         self->drain_values();
@@ -165,7 +165,7 @@ inline void iokit_hid_device_events_monitor::run_loop_state::input_delivered(uin
   completed_input_sequence_ = sequence;
   if (watching_stop_ && !stop_wakeup_pending_.exchange(true)) {
     auto weak = weak_from_this();
-    run_loop_thread_->enqueue(^{
+    run_loop_lease_.thread()->enqueue(^{
       if (auto self = weak.lock()) {
         self->stop_wakeup_pending_ = false;
         self->try_pending_stop();

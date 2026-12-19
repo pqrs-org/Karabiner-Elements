@@ -5,7 +5,6 @@
 #include <chrono>
 #include <functional>
 #include <memory>
-#include <pqrs/cf/run_loop_thread.hpp>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
 #include <pqrs/osx/iokit_hid_device_events_monitor.hpp>
@@ -49,7 +48,6 @@ public:
 
   hid_device_events_monitor(
       std::weak_ptr<pqrs::dispatcher::dispatcher> weak_dispatcher,
-      pqrs::not_null_shared_ptr_t<pqrs::cf::run_loop_thread> run_loop_thread,
       IOHIDDeviceRef device,
       configuration configuration)
       : dispatcher_client(weak_dispatcher) {
@@ -83,7 +81,6 @@ public:
           device_events_monitor_ =
               std::make_shared<pqrs::osx::iokit_hid_device_events_monitor>(
                   weak_dispatcher,
-                  run_loop_thread,
                   device,
                   parameters);
 
@@ -241,7 +238,7 @@ private:
   std::shared_ptr<pqrs::osx::iokit_hid_device_events_monitor> device_events_monitor_;
   pqrs::signal_slot::scoped_connection device_events_subscription_;
 
-  // should_accept_report and reset_filter_state access filter state from run_loop_thread, while
+  // should_accept_report and reset_filter_state access filter state from the device run loop, while
   // handle and reset access handler state from the shared dispatcher thread.
   std::shared_ptr<hid_report_only_events::report_handler> input_report_handler_;
   pqrs::osx::chrono::absolute_time_point last_time_stamp_{0};

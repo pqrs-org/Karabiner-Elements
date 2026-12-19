@@ -45,7 +45,6 @@ public:
         auto device_id = krbn::make_device_id(registry_entry_id);
         auto monitor = std::make_shared<pqrs::osx::iokit_hid_device_events_monitor>(
             pqrs::dispatcher::extra::get_shared_dispatcher(),
-            pqrs::cf::run_loop_thread::extra::get_shared_run_loop_thread(),
             *device_ptr);
         auto subscription = monitor->connect({
             .started = [](const auto&) {

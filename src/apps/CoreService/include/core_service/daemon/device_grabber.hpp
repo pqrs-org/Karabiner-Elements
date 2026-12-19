@@ -343,11 +343,15 @@ public:
             logger_unique_filter_.reset();
           };
 
-          hid_manager_ = pqrs::osx::iokit_hid_manager::make(weak_dispatcher_, matching_dictionaries, {
-              .device_matched = std::move(on_device_matched),
-              .device_terminated = std::move(on_device_terminated),
-              .error_occurred = std::move(on_error_occurred),
-          }, std::chrono::milliseconds(1000));
+          hid_manager_ = pqrs::osx::iokit_hid_manager::make(
+              weak_dispatcher_,
+              matching_dictionaries,
+              {
+                  .device_matched = std::move(on_device_matched),
+                  .device_terminated = std::move(on_device_terminated),
+                  .error_occurred = std::move(on_error_occurred),
+              },
+              std::chrono::milliseconds(1000));
           if (!hid_manager_) {
             logger::get_logger()->error("Failed to create IOKit HID manager");
           }
@@ -377,10 +381,6 @@ public:
 
   ~device_grabber() override {
     detach_from_dispatcher([this] {
-      // Invalidate callbacks from an event_tap_monitor that is still stopping.
-      event_tap_monitor_lifetime_ = nullptr;
-      pending_event_tap_monitor_configuration_ = std::nullopt;
-
       stop();
 
       cleanup();
@@ -685,7 +685,10 @@ private:
       logger::get_logger()->info("Connected devices are ungrabbed");
     });
 
-    async_stop_event_tap_monitor();
+    // This grabber is already detached. Pending tap events cannot enter its
+    // pipeline during shutdown, so disconnect before the tap drains them.
+    event_tap_connections_.reset();
+    stop_event_tap_monitor();
 
     virtual_hid_devices_->async_stop();
 
@@ -1046,8 +1049,7 @@ private:
       return;
     }
 
-    if (event_tap_monitor_stopping_ ||
-        !virtual_hid_devices_->get_state().get_virtual_hid_keyboard_ready()) {
+    if (!virtual_hid_devices_->get_state().get_virtual_hid_keyboard_ready()) {
       return;
     }
 
@@ -1176,51 +1178,24 @@ private:
     logger::get_logger()->debug("setup_event_tap_monitor (enable_cgeventtap_fallback={0})",
                                 cgeventtap_fallback_enabled);
 
-    // Keep only the latest requested configuration while the previous monitor
-    // is stopping. This prevents old and new EventTaps from being active at the
-    // same time when configuration changes arrive in quick succession.
-    pending_event_tap_monitor_configuration_ =
-        cgeventtap_fallback_enabled && !remapping_paused_for_keyboard_recreation_;
-
-    if (event_tap_monitor_stopping_) {
-      return;
-    }
-
-    if (event_tap_monitor_) {
-      event_tap_monitor_stopping_ = true;
-
-      std::weak_ptr<bool> weak_lifetime(event_tap_monitor_lifetime_);
+    const auto replacing_monitor = static_cast<bool>(event_tap_monitor_);
+    if (replacing_monitor) {
       const auto captures_keyboard = event_tap_monitor_->captures_keyboard();
-      async_stop_event_tap_monitor([this, weak_lifetime, captures_keyboard] {
-        // Both invalidation and this completion run on the shared dispatcher,
-        // so a valid token guarantees that device_grabber is still alive here.
-        if (!weak_lifetime.lock()) {
-          return;
-        }
-
-        if (captures_keyboard) {
-          // Release keys after the old tap has delivered its last keyboard event.
-          interrupt_cgeventtap_fallback_input();
-        }
-        event_tap_monitor_stopping_ = false;
-        create_pending_event_tap_monitor();
-        finish_releasing_input_for_keyboard_recreation();
-      });
-
-      return;
+      stop_event_tap_monitor();
+      if (captures_keyboard) {
+        // The old tap has delivered its last captured keyboard event.
+        interrupt_cgeventtap_fallback_input();
+      }
     }
 
-    create_pending_event_tap_monitor();
+    create_event_tap_monitor(cgeventtap_fallback_enabled &&
+                             !remapping_paused_for_keyboard_recreation_);
+    if (replacing_monitor) {
+      finish_releasing_input_for_keyboard_recreation();
+    }
   }
 
-  void create_pending_event_tap_monitor() {
-    if (!pending_event_tap_monitor_configuration_) {
-      return;
-    }
-
-    auto cgeventtap_fallback_enabled = *pending_event_tap_monitor_configuration_;
-    pending_event_tap_monitor_configuration_ = std::nullopt;
-
+  void create_event_tap_monitor(bool cgeventtap_fallback_enabled) {
     event_tap_monitor_ = std::make_unique<event_tap_monitor>(
         cgeventtap_fallback_enabled,
         post_event_to_virtual_devices_manipulator_->get_virtual_hid_keyboard_pressed_keys_manager(),
@@ -1228,7 +1203,7 @@ private:
 
     event_tap_monitor_->set_virtual_hid_keyboard_is_iso(virtual_hid_devices_->keyboard_is_iso());
 
-    event_tap_connections_ = std::make_shared<pqrs::signal_slot::scoped_connections>();
+    event_tap_connections_ = std::make_unique<pqrs::signal_slot::scoped_connections>();
     event_tap_connections_->add(event_tap_monitor_->pointing_device_event_arrived.connect([this](auto&& event_type, auto&& event) {
       event_queue::entry entry({
           .device_id = device_id(0),
@@ -1243,37 +1218,21 @@ private:
       krbn_notification_center::get_instance().enqueue_input_event_arrived(*this);
     }));
 
-    std::weak_ptr<bool> weak_lifetime(event_tap_monitor_lifetime_);
-    event_tap_connections_->add(event_tap_monitor_->keyboard_capture_interrupted.connect([this, weak_lifetime] {
-      if (weak_lifetime.lock()) {
-        interrupt_cgeventtap_fallback_input();
-      }
+    event_tap_connections_->add(event_tap_monitor_->keyboard_capture_interrupted.connect([this] {
+      interrupt_cgeventtap_fallback_input();
     }));
-    event_tap_connections_->add(event_tap_monitor_->keyboard_event_arrived.connect([this, weak_lifetime](auto&& event_type, auto&& event) {
-      if (weak_lifetime.lock()) {
-        event_tap_keyboard_event_arrived(event_type, event);
-      }
+    event_tap_connections_->add(event_tap_monitor_->keyboard_event_arrived.connect([this](auto&& event_type, auto&& event) {
+      event_tap_keyboard_event_arrived(event_type, event);
     }));
 
     event_tap_monitor_->async_start();
   }
 
-  void async_stop_event_tap_monitor(std::function<void()> completion = nullptr) {
-    if (!event_tap_monitor_) {
-      if (completion) {
-        completion();
-      }
-      return;
-    }
-
-    // Keep the subscriptions through the last keyboard events from the old tap.
-    event_tap_monitor::async_stop(std::move(event_tap_monitor_),
-                                  [connections = std::move(event_tap_connections_), completion = std::move(completion)] {
-                                    connections->reset();
-                                    if (completion) {
-                                      completion();
-                                    }
-                                  });
+  void stop_event_tap_monitor() {
+    // The destructor delivers captured keyboard events before the handlers
+    // are disconnected and before this grabber releases its input state.
+    event_tap_monitor_.reset();
+    event_tap_connections_.reset();
   }
 
   // Some input paths (for example around secure event input transitions or CGEventTap fallback re-entry)
@@ -1313,10 +1272,7 @@ private:
   pqrs::not_null_shared_ptr_t<const core_configuration::core_configuration> core_configuration_;
 
   std::unique_ptr<event_tap_monitor> event_tap_monitor_;
-  std::shared_ptr<pqrs::signal_slot::scoped_connections> event_tap_connections_;
-  std::shared_ptr<bool> event_tap_monitor_lifetime_ = std::make_shared<bool>();
-  std::optional<bool> pending_event_tap_monitor_configuration_;
-  bool event_tap_monitor_stopping_ = false;
+  std::unique_ptr<pqrs::signal_slot::scoped_connections> event_tap_connections_;
   std::optional<bool> last_caps_lock_state_;
   bool remapping_paused_for_keyboard_recreation_ = false;
   bool wait_for_native_keyboard_release_ = false;
