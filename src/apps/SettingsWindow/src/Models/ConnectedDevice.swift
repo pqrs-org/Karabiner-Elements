@@ -2,7 +2,25 @@ import Foundation
 
 struct ConnectedDeviceCapabilities: Decodable {
   struct LogitechHidpp: Decodable {
+    let supported: Bool
     let divertableControlIds: [UInt16]
+
+    enum CodingKeys: String, CodingKey {
+      case supported
+      case divertableControlIds
+    }
+
+    init(supported: Bool = false, divertableControlIds: [UInt16] = []) {
+      self.supported = supported
+      self.divertableControlIds = divertableControlIds
+    }
+
+    init(from decoder: Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      supported = try container.decodeIfPresent(Bool.self, forKey: .supported) ?? false
+      divertableControlIds =
+        try container.decodeIfPresent([UInt16].self, forKey: .divertableControlIds) ?? []
+    }
   }
 
   let logitechHidpp: LogitechHidpp?
