@@ -1,5 +1,6 @@
 #pragma once
 
+#include "connected_devices.hpp"
 #include "core_service_daemon_client.hpp"
 #include "settings.hpp"
 #include <atomic>

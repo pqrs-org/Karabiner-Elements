@@ -1,12 +1,16 @@
 #pragma once
 
 #include "logger.hpp"
+#include "types/application.hpp"
+#include "types/focused_ui_element.hpp"
+#include "types/software_function.hpp"
 #include <deque>
 #include <pqrs/cf/bundle.hpp>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/osx/accessibility.hpp>
 #include <pqrs/osx/cg_display.hpp>
 #include <pqrs/osx/cg_event.hpp>
+#include <pqrs/osx/chrono.hpp>
 #include <pqrs/osx/iokit_power_management.hpp>
 #include <pqrs/osx/iokit_return.hpp>
 #include <pqrs/osx/system_preferences.hpp>

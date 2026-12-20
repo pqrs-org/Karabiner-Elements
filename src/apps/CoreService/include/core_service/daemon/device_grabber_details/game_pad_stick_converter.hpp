@@ -1,8 +1,10 @@
 #pragma once
 
+#include "event_queue/entry.hpp"
 #include "exprtk_utility.hpp"
 #include "logger.hpp"
 #include "types/device_id.hpp"
+#include <CoreFoundation/CoreFoundation.h>
 #include <deque>
 #include <memory>
 #include <pqrs/dispatcher.hpp>

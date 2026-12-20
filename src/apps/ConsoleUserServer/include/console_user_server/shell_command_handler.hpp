@@ -1,5 +1,6 @@
 #pragma once
 
+#include "logger.hpp"
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/process.hpp>
 #include <pqrs/signal_slot/scoped_connection.hpp>

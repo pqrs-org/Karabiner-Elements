@@ -1,5 +1,6 @@
 #pragma once
 
+#include "json_utility.hpp"
 #include "logger.hpp"
 #include "types.hpp"
 #include <chrono>

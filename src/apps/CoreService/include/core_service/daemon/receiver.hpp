@@ -3,6 +3,7 @@
 // `krbn::core_service::daemon::receiver` can be used safely in a multi-threaded environment.
 
 #include "application_launcher.hpp"
+#include "codesign_manager.hpp"
 #include "console_user_server_peer.hpp"
 #include "constants.hpp"
 #include "core_service/daemon/core_service_daemon_state_manager.hpp"

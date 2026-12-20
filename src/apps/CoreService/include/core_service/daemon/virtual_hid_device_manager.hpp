@@ -11,7 +11,7 @@
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/dispatcher/extra/debounced_task.hpp>
 #include <pqrs/dispatcher/extra/timer.hpp>
-#include <pqrs/karabiner/driverkit/virtual_hid_device_driver.hpp>
+#include <pqrs/karabiner/driverkit/virtual_hid_device_service.hpp>
 #include <pqrs/osx/iokit_hid_event_system_client.hpp>
 #include <pqrs/osx/iokit_service_monitor.hpp>
 #include <pqrs/osx/iokit_types.hpp>

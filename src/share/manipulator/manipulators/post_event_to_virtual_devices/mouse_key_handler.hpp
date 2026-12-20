@@ -1,6 +1,8 @@
 #pragma once
 
 #include "event_queue/output_press.hpp"
+#include "event_queue/queue.hpp"
+#include "krbn_notification_center.hpp"
 #include "queue.hpp"
 #include <algorithm>
 #include <pqrs/dispatcher.hpp>

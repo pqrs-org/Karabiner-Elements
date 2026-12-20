@@ -2,6 +2,7 @@
 
 #include "../../types.hpp"
 #include "event_sender.hpp"
+#include "krbn_notification_center.hpp"
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/json.hpp>
 #include <unordered_set>
