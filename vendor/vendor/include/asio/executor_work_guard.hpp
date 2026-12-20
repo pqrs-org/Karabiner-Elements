@@ -46,7 +46,7 @@ public:
   /// The underlying executor type.
   typedef Executor executor_type;
 
-  /// Constructs a @c executor_work_guard object for the specified executor.
+  /// Constructs an @c executor_work_guard object for the specified executor.
   /**
    * Stores a copy of @c e and calls <tt>on_work_started()</tt> on it.
    */

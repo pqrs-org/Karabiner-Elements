@@ -169,7 +169,7 @@ public:
   typedef Allocator allocator_type;
 
 #if defined(GENERATING_DOCUMENTATION)
-  /// The return type if a function.
+  /// The return type of a function.
   /**
    * The type of @c result_type is based on the type @c T of the wrapper's
    * target object:
@@ -190,7 +190,7 @@ public:
    * target object:
    *
    * @li if @c T is a pointer to a function type accepting a single argument,
-   * @c argument_type is a synonym for the return type of @c T;
+   * @c argument_type is a synonym for the type of that argument;
    *
    * @li if @c T is a class type with a member type @c argument_type, then @c
    * argument_type is a synonym for @c T::argument_type;
@@ -205,7 +205,7 @@ public:
    * wrapper's target object:
    *
    * @li if @c T is a pointer to a function type accepting two arguments, @c
-   * first_argument_type is a synonym for the return type of @c T;
+   * first_argument_type is a synonym for the type of the first argument;
    *
    * @li if @c T is a class type with a member type @c first_argument_type,
    * then @c first_argument_type is a synonym for @c T::first_argument_type;
@@ -220,7 +220,7 @@ public:
    * wrapper's target object:
    *
    * @li if @c T is a pointer to a function type accepting two arguments, @c
-   * second_argument_type is a synonym for the return type of @c T;
+   * second_argument_type is a synonym for the type of the second argument;
    *
    * @li if @c T is a class type with a member type @c first_argument_type,
    * then @c second_argument_type is a synonym for @c T::second_argument_type;

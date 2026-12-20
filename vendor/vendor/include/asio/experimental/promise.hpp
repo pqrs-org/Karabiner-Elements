@@ -73,7 +73,7 @@ struct promise_value_type<>
  * @tparam Allocator The allocator used for the promise. Can be set through
  * use_allocator.
  *
- * A promise can be used to initiate an asynchronous option that can be
+ * A promise can be used to initiate an asynchronous operation that can be
  * completed later. If the promise gets destroyed before completion, the
  * operation gets a cancel signal and the result is ignored.
  *
@@ -139,7 +139,7 @@ struct promise<void(Ts...), Executor,  Allocator>
 
   /// Destruct the promise and cancel the operation.
   /**
-   * It is safe to destruct a promise of a promise that didn't complete.
+   * It is safe to destroy a promise that has not completed.
    */
   ~promise() { cancel(); }
 

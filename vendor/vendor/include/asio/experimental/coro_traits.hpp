@@ -114,7 +114,7 @@ using coro_handler_t = typename coro_handler<Result, IsNoexcept>::type;
 template <typename Yield, typename Return, typename Executor>
 struct coro_traits
 {
-  /// The value that can be passed into a symmetrical cororoutine. @c void if
+  /// The value that can be passed into a symmetrical coroutine. @c void if
   /// asymmetrical.
   using input_type = argument_dependent;
 

@@ -85,7 +85,7 @@ ASIO_INLINE_NAMESPACE_BEGIN
  * @e Shared @e objects: Safe.
  *
  * The basic_concurrent_channel class template is thread-safe, and would
- * typically be used for passing messages between application code that run on
+ * typically be used for passing messages between application code that runs on
  * different threads. Consider using @ref basic_channel, and its alias template
  * @c channel, to pass messages between code running in a single thread or on
  * the same strand.
@@ -138,7 +138,7 @@ public:
 
   /// Construct a basic_concurrent_channel.
   /**
-   * This constructor creates and channel.
+   * This constructor creates a channel.
    *
    * @param ex The I/O executor that the channel will use, by default, to
    * dispatch handlers for any asynchronous operations performed on the channel.

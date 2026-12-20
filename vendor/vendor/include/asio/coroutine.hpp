@@ -43,7 +43,7 @@ class coroutine_ref;
  * }; @endcode
  *
  * or even bound in as a function argument using lambdas or @c bind(). The
- * important thing is that as the application maintains a copy of the object
+ * important thing is that the application maintains a copy of the object
  * for as long as the coroutine must be kept alive.
  *
  * @par Pseudo-keywords

@@ -47,7 +47,7 @@ namespace detail {
  *
  * @par Thread Safety
  * @e Distinct @e objects: Safe.@n
- * @e Shared @e objects: Safe, with the specific exceptions of the join()
+ * @e Shared @e objects: Safe, with the specific exceptions of the join(),
  * wait() and notify_fork() functions. The join() and wait() functions must not
  * be called at the same time as other calls to join() or wait() on the same
  * pool. The notify_fork() function should not be called while any thread_pool
@@ -176,7 +176,7 @@ public:
   /// Stops the threads.
   /**
    * This function stops the threads as soon as possible. As a result of calling
-   * @c stop(), pending function objects may be never be invoked.
+   * @c stop(), pending function objects may never be invoked.
    */
   ASIO_DECL void stop();
 

@@ -29,8 +29,8 @@ class signal_set_base
 {
 public:
 # if defined(GENERATING_DOCUMENTATION)
-  /// Enumeration representing the different types of flags that may specified
-  /// when adding a signal to a set.
+  /// Enumeration representing the different types of flags that may be
+  /// specified when adding a signal to a set.
   enum flags
   {
     /// Bitmask representing no flags.

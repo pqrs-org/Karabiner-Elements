@@ -344,7 +344,7 @@ public:
   /**
    * This function is used to send data on the stream socket. The function
    * call will block until one or more bytes of the data has been sent
-   * successfully, or an until error occurs.
+   * successfully, or until an error occurs.
    *
    * @param buffers One or more data buffers to be sent on the socket.
    *
@@ -379,7 +379,7 @@ public:
   /**
    * This function is used to send data on the stream socket. The function
    * call will block until one or more bytes of the data has been sent
-   * successfully, or an until error occurs.
+   * successfully, or until an error occurs.
    *
    * @param buffers One or more data buffers to be sent on the socket.
    *
@@ -417,7 +417,7 @@ public:
   /**
    * This function is used to send data on the stream socket. The function
    * call will block until one or more bytes of the data has been sent
-   * successfully, or an until error occurs.
+   * successfully, or until an error occurs.
    *
    * @param buffers One or more data buffers to be sent on the socket.
    *

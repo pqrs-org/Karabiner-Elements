@@ -67,7 +67,7 @@ public:
           o->ec_, o->bytes_transferred_) ? done : not_done;
 
 #if defined(ASIO_HAS_EPOLL)
-      if (result == done)
+      if (result == done && !o->ec_)
         if ((o->state_ & socket_ops::stream_oriented) != 0)
           if (o->bytes_transferred_ <
               (((o->state_ & socket_ops::reset_edge_on_partial_read) != 0)
@@ -84,7 +84,7 @@ public:
           o->ec_, o->bytes_transferred_) ? done : not_done;
 
 #if defined(ASIO_HAS_EPOLL)
-      if (result == done)
+      if (result == done && !o->ec_)
         if ((o->state_ & socket_ops::stream_oriented) != 0)
           if (o->bytes_transferred_ <
               (((o->state_ & socket_ops::reset_edge_on_partial_read) != 0)

@@ -53,7 +53,7 @@ ASIO_INLINE_NAMESPACE_BEGIN
  * @li Otherwise, <tt>require(E, P0)</tt> if <tt>N == 0</tt> and the expression
  *   <tt>require(E, P0)</tt> is a valid expression with overload resolution
  *   performed in a context that does not include the declaration of the
- *   <tt>require</tt> customization point object.
+ *   <tt>require</tt> customisation point object.
  *
  * @li Otherwise,
  *   <tt>asio::require(asio::require(E, P0), Pn...)</tt>

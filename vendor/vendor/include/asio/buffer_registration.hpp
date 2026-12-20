@@ -61,7 +61,7 @@ protected:
 
 } // namespace detail
 
-/// Automatically registers and unregistered buffers with an execution context.
+/// Automatically registers and unregisters buffers with an execution context.
 /**
  * For portability, applications should assume that only one registration is
  * permitted per execution context.

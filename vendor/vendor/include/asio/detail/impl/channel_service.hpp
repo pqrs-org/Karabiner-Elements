@@ -422,6 +422,9 @@ std::size_t channel_service<Mutex>::try_send_n(
           receive_op->dispatch(payload);
         else
           receive_op->post(payload);
+        if (i + 1 == count)
+          return count;
+        lock.lock();
         break;
       }
     case closed:

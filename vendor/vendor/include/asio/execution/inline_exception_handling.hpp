@@ -116,8 +116,8 @@ struct inline_exception_handling_t
   };
 
   /// A sub-property that indicates that invocation of an executor's execution
-  /// function will terminate the program if any exceptions that are thrown by
-  /// the submitted function object, if that function object is executed inline.
+  /// function will terminate the program if any exceptions are thrown by the
+  /// submitted function object, if that function object is executed inline.
   struct terminate_t
   {
     /// The inline_exception_handling_t::terminate_t property applies to

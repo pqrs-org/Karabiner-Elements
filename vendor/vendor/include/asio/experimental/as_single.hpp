@@ -30,7 +30,7 @@ namespace experimental {
  * The as_single_t class is used to indicate that any arguments to the
  * completion handler should be combined and passed as a single argument.
  * If there is already one argument, that argument is passed as-is. If
- * there is more than argument, the arguments are first moved into a
+ * there is more than one argument, the arguments are first moved into a
  * @c std::tuple and that tuple is then passed to the completion handler.
  *
  * @sa @ref overview_token_adapters "Completion token adapters"

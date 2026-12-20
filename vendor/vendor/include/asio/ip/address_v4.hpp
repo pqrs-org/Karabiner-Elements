@@ -53,7 +53,7 @@ public:
   /// The type used to represent an address as an array of bytes.
   /**
    * @note This type is defined in terms of the C++0x template @c std::array
-   * when it is available. Otherwise, it uses @c boost:array.
+   * when it is available. Otherwise, it uses @c boost::array.
    */
 #if defined(GENERATING_DOCUMENTATION)
   typedef array<unsigned char, 4> bytes_type;
@@ -217,7 +217,7 @@ public:
 
   /// Obtain an address object that represents any address.
   /**
-   * This functions returns an address that represents the "any" address
+   * This function returns an address that represents the "any" address
    * <tt>0.0.0.0</tt>.
    *
    * @returns A default-constructed @c address_v4 object.

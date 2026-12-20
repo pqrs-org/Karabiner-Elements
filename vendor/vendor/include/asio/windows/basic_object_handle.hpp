@@ -412,7 +412,7 @@ public:
 
   /// Start an asynchronous wait on the object handle.
   /**
-   * This function is be used to initiate an asynchronous wait against the
+   * This function is used to initiate an asynchronous wait against the
    * object handle. It is an initiating function for an @ref
    * asynchronous_operation, and always returns immediately.
    *

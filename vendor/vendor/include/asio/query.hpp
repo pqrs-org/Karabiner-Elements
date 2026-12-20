@@ -31,7 +31,7 @@ ASIO_INLINE_NAMESPACE_BEGIN
 
 /// A customisation point that queries the value of a property.
 /**
- * The name <tt>query</tt> denotes a customization point object. The
+ * The name <tt>query</tt> denotes a customisation point object. The
  * expression <tt>asio::query(E, P)</tt> for some
  * subexpressions <tt>E</tt> and <tt>P</tt> (with types <tt>T =
  * decay_t<decltype(E)></tt> and <tt>Prop = decay_t<decltype(P)></tt>) is
@@ -51,7 +51,7 @@ ASIO_INLINE_NAMESPACE_BEGIN
  * @li Otherwise, <tt>query(E, P)</tt> if the expression
  *   <tt>query(E, P)</tt> is a valid expression with overload
  *   resolution performed in a context that does not include the declaration
- *   of the <tt>query</tt> customization point object.
+ *   of the <tt>query</tt> customisation point object.
  *
  * @li Otherwise, <tt>asio::query(E, P)</tt> is ill-formed.
  */

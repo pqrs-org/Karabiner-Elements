@@ -1,22 +1,22 @@
 #pragma once
 
-// pqrs::cf::run_loop_thread v4.0.0
+// pqrs::cf::run_loop_thread v5.0.0
 
 // (C) Copyright Takayama Fumihiko 2018.
 // Distributed under the Boost Software License, Version 1.0.
 // (See https://www.boost.org/LICENSE_1_0.txt)
 
 // `pqrs::cf::run_loop_thread` can be used safely in a multi-threaded environment.
+// Callbacks on its run loop must not start a nested run loop. `terminate()`
+// stops the activation owned by this class; CFRunLoopStop only stops the
+// innermost activation when run loops are nested.
 
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
 #include <functional>
-#include <memory>
 #include <mutex>
 #include <pqrs/cf/cf_ptr.hpp>
-#include <pqrs/gsl.hpp>
-#include <pqrs/thread_wait.hpp>
 #include <thread>
 #include <utility>
 
@@ -34,11 +34,6 @@ public:
     exit,
   };
 
-  class extra {
-  public:
-#include "run_loop_thread/extra/shared_run_loop_thread.hpp"
-  };
-
   run_loop_thread(const run_loop_thread&) = delete;
   run_loop_thread& operator=(const run_loop_thread&) = delete;
 
@@ -53,6 +48,8 @@ public:
     using namespace std::chrono_literals;
 
     thread_ = std::thread([this] {
+      current_run_loop_thread_ = this;
+
       //
       // Preparation
       //
@@ -123,13 +120,15 @@ public:
       CFRunLoopRemoveSource(*run_loop_,
                             *keep_alive_source_,
                             kCFRunLoopCommonModes);
+
+      current_run_loop_thread_ = nullptr;
     });
 
     // Wait until CFRunLoop is running.
 
-    auto since = std::chrono::system_clock::now();
+    auto since = std::chrono::steady_clock::now();
     while (!ready_) {
-      auto now = std::chrono::system_clock::now();
+      auto now = std::chrono::steady_clock::now();
       if (now - since > 3s) {
         // Although this does not usually happen, it is reached when CFRunLoop processing does not start due to a problem with CFRunLoop.
         // Abort because it is irrecoverable.
@@ -167,12 +166,28 @@ public:
   }
 
   void terminate() {
+    // Check before taking thread_mutex_: another caller may already be joining
+    // this thread while a callback tries to terminate it.
+    if (current_run_loop_thread_ == this) {
+      std::abort();
+    }
+
     std::lock_guard<std::mutex> lock(thread_mutex_);
 
     if (thread_.joinable()) {
-      enqueue(^{
-        CFRunLoopStop(*run_loop_);
-      });
+      {
+        std::lock_guard<std::mutex> lock(submission_mutex_);
+        stopping_ = true;
+
+        // Queue the stop after every accepted block. New blocks are ignored
+        // once stopping_ is set.
+        CFRunLoopPerformBlock(*run_loop_,
+                              kCFRunLoopCommonModes,
+                              ^{
+                                CFRunLoopStop(*run_loop_);
+                              });
+        CFRunLoopWakeUp(*run_loop_);
+      }
 
       thread_.join();
     }
@@ -209,6 +224,12 @@ public:
   }
 
   void enqueue(void (^_Nonnull block)()) const noexcept {
+    std::lock_guard<std::mutex> lock(submission_mutex_);
+
+    if (stopping_) {
+      return;
+    }
+
     CFRunLoopPerformBlock(*run_loop_,
                           kCFRunLoopCommonModes,
                           block);
@@ -219,6 +240,9 @@ public:
 private:
   std::thread thread_;
   std::mutex thread_mutex_;
+  mutable std::mutex submission_mutex_;
+  bool stopping_{false};
+  inline static thread_local const run_loop_thread* _Nullable current_run_loop_thread_{nullptr};
   cf_ptr<CFRunLoopRef> run_loop_;
 
   cf_ptr<CFRunLoopSourceRef> keep_alive_source_;

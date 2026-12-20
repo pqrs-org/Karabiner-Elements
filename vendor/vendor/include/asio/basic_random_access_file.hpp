@@ -89,7 +89,7 @@ public:
   /// Construct a basic_random_access_file without opening it.
   /**
    * This constructor initialises a file without opening it. The file needs to
-   * be opened before data can be read from or or written to it.
+   * be opened before data can be read from or written to it.
    *
    * @param ex The I/O executor that the file will use, by default, to
    * dispatch handlers for any asynchronous operations performed on the file.
@@ -102,7 +102,7 @@ public:
   /// Construct a basic_random_access_file without opening it.
   /**
    * This constructor initialises a file without opening it. The file needs to
-   * be opened before data can be read from or or written to it.
+   * be opened before data can be read from or written to it.
    *
    * @param context An execution context which provides the I/O executor that
    * the file will use, by default, to dispatch handlers for any asynchronous

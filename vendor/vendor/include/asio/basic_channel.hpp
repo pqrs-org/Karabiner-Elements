@@ -138,7 +138,7 @@ public:
 
   /// Construct a basic_channel.
   /**
-   * This constructor creates and channel.
+   * This constructor creates a channel.
    *
    * @param ex The I/O executor that the channel will use, by default, to
    * dispatch handlers for any asynchronous operations performed on the channel.

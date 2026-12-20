@@ -171,7 +171,7 @@ protected:
    * This function is implemented as follows:
    *
    * @li For each service object @c svc in the execution_context set, in
-   * reverse order * of the beginning of service object lifetime, performs
+   * reverse order of the beginning of service object lifetime, performs
    * <tt>delete static_cast<execution_context::service*>(svc)</tt>.
    */
   ASIO_DECL void destroy();

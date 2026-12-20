@@ -104,7 +104,7 @@ public:
 
   /// Returns the single slot associated with the signal.
   /**
-   * The signal object must remain valid for as long the slot may be used.
+   * The signal object must remain valid for as long as the slot may be used.
    * Destruction of the signal invalidates the slot.
    */
   cancellation_slot slot() noexcept;

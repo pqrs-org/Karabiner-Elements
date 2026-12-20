@@ -51,7 +51,7 @@ public:
   ASIO_DECL network_v4(const address_v4& addr,
       unsigned short prefix_len);
 
-  /// Construct network based on the specified address and netmask.
+  /// Construct a network based on the specified address and netmask.
   ASIO_DECL network_v4(const address_v4& addr,
       const address_v4& mask);
 

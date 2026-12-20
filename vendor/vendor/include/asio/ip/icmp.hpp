@@ -45,7 +45,7 @@ namespace ip {
 class icmp
 {
 public:
-  /// The type of a ICMP endpoint.
+  /// The type of an ICMP endpoint.
   typedef basic_endpoint<icmp> endpoint;
 
   /// Construct to represent the IPv4 ICMP protocol.

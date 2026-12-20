@@ -92,7 +92,7 @@ namespace detail
 #if defined(GENERATING_DOCUMENTATION)
 
 /// Type trait used to determine whether a type is an endpoint sequence that can
-/// be used with with @c connect and @c async_connect.
+/// be used with @c connect and @c async_connect.
 template <typename T>
 struct is_endpoint_sequence
 {

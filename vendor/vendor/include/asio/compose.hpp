@@ -26,7 +26,7 @@ ASIO_INLINE_NAMESPACE_BEGIN
 /// Launch an asynchronous operation with a stateful implementation.
 /**
  * The async_compose function simplifies the implementation of composed
- * asynchronous operations automatically wrapping a stateful function object
+ * asynchronous operations by automatically wrapping a stateful function object
  * with a conforming intermediate completion handler.
  *
  * @param implementation A function object that contains the implementation of

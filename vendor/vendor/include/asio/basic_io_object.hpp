@@ -68,7 +68,7 @@ public:
   /// The type of the service that will be used to provide I/O operations.
   typedef IoObjectService service_type;
 
-  /// The underlying implementation type of I/O object.
+  /// The underlying implementation type of the I/O object.
   typedef typename service_type::implementation_type implementation_type;
 
   /// Get the io_context associated with the object.

@@ -56,7 +56,7 @@ public:
   /// The type used to represent an address as an array of bytes.
   /**
    * @note This type is defined in terms of the C++0x template @c std::array
-   * when it is available. Otherwise, it uses @c boost:array.
+   * when it is available. Otherwise, it uses @c boost::array.
    */
 #if defined(GENERATING_DOCUMENTATION)
   typedef array<unsigned char, 16> bytes_type;
@@ -159,7 +159,7 @@ public:
   /// Determine whether the address is a node-local multicast address.
   ASIO_DECL bool is_multicast_node_local() const noexcept;
 
-  /// Determine whether the address is a org-local multicast address.
+  /// Determine whether the address is an org-local multicast address.
   ASIO_DECL bool is_multicast_org_local() const noexcept;
 
   /// Determine whether the address is a site-local multicast address.
@@ -203,7 +203,7 @@ public:
 
   /// Obtain an address object that represents any address.
   /**
-   * This functions returns an address that represents the "any" address
+   * This function returns an address that represents the "any" address
    * <tt>::</tt>.
    *
    * @returns A default-constructed @c address_v6 object.
@@ -253,7 +253,7 @@ ASIO_DECL address_v6 make_address_v6(const char* str);
 ASIO_DECL address_v6 make_address_v6(const char* str,
     asio::error_code& ec) noexcept;
 
-/// Createan IPv6 address from an IP address string.
+/// Create an IPv6 address from an IP address string.
 /**
  * @relates address_v6
  */
@@ -289,7 +289,7 @@ ASIO_DECL address_v6 make_address_v6(string_view str,
 /// addresses.
 enum v4_mapped_t { v4_mapped };
 
-/// Create an IPv4 address from a IPv4-mapped IPv6 address.
+/// Create an IPv4 address from an IPv4-mapped IPv6 address.
 /**
  * @relates address_v4
  */

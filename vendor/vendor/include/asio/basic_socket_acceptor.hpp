@@ -653,7 +653,7 @@ public:
    * operations will be cancelled immediately.
    *
    * A subsequent call to open() is required before the acceptor can again be
-   * used to again perform socket accept operations.
+   * used to perform socket accept operations.
    *
    * @throws asio::system_error Thrown on failure.
    */
@@ -670,7 +670,7 @@ public:
    * operations will be cancelled immediately.
    *
    * A subsequent call to open() is required before the acceptor can again be
-   * used to again perform socket accept operations.
+   * used to perform socket accept operations.
    *
    * @param ec Set to indicate what error occurred, if any.
    *

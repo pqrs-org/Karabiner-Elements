@@ -119,7 +119,7 @@ struct parallel_group_has_iterator_typedef
 } // namespace detail
 
 /// Type trait used to determine whether a type is a range of asynchronous
-/// operations that can be used with with @c make_parallel_group.
+/// operations that can be used with @c make_parallel_group.
 template <typename T>
 struct is_async_operation_range
 {
@@ -181,7 +181,7 @@ public:
    * an operation within the group, that is used to determine whether to cancel
    * the remaining operations. The function object is passed the arguments of
    * the completed operation's handler. To trigger cancellation of the remaining
-   * operations, it must return a asio::cancellation_type value other
+   * operations, it must return an asio::cancellation_type value other
    * than <tt>asio::cancellation_type::none</tt>.
    *
    * @param token A @ref completion_token whose signature is comprised of
@@ -339,7 +339,7 @@ public:
    * an operation within the group, that is used to determine whether to cancel
    * the remaining operations. The function object is passed the arguments of
    * the completed operation's handler. To trigger cancellation of the remaining
-   * operations, it must return a asio::cancellation_type value other
+   * operations, it must return an asio::cancellation_type value other
    * than <tt>asio::cancellation_type::none</tt>.
    *
    * @param token A @ref completion_token whose signature is comprised of

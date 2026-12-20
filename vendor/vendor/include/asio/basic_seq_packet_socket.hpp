@@ -121,7 +121,7 @@ public:
 
   /// Construct and open a basic_seq_packet_socket.
   /**
-   * This constructor creates and opens a sequenced_packet socket. The socket
+   * This constructor creates and opens a sequenced packet socket. The socket
    * needs to be connected or accepted before data can be sent or received on
    * it.
    *
@@ -140,7 +140,7 @@ public:
 
   /// Construct and open a basic_seq_packet_socket.
   /**
-   * This constructor creates and opens a sequenced_packet socket. The socket
+   * This constructor creates and opens a sequenced packet socket. The socket
    * needs to be connected or accepted before data can be sent or received on
    * it.
    *
@@ -383,8 +383,8 @@ public:
   /// Send some data on the socket.
   /**
    * This function is used to send data on the sequenced packet socket. The
-   * function call will block the data has been sent successfully, or an until
-   * error occurs.
+   * function call will block until the data has been sent successfully, or
+   * until an error occurs.
    *
    * @param buffers One or more data buffers to be sent on the socket.
    *

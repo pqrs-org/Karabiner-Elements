@@ -854,7 +854,7 @@ public:
   /// Synchronise the file to disk.
   /**
    * This function synchronises the file data and metadata to disk. Note that
-   * the semantics of this synchronisation vary between operation systems.
+   * the semantics of this synchronisation vary between operating systems.
    *
    * @throws asio::system_error Thrown on failure.
    */
@@ -868,7 +868,7 @@ public:
   /// Synchronise the file to disk.
   /**
    * This function synchronises the file data and metadata to disk. Note that
-   * the semantics of this synchronisation vary between operation systems.
+   * the semantics of this synchronisation vary between operating systems.
    *
    * @param ec Set to indicate what error occurred, if any.
    */
@@ -881,7 +881,7 @@ public:
   /// Synchronise the file data to disk.
   /**
    * This function synchronises the file data to disk. Note that the semantics
-   * of this synchronisation vary between operation systems.
+   * of this synchronisation vary between operating systems.
    *
    * @throws asio::system_error Thrown on failure.
    */
@@ -895,7 +895,7 @@ public:
   /// Synchronise the file data to disk.
   /**
    * This function synchronises the file data to disk. Note that the semantics
-   * of this synchronisation vary between operation systems.
+   * of this synchronisation vary between operating systems.
    *
    * @param ec Set to indicate what error occurred, if any.
    */

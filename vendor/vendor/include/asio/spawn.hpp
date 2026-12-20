@@ -245,8 +245,8 @@ typedef basic_yield_context<any_io_executor> yield_context;
  *
  * @param ex Identifies the executor that will run the stackful coroutine.
  *
- * @param function The coroutine function. The function must be callable the
- * signature:
+ * @param function The coroutine function. The function must be callable
+ * with the signature:
  * @code void function(basic_yield_context<Executor> yield); @endcode
  *
  * @param token The @ref completion_token that will handle the notification
@@ -290,8 +290,8 @@ auto spawn(const Executor& ex, F&& function,
  * @param ctx Identifies the execution context that will run the stackful
  * coroutine.
  *
- * @param function The coroutine function. The function must be callable the
- * signature:
+ * @param function The coroutine function. The function must be callable
+ * with the signature:
  * @code void function(basic_yield_context<Executor> yield); @endcode
  *
  * @param token The @ref completion_token that will handle the notification
@@ -342,8 +342,8 @@ auto spawn(ExecutionContext& ctx, F&& function,
  * of the parent. For example, if the parent coroutine is executing in a
  * particular strand, then the new coroutine will execute in the same strand.
  *
- * @param function The coroutine function. The function must be callable the
- * signature:
+ * @param function The coroutine function. The function must be callable
+ * with the signature:
  * @code void function(basic_yield_context<Executor> yield); @endcode
  *
  * @param token The @ref completion_token that will handle the notification
@@ -391,8 +391,8 @@ auto spawn(const basic_yield_context<Executor>& ctx, F&& function,
  * underlying coroutine's stack. The type must meet the StackAllocator
  * requirements.
  *
- * @param function The coroutine function. The function must be callable the
- * signature:
+ * @param function The coroutine function. The function must be callable
+ * with the signature:
  * @code void function(basic_yield_context<Executor> yield); @endcode
  *
  * @param token The @ref completion_token that will handle the notification
@@ -443,8 +443,8 @@ auto spawn(const Executor& ex, allocator_arg_t,
  * underlying coroutine's stack. The type must meet the StackAllocator
  * requirements.
  *
- * @param function The coroutine function. The function must be callable the
- * signature:
+ * @param function The coroutine function. The function must be callable
+ * with the signature:
  * @code void function(basic_yield_context<Executor> yield); @endcode
  *
  * @param token The @ref completion_token that will handle the notification
@@ -504,8 +504,8 @@ auto spawn(ExecutionContext& ctx, allocator_arg_t,
  * underlying coroutine's stack. The type must meet the StackAllocator
  * requirements.
  *
- * @param function The coroutine function. The function must be callable the
- * signature:
+ * @param function The coroutine function. The function must be callable
+ * with the signature:
  * @code void function(basic_yield_context<Executor> yield); @endcode
  *
  * @param token The @ref completion_token that will handle the notification

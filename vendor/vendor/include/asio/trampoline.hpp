@@ -596,8 +596,8 @@ private:
  * underway. A nested function that runs this way runs before the remainder
  * of its caller, ahead of whatever is already queued on the frame. It still
  * spends one of @c calls, the same as a queued call. A value of 0, the
- * default, preserves today's behaviour: every dispatched function queues
- * and runs only as the frame is drained.
+ * default, means that every dispatched function is queued, and runs only as
+ * the frame is drained.
  *
  * @throws std::out_of_range if @c max_inline_depth is greater than 255.
  *
@@ -634,8 +634,8 @@ inline trampoline<Executor> make_trampoline(
  * underway. A nested function that runs this way runs before the remainder
  * of its caller, ahead of whatever is already queued on the frame. It still
  * spends one of @c calls, the same as a queued call. A value of 0, the
- * default, preserves today's behaviour: every dispatched function queues
- * and runs only as the frame is drained.
+ * default, means that every dispatched function is queued, and runs only as
+ * the frame is drained.
  *
  * @throws std::out_of_range if @c max_inline_depth is greater than 255.
  *

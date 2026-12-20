@@ -29,7 +29,7 @@ namespace generic {
  * The asio::generic::basic_endpoint class template describes an endpoint
  * that may be associated with any socket type.
  *
- * @note The socket types sockaddr type must be able to fit into a
+ * @note The socket type's sockaddr type must be able to fit into a
  * @c sockaddr_storage structure.
  *
  * @par Thread Safety

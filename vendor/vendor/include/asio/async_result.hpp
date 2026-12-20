@@ -355,7 +355,7 @@ private:
  * @li the operation's internal implementation.
  *
  * Specialisations of the trait must satisfy the @ref async_result_requirements,
- * and are reponsible for determining:
+ * and are responsible for determining:
  *
  * @li the concrete completion handler type to be called at the end of the
  * asynchronous operation;
@@ -368,7 +368,7 @@ private:
  * function object.
  *
  * This template may be specialised for user-defined completion token types.
- * The primary template assumes that the CompletionToken is the already a
+ * The primary template assumes that the CompletionToken is already a
  * concrete completion handler.
  *
  * @note For backwards compatibility, the primary template implements member
@@ -396,7 +396,7 @@ public:
 
   /// (Legacy.) Construct an async result from a given handler.
   /**
-   * When using a specalised async_result, the constructor has an opportunity
+   * When using a specialised async_result, the constructor has an opportunity
    * to initialise some state associated with the completion handler, which is
    * then returned from the initiating function.
    */
@@ -847,10 +847,10 @@ public:
 /// The is_async_operation trait detects whether a type @c T and arguments
 /// @c Args... may be used to initiate an asynchronous operation.
 /**
- * Class template @c is_async_operation is a trait is derived from @c true_type
- * if the expression <tt>T(Args..., token)</tt> initiates an asynchronous
- * operation, where @c token is an unspecified completion token type. Otherwise,
- * @c is_async_operation is derived from @c false_type.
+ * Class template @c is_async_operation is a trait that is derived from
+ * @c true_type if the expression <tt>T(Args..., token)</tt> initiates an
+ * asynchronous operation, where @c token is an unspecified completion token
+ * type. Otherwise, @c is_async_operation is derived from @c false_type.
  */
 template <typename T, typename... Args>
 struct is_async_operation : integral_constant<bool, automatically_determined>
@@ -968,10 +968,10 @@ public:
 /**
  * Class template @c completion_signature_of is a trait with a member type
  * alias @c type that denotes the completion signature of the asynchronous
- * operation initiated by the expression <tt>T(Args..., token)</tt> operation,
- * where @c token is an unspecified completion token type. If the asynchronous
- * operation does not have exactly one completion signature, the instantion of
- * the trait is well-formed but the member type alias @c type is omitted. If
+ * operation initiated by the expression <tt>T(Args..., token)</tt>, where
+ * @c token is an unspecified completion token type. If the asynchronous
+ * operation does not have exactly one completion signature, the instantiation
+ * of the trait is well-formed but the member type alias @c type is omitted. If
  * the expression <tt>T(Args..., token)</tt> is not an asynchronous operation
  * then use of the trait is ill-formed.
  */
