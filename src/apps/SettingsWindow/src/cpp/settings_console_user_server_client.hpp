@@ -89,15 +89,6 @@ public:
                       client);
   }
 
-  void stop() {
-    client_connections_.reset();
-    settings_window_guidance_timer_.stop();
-
-    std::atomic_store(&console_user_server_client_,
-                      std::shared_ptr<krbn::console_user_server_client>());
-    connected_.store(false);
-  }
-
   void async_start() const {
     if (auto client = std::atomic_load(&console_user_server_client_)) {
       client->async_start();

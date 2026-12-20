@@ -94,6 +94,26 @@ int main() {
     expect(rejected == 1_i);
   };
 
+  "stop_from_drained_completion_does_not_deadlock"_test = [] {
+    int completions = 0;
+    settings_configuration_store store({
+        .updated = [](const auto&) {},
+        .save = [](auto&) {},
+    });
+    std::promise<void> done;
+    store.enqueue_to_dispatcher([&] {
+      store.async_execute({{"action", "snapshot"}}, [&](const auto&) {
+        ++completions;
+        store.stop();
+      });
+      // The request is accepted, but its queued job has not run yet.
+      store.stop();
+      done.set_value();
+    });
+    expect(done.get_future().wait_for(std::chrono::seconds(5)) == std::future_status::ready);
+    expect(completions == 1_i);
+  };
+
   "commands_require_a_loaded_configuration"_test = [] {
     int saves = 0;
     std::vector<nlohmann::json> responses;

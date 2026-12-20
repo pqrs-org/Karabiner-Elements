@@ -114,14 +114,6 @@ public:
                       client);
   }
 
-  void stop() {
-    client_connections_.reset();
-    system_variables_timer_.stop();
-
-    std::atomic_store(&core_service_daemon_client_,
-                      std::shared_ptr<krbn::core_service_daemon_client>());
-  }
-
   void async_start() const {
     if (auto client = std::atomic_load(&core_service_daemon_client_)) {
       client->async_start();
