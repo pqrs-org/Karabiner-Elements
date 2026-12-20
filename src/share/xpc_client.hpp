@@ -194,12 +194,13 @@ protected:
     }
 
     const auto session = peer_->session;
+    const auto client_generation = client_generation_;
     const auto submission = client_->async_request_with_context(
         xpc::client::async_request_with_context_parameters{
             .id = peer_->id,
             .data = std::make_shared<const std::vector<uint8_t>>(nlohmann::json::to_msgpack(json)),
-            .completion = [this, session, completion_handler](auto result, auto context) {
-              enqueue_to_dispatcher([this, generation = client_generation_, session, result, context, completion_handler] {
+            .completion = [this, client_generation, session, completion_handler](auto result, auto context) {
+              enqueue_to_dispatcher([this, client_generation, session, result, context, completion_handler] {
                 // Keep per-request completions for callers waiting for a result.
                 // The lifecycle notification logs a session failure once.
                 if (!result && !context.ended_session) {
@@ -208,7 +209,7 @@ protected:
                                               result.error().message());
                 }
 
-                if (result && peer_ && peer_->session == session && client_generation_ == generation &&
+                if (result && peer_ && peer_->session == session && client_generation_ == client_generation &&
                     !(*result)->empty()) {
                   handle_message(*result);
                 }

@@ -57,7 +57,7 @@ class device_grabber final : public pqrs::dispatcher::dispatcher_client {
   pqrs::dispatcher::dispatcher_client_constructor_exception_guard dispatcher_client_constructor_guard_{*this};
 
   struct physical_hid_stop_attempt final {
-    std::size_t remaining;
+    std::unordered_set<device_id> pending_device_ids;
   };
 
 public:
@@ -309,6 +309,12 @@ public:
           auto on_device_terminated = [this](auto&& registry_entry_id) {
             auto device_id = make_device_id(registry_entry_id);
 
+            // Disposing the entry can suppress an in-flight stop completion.
+            // A removed device no longer needs to be stopped.
+            if (physical_hid_stop_attempt_) {
+              physical_hid_stop_attempt_->pending_device_ids.erase(device_id);
+            }
+
             // entries_
 
             {
@@ -341,6 +347,7 @@ public:
             // ----------------------------------------
             update_devices_disabled();
             async_grab_devices();
+            finish_releasing_input_for_keyboard_recreation();
           };
 
           auto on_error_occurred = [this](auto&& message, auto&& kern_return) {
@@ -1028,21 +1035,20 @@ private:
   }
 
   void try_releasing_physical_hid_for_keyboard_recreation() {
-    std::size_t pending_stops = 0;
+    auto attempt = std::make_shared<physical_hid_stop_attempt>();
     for (const auto& entry : entries_ | std::views::values) {
       if (!entry->get_device_properties()->get_device_identifiers().get_is_virtual_device()) {
-        ++pending_stops;
+        attempt->pending_device_ids.insert(entry->get_device_id());
       }
     }
 
-    physical_hid_stop_attempt_ = std::make_shared<physical_hid_stop_attempt>(pending_stops);
-    auto attempt = physical_hid_stop_attempt_;
+    physical_hid_stop_attempt_ = attempt;
     for (auto&& entry : entries_ | std::views::values) {
       if (entry->get_device_properties()->get_device_identifiers().get_is_virtual_device()) {
         grab_device(*entry);
       } else {
-        grab_device(*entry, [attempt](const auto&) {
-          --attempt->remaining;
+        grab_device(*entry, [attempt, device_id = entry->get_device_id()](const auto&) {
+          attempt->pending_device_ids.erase(device_id);
         });
       }
     }
@@ -1053,7 +1059,7 @@ private:
       return;
     }
 
-    const auto attempt_finished = physical_hid_stop_attempt_->remaining == 0;
+    const auto attempt_finished = physical_hid_stop_attempt_->pending_device_ids.empty();
     const auto device_still_seized = std::ranges::any_of(entries_ | std::views::values, [](const auto& entry) {
       return entry->seized();
     });
