@@ -670,6 +670,10 @@ private:
     configuration_monitor_connections_.reset();
     device_grabber_connections_.reset();
 
+    // Disposing each entry closes its HID monitor synchronously. Release them
+    // while the virtual HID client and pipeline state are still available.
+    entries_.clear();
+
     post_event_to_virtual_devices_manipulator_ = nullptr;
 
     device_key_code_manipulator_manager_ = nullptr;
@@ -689,22 +693,10 @@ private:
     configuration_monitor_connections_.reset();
     configuration_monitor_ = nullptr;
 
-    enqueue_to_dispatcher([this] {
-      for (auto&& entry : entries_ | std::views::values) {
-        entry->get_hid_device_events_monitor()->async_stop();
-      }
-
-      logger::get_logger()->info("Connected devices are ungrabbed");
-    });
-
     // This grabber is already detached. Pending tap events cannot enter its
     // pipeline during shutdown, so disconnect before the tap drains them.
     event_tap_connections_.reset();
     stop_event_tap_monitor();
-
-    virtual_hid_devices_->async_stop();
-
-    secure_event_input_monitor_->async_stop();
   }
 
   // This method is executed in the shared dispatcher thread.

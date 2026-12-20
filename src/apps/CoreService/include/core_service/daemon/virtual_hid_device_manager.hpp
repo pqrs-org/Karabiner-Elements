@@ -130,10 +130,6 @@ public:
     client_->async_start();
   }
 
-  void async_stop() {
-    client_->async_stop();
-  }
-
   [[nodiscard]] std::weak_ptr<client> get_client() const {
     return client_;
   }
