@@ -173,7 +173,9 @@ public:
                   .error_occurred = std::move(on_error_occurred),
               });
           if (hid_manager_) {
-            (void)hid_manager_->async_start();
+            if (!hid_manager_->async_start()) {
+              krbn::logger::get_logger()->error("Failed to start IOKit HID manager");
+            }
           } else {
             krbn::logger::get_logger()->error("Failed to create IOKit HID manager");
           }
