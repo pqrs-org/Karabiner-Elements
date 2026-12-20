@@ -14,11 +14,6 @@ targets:
       HEADER_SEARCH_PATHS:
         - include
         - ../../share
-        - ../../../vendor/duktape-src
-        - ../../../vendor/vendor/src/duktape/extras/console
-        - ../../../vendor/vendor/src/duktape/extras/module-node
-      OTHER_LDFLAGS:
-        - ../../../vendor/duktape-src/build/Release/libduktape.a
       CLANG_CXX_LANGUAGE_STANDARD: 'c++23'
       OTHER_CFLAGS: '$(inherited) -Wall -Werror'
       OTHER_CPLUSPLUSFLAGS: '$(inherited) -Wall -Werror'
@@ -32,6 +27,9 @@ targets:
     platform: macOS
     deploymentTarget: 13.0
     sources:
+      - path: ../../../vendor/vendor/src/duktape_wrapper.c
+      - path: ../../../vendor/vendor/src/console_wrapper.c
+      - path: ../../../vendor/vendor/src/module_node_wrapper.c
       - path: src
       - path: ../localization/swift/AppLanguage.swift
       - path: ../localization/swift/AppLocalization.swift

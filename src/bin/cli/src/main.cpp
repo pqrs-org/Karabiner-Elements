@@ -8,7 +8,6 @@
 #include "constants.hpp"
 #include "core_service_daemon_client.hpp"
 #include "dispatcher_utility.hpp"
-#include "duktape_utility.hpp"
 #include "environment_variable_utility.hpp"
 #include "filesystem_utility.hpp"
 #include "json_utility.hpp"
@@ -21,6 +20,7 @@
 #include <filesystem>
 #include <functional>
 #include <iostream>
+#include <pqrs/duktape.hpp>
 #include <pqrs/filesystem.hpp>
 #include <pqrs/gsl.hpp>
 #include <pqrs/thread_wait.hpp>
@@ -630,11 +630,11 @@ int main(int argc, char** argv) {
         try {
           if (auto contents = pqrs::filesystem::read_file(file_path,
                                                           {
-                                                              .max_size = krbn::duktape_utility::max_input_bytes,
+                                                              .max_size = pqrs::duktape::max_input_bytes,
                                                           })) {
             std::string code((*contents)->begin(),
                              (*contents)->end());
-            auto result = krbn::duktape_utility::eval_string_to_json(code, false);
+            auto result = pqrs::duktape::eval_string_to_json(code, false);
             pqrs::json::requires_object(result.json, "javascript result");
             std::cout << krbn::json_utility::dump(result.json) << std::endl;
           } else {
@@ -658,7 +658,7 @@ int main(int argc, char** argv) {
         for (const auto& glob_pattern : glob_patterns) {
           for (const auto& file_path : glob::glob(glob_pattern)) {
             try {
-              auto log_messages = krbn::duktape_utility::eval_file_with_fs_access(file_path);
+              auto log_messages = pqrs::duktape::eval_file_with_fs_access(file_path);
               if (!log_messages.empty()) {
                 std::cout << log_messages << std::endl;
               }

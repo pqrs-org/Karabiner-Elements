@@ -8,6 +8,7 @@
   "natural_sort",
   "pqrs_cf_bundle",
   "pqrs_cf_dictionary",
+  "pqrs_duktape",
   "pqrs_environment_variable",
   "pqrs_filesystem",
   "pqrs_json",

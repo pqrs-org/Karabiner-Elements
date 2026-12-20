@@ -1,1 +1,0 @@
-require('not_found')

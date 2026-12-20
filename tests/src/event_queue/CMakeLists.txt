@@ -11,7 +11,7 @@ add_executable(
 
 target_link_libraries(
   karabiner_test
-  libduktape
+  pqrs_duktape
   "-framework CoreFoundation"
   "-framework IOKit"
 )

@@ -1,9 +1,9 @@
 #pragma once
 
 #include "complex_modifications_parameters.hpp"
-#include "duktape_utility.hpp"
 #include "json_utility.hpp"
 #include <optional>
+#include <pqrs/duktape.hpp>
 #include <pqrs/json.hpp>
 
 namespace krbn::core_configuration::details {
@@ -287,7 +287,7 @@ private:
         code_type_ = code_type::javascript;
         code_string_ = value.get<std::string>();
 
-        auto result = krbn::duktape_utility::eval_string_to_json(code_string_, false);
+        auto result = pqrs::duktape::eval_string_to_json(code_string_, false);
         result.json.erase("enabled");
 
         return result.json;

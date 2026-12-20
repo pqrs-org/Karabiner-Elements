@@ -15,7 +15,7 @@ enable_pqrs_osx_autorelease_pool(karabiner_test)
 
 target_link_libraries(
   karabiner_test
-  libduktape
+  pqrs_duktape
   "-framework CoreServices"
   "-framework SystemConfiguration"
 )

@@ -1,9 +1,9 @@
 #include "complex_modifications_utility.hpp"
-#include "duktape_utility.hpp"
 #include "json_utility.hpp"
 #include "settings.hpp"
 #include "settings_components_manager.hpp"
 #include "settings_cpp.hpp"
+#include <pqrs/duktape.hpp>
 
 void krbn_async_configuration_command(const char* json_string,
                                       krbn_json_output_callback_with_context output,
@@ -59,7 +59,7 @@ bool krbn_eval_js_to_json_string(const char* code,
   }
 
   try {
-    auto result = krbn::duktape_utility::eval_string_to_json(std::string(code));
+    auto result = pqrs::duktape::eval_string_to_json(std::string(code));
 
     strlcpy(log_message_buffer, result.log_messages.c_str(), log_message_buffer_length);
 

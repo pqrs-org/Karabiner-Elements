@@ -39,9 +39,8 @@ endfunction()
 # duktape
 #
 
-include_directories(SYSTEM ${CMAKE_CURRENT_LIST_DIR}/../vendor/duktape-src)
-include_directories(SYSTEM ${CMAKE_CURRENT_LIST_DIR}/../vendor/vendor/src/duktape/extras/console)
-include_directories(SYSTEM ${CMAKE_CURRENT_LIST_DIR}/../vendor/vendor/src/duktape/extras/module-node)
-
-add_library(libduktape STATIC IMPORTED)
-set_target_properties(libduktape PROPERTIES IMPORTED_LOCATION ${CMAKE_CURRENT_LIST_DIR}/../vendor/duktape-src/build/Release/libduktape.a)
+add_library(pqrs_duktape STATIC
+  ${CMAKE_CURRENT_LIST_DIR}/../vendor/vendor/src/duktape_wrapper.c
+  ${CMAKE_CURRENT_LIST_DIR}/../vendor/vendor/src/console_wrapper.c
+  ${CMAKE_CURRENT_LIST_DIR}/../vendor/vendor/src/module_node_wrapper.c
+)
