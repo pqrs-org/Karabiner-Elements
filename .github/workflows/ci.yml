@@ -2,11 +2,16 @@ name: Karabiner-Elements CI
 
 on:
   push:
+    paths: &ci_paths
+      - '**'
+      - '!.*'
+      - '.gitmodules'
+      - '.github/**'
+      - '!vendor/vendor-package-manager'
     branches:
       - main
-    paths-ignore:
-      - vendor/vendor-package-manager
   pull_request:
+    paths: *ci_paths
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
