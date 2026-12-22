@@ -114,9 +114,7 @@ private:
       permission_checker_->enqueue_check_permissions();
 
       // Core Service may restart while the agent keeps running, so resend the current accessibility state after reconnecting.
-      if (auto m = pqrs::osx::accessibility::monitor::get_shared_monitor().lock()) {
-        m->async_trigger();
-      }
+      pqrs::osx::accessibility::monitor::async_trigger_shared();
     }));
 
     core_service_daemon_client_connections_.add(core_service_daemon_client_->connect_failed.connect([](auto&&) {
@@ -162,18 +160,13 @@ private:
 
   void set_accessibility_monitoring(const pqrs::osx::accessibility::monitor::configuration& value) {
     if (accessibility_monitor_initialized_) {
-      if (auto m = pqrs::osx::accessibility::monitor::get_shared_monitor().lock()) {
-        if (accessibility_monitoring_ == std::optional(value)) {
-          return;
-        }
-
-        accessibility_monitoring_ = value;
-        m->set_configuration(value);
+      if (accessibility_monitoring_ == std::optional(value)) {
         return;
       }
 
-      // Recover if the process-wide monitor was unexpectedly terminated.
-      accessibility_monitor_initialized_ = false;
+      accessibility_monitoring_ = value;
+      pqrs::osx::accessibility::monitor::set_shared_configuration(value);
+      return;
     }
 
     accessibility_monitoring_ = value;
@@ -183,53 +176,51 @@ private:
         value);
     accessibility_monitor_initialized_ = true;
 
-    if (auto m = pqrs::osx::accessibility::monitor::get_shared_monitor().lock()) {
-      const auto on_frontmost_application_changed = [this](const auto& application_ptr) {
-        if (core_service_daemon_client_) {
-          application a;
-          a.set_bundle_identifier(application_ptr->get_bundle_identifier());
-          a.set_bundle_path(application_ptr->get_bundle_path());
-          a.set_file_path(application_ptr->get_file_path());
-          a.set_pid(application_ptr->get_pid());
+    const auto on_frontmost_application_changed = [this](const auto& application_ptr) {
+      if (core_service_daemon_client_) {
+        application a;
+        a.set_bundle_identifier(application_ptr->get_bundle_identifier());
+        a.set_bundle_path(application_ptr->get_bundle_path());
+        a.set_file_path(application_ptr->get_file_path());
+        a.set_pid(application_ptr->get_pid());
 
-          switch (application_ptr->get_detection_source()) {
-            case pqrs::osx::accessibility::application::detection_source::none:
-              a.set_detection_source(application::detection_source::none);
-              break;
-            case pqrs::osx::accessibility::application::detection_source::workspace:
-              a.set_detection_source(application::detection_source::workspace);
-              break;
-            case pqrs::osx::accessibility::application::detection_source::ax_observer:
-              a.set_detection_source(application::detection_source::ax_observer);
-              break;
-          }
-
-          core_service_daemon_client_->async_frontmost_application_changed(a);
+        switch (application_ptr->get_detection_source()) {
+          case pqrs::osx::accessibility::application::detection_source::none:
+            a.set_detection_source(application::detection_source::none);
+            break;
+          case pqrs::osx::accessibility::application::detection_source::workspace:
+            a.set_detection_source(application::detection_source::workspace);
+            break;
+          case pqrs::osx::accessibility::application::detection_source::ax_observer:
+            a.set_detection_source(application::detection_source::ax_observer);
+            break;
         }
-      };
 
-      const auto on_focused_ui_element_changed = [this](const auto& focused_ui_element_ptr) {
-        if (core_service_daemon_client_) {
-          focused_ui_element e;
-          e.set_role(focused_ui_element_ptr->get_role());
-          e.set_subrole(focused_ui_element_ptr->get_subrole());
-          e.set_title(focused_ui_element_ptr->get_title());
-          e.set_window_title(focused_ui_element_ptr->get_window_title());
-          e.set_window_position_x(focused_ui_element_ptr->get_window_position_x());
-          e.set_window_position_y(focused_ui_element_ptr->get_window_position_y());
-          e.set_window_size_width(focused_ui_element_ptr->get_window_size_width());
-          e.set_window_size_height(focused_ui_element_ptr->get_window_size_height());
+        core_service_daemon_client_->async_frontmost_application_changed(a);
+      }
+    };
 
-          core_service_daemon_client_->async_focused_ui_element_changed(e);
-        }
-      };
+    const auto on_focused_ui_element_changed = [this](const auto& focused_ui_element_ptr) {
+      if (core_service_daemon_client_) {
+        focused_ui_element e;
+        e.set_role(focused_ui_element_ptr->get_role());
+        e.set_subrole(focused_ui_element_ptr->get_subrole());
+        e.set_title(focused_ui_element_ptr->get_title());
+        e.set_window_title(focused_ui_element_ptr->get_window_title());
+        e.set_window_position_x(focused_ui_element_ptr->get_window_position_x());
+        e.set_window_position_y(focused_ui_element_ptr->get_window_position_y());
+        e.set_window_size_width(focused_ui_element_ptr->get_window_size_width());
+        e.set_window_size_height(focused_ui_element_ptr->get_window_size_height());
 
-      accessibility_monitor_connection_ = m->connect({
-          .frontmost_application_changed = on_frontmost_application_changed,
-          .focused_ui_element_changed = on_focused_ui_element_changed,
-      });
-      m->async_trigger();
-    }
+        core_service_daemon_client_->async_focused_ui_element_changed(e);
+      }
+    };
+
+    accessibility_monitor_connection_ = pqrs::osx::accessibility::monitor::connect_shared({
+        .frontmost_application_changed = on_frontmost_application_changed,
+        .focused_ui_element_changed = on_focused_ui_element_changed,
+    });
+    pqrs::osx::accessibility::monitor::async_trigger_shared();
   }
 
   bool accessibility_monitor_initialized_ = false;

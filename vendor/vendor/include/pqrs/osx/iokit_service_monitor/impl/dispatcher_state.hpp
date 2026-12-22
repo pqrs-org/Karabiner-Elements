@@ -6,22 +6,24 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstdlib>
 #include <exception>
-#include <mutex>
-#include <pqrs/signal_slot/signal.hpp>
+#include <optional>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <variant>
 
 namespace pqrs::osx {
-struct iokit_service_monitor::dispatcher_state final : dispatcher::dispatcher_client,
-                                                       std::enable_shared_from_this<dispatcher_state> {
+struct iokit_service_monitor::dispatcher_state final : dispatcher::dispatcher_client {
   dispatcher::dispatcher_client_constructor_exception_guard guard_{*this};
 
   dispatcher_state(std::weak_ptr<dispatcher::dispatcher> weak_dispatcher,
-                   CFDictionaryRef _Nonnull matching_dictionary)
+                   CFDictionaryRef _Nonnull matching_dictionary,
+                   handlers callbacks)
       : dispatcher_client(std::move(weak_dispatcher)),
-        matching_dictionary_(matching_dictionary) {
+        matching_dictionary_(matching_dictionary),
+        callbacks_(std::move(callbacks)) {
     guard_.initialize();
   }
 
@@ -29,167 +31,45 @@ struct iokit_service_monitor::dispatcher_state final : dispatcher::dispatcher_cl
     detach_from_dispatcher();
   }
 
-  [[nodiscard]] bool available() const {
-    return attached();
-  }
-
-  signal_slot::scoped_connection connect(handlers& callbacks) {
-    if (!callbacks.service_matched && !callbacks.service_terminated && !callbacks.error_occurred) {
-      return {};
-    }
-
-    auto stored = store_handler(callbacks);
-    std::shared_ptr<notification_signal> notifications;
-    std::shared_ptr<handlers> retained;
-    {
-      std::lock_guard lock(handlers_mutex_);
-      if (!active_.load()) {
-        return {};
+  void abort_if_in_notification_callback() const noexcept {
+    for (auto scope = notification_scope::current_; scope; scope = scope->previous_) {
+      if (scope->owner_ == this) {
+        std::abort();
       }
-      notifications = notifications_;
-      retained = retain_handler(stored);
     }
-
-    auto connection = notifications->connect([weak = weak_from_this(), callbacks = std::move(retained)](const notification& event, std::exception_ptr& first_error) {
-      if (auto self = weak.lock(); self && self->active_.load()) {
-        try {
-          std::visit(
-              [&](const auto& payload) {
-                payload.deliver(*callbacks);
-              },
-              event);
-        } catch (...) {
-          if (!first_error) {
-            first_error = std::current_exception();
-          }
-        }
-      }
-    });
-    if (!active_.load()) {
-      return {};
-    }
-    return connection;
-  }
-
-  template <typename Handler, typename Submit>
-  void submit(Handler& handler, Submit submit) {
-    auto stored = handler ? store_handler(handler) : nullptr;
-    // Admission and enqueue are ordered with the shutdown request. No new
-    // work can be queued on the run loop after native cleanup is requested.
-    std::lock_guard lock(handlers_mutex_);
-    if (active_.load()) {
-      submit(stored ? retain_handler(stored) : nullptr);
-    }
-  }
-
-  [[nodiscard]] bool begin_shutdown(shutdown_completion_handler& completion) {
-    auto stored = completion ? store_handler(completion) : nullptr;
-    bool was_active;
-    std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> ready;
-    {
-      std::lock_guard lock(handlers_mutex_);
-      if (stored) {
-        // Shutdown completions report retirement of the other handlers.
-        shutdown_completions_.push_back(std::move(stored));
-      }
-      was_active = active_.exchange(false);
-      ready = take_ready_shutdown_completions();
-    }
-    post_shutdown_completions(std::move(ready));
-    return was_active;
-  }
-
-  void finish_shutdown() {
-    enqueue_to_dispatcher([weak = weak_from_this()] {
-      if (auto self = weak.lock()) {
-        self->stop();
-        std::shared_ptr<notification_signal> notifications;
-        {
-          std::lock_guard lock(self->handlers_mutex_);
-          notifications.swap(self->notifications_);
-        }
-        notifications.reset();
-
-        std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> ready;
-        {
-          std::lock_guard lock(self->handlers_mutex_);
-          self->shutdown_drained_ = true;
-          ready = self->take_ready_shutdown_completions();
-        }
-        self->post_shutdown_completions(std::move(ready));
-      }
-    });
-  }
-
-  [[nodiscard]] bool abandon() {
-    std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> completions;
-    bool needs_cleanup;
-    {
-      std::lock_guard lock(handlers_mutex_);
-      needs_cleanup = active_.exchange(false);
-      abandoned_ = true;
-      completions.swap(shutdown_completions_);
-    }
-    return needs_cleanup;
   }
 
   template <typename Function>
   bool post(Function function) {
-    return active_.load() && post_request([function = std::move(function)](dispatcher_state& output) {
-             if (output.active_.load()) {
-               function(output);
+    return active_.load() && enqueue_to_dispatcher([this, function = std::move(function)] {
+             if (active_.load()) {
+               function(*this);
              }
            });
   }
 
-  // Accepted requests still need to deliver cancellation during shutdown.
-  template <typename Function>
-  bool post_request(Function function) {
-    return !abandoned() && enqueue_to_dispatcher([weak = weak_from_this(), function = std::move(function)] {
-      if (auto self = weak.lock(); self && !self->abandoned()) {
-        function(*self);
-      }
-    });
-  }
-
-  [[nodiscard]] bool abandoned() const noexcept {
-    return abandoned_.load();
-  }
-
-  void finish_start(start_result& result) {
-    if (result.status != start_status::started && result.status != start_status::degraded) {
-      return;
+  void finish_start(bool needs_fallback_scan) {
+    if (!scan_timer_.enabled()) {
+      start_scan_timer(!needs_fallback_scan);
     }
-
-    const auto needs_fallback_scan = result.match_registration_error.has_value();
-    start_scan_timer(!needs_fallback_scan);
     if (needs_fallback_scan) {
-      scan(scan_generation_, result.initial_scan_error);
+      scan();
     }
   }
 
   void start_scan_timer(bool scan_immediately) {
     // Rescan periodically to recover missed IOKit match or termination notifications.
     // The timer fires immediately on start. Skip that tick if startup scans inline.
-    const auto generation = ++scan_generation_;
     scan_on_next_tick_ = scan_immediately;
     scan_timer_.start(
-        [weak = weak_from_this(), generation] {
-          if (auto self = weak.lock(); self && self->active_.load() && self->scan_generation_ == generation) {
-            if (std::exchange(self->scan_on_next_tick_, true)) {
-              std::optional<kern_return> scan_error;
-              self->scan(generation, scan_error);
+        [this] {
+          if (active_.load()) {
+            if (std::exchange(scan_on_next_tick_, true)) {
+              scan();
             }
           }
         },
         std::chrono::milliseconds(3000));
-  }
-
-  void stop() {
-    // The timer can already have queued its callback on the dispatcher.
-    ++scan_generation_;
-    scan_timer_.stop();
-    consecutive_scan_misses_.clear();
   }
 
   void invoke_service_matched(iokit_registry_entry_id::value_t registry_entry_id,
@@ -211,17 +91,23 @@ struct iokit_service_monitor::dispatcher_state final : dispatcher::dispatcher_cl
     deliver_notification(error_event{message, result});
   }
 
-  void post_callback_exception(std::exception_ptr error) {
-    // The completion can destroy the monitor. Keep the dispatcher client
-    // attached until this exception has been delivered.
-    enqueue_to_dispatcher([self = shared_from_this(), error = std::move(error)] {
-      std::rethrow_exception(error);
-    });
-  }
-
   std::atomic<bool> active_{true};
 
 private:
+  struct notification_scope final {
+    explicit notification_scope(dispatcher_state& owner) noexcept
+        : owner_(&owner), previous_(std::exchange(current_, this)) {
+    }
+
+    ~notification_scope() {
+      current_ = previous_;
+    }
+
+    dispatcher_state* _Nonnull owner_;
+    notification_scope* _Nullable previous_;
+    inline static thread_local notification_scope* _Nullable current_{nullptr};
+  };
+
   // Delivery is synchronous, so payload references can borrow from the emitter.
   struct matched_event final {
     iokit_registry_entry_id::value_t id;
@@ -258,92 +144,37 @@ private:
   using notification = std::variant<matched_event, terminated_event, error_event>;
 
   void deliver_notification(const notification& event, std::exception_ptr* _Nullable scan_callback_error = nullptr) {
-    std::exception_ptr first_error;
-    std::shared_ptr<notification_signal> notifications;
-    {
-      std::lock_guard lock(handlers_mutex_);
-      notifications = notifications_;
-    }
-    if (notifications) {
-      (*notifications)(event, scan_callback_error ? *scan_callback_error : first_error);
-    }
-    if (first_error) {
-      std::rethrow_exception(first_error);
-    }
-  }
-
-  template <typename Handler>
-  struct stored_handler final {
-    std::weak_ptr<dispatcher_state> tracker;
-    Handler callback;
-  };
-
-  // Allocate before taking handlers_mutex_. If allocation fails, the caller
-  // can destroy the handler without holding the monitor lock.
-  template <typename Handler>
-  static std::shared_ptr<stored_handler<Handler>> store_handler(Handler& handler) {
-    auto storage = std::make_unique<stored_handler<Handler>>();
-    // A std::function move can leave the source holding the target.
-    storage->callback.swap(handler);
-    return std::shared_ptr<stored_handler<Handler>>(storage.release(), [](stored_handler<Handler>* value) {
-      auto tracker = std::move(value->tracker);
-      delete value;
-      if (auto self = tracker.lock()) {
-        std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> ready;
-        {
-          std::lock_guard lock(self->handlers_mutex_);
-          --self->retained_handlers_;
-          ready = self->take_ready_shutdown_completions();
+    notification_scope scope(*this);
+    try {
+      std::visit(
+          [this](const auto& payload) {
+            payload.deliver(callbacks_);
+          },
+          event);
+    } catch (...) {
+      if (scan_callback_error) {
+        if (!*scan_callback_error) {
+          *scan_callback_error = std::current_exception();
         }
-        self->post_shutdown_completions(std::move(ready));
+      } else {
+        throw;
       }
-    });
-  }
-
-  // Only handlers admitted under handlers_mutex_ count toward shutdown.
-  template <typename Handler>
-  std::shared_ptr<Handler> retain_handler(const std::shared_ptr<stored_handler<Handler>>& stored) {
-    stored->tracker = weak_from_this();
-    ++retained_handlers_;
-    return std::shared_ptr<Handler>(stored, &stored->callback);
-  }
-
-  // Called with handlers_mutex_ held. Release the lock before queueing or
-  // destroying handlers because their capture destructors may re-enter us.
-  std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> take_ready_shutdown_completions() {
-    if (!shutdown_drained_ || retained_handlers_ != 0 || shutdown_completions_.empty()) {
-      return {};
-    }
-    return std::exchange(shutdown_completions_, {});
-  }
-
-  void post_shutdown_completions(std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> completions) {
-    for (auto& completion : completions) {
-      enqueue_to_dispatcher([weak = weak_from_this(), completion = std::move(completion)] {
-        if (auto self = weak.lock(); self && !self->abandoned()) {
-          completion->callback();
-        }
-      });
     }
   }
 
-  void scan(uint64_t generation, std::optional<kern_return>& scan_error) {
+  void scan() {
+    std::optional<kern_return> scan_error;
     io_iterator_t it = IO_OBJECT_NULL;
     CFRetain(*matching_dictionary_);
     kern_return r = IOServiceGetMatchingServices(type_safe::get(iokit_mach_port::null),
                                                  *matching_dictionary_,
                                                  &it);
     if (!r) {
-      scan_error = r;
       // A failed enumeration gives no evidence of absence and breaks the streak.
       for (auto& [id, misses] : consecutive_scan_misses_) {
         misses = 0;
       }
-      post([generation, r](dispatcher_state& output) {
-        if (output.scan_generation_ == generation) {
-          output.report_error("IOServiceGetMatchingServices is failed.", r);
-        }
-      });
+      report_error("IOServiceGetMatchingServices is failed.", r);
       return;
     }
 
@@ -353,11 +184,15 @@ private:
     std::exception_ptr first_callback_error;
 
     for (const auto& service : services) {
+      if (!active_.load()) {
+        break;
+      }
       uint64_t raw_id;
       kern_return result = IORegistryEntryGetRegistryEntryID(*service.get(), &raw_id);
       if (!result) {
         if (!scan_error) {
           scan_error = result;
+          deliver_notification(error_event{"IORegistryEntryGetRegistryEntryID is failed.", result}, &first_callback_error);
         }
         continue;
       }
@@ -398,18 +233,13 @@ private:
   cf::cf_ptr<CFDictionaryRef> matching_dictionary_;
 
   std::unordered_map<iokit_registry_entry_id::value_t, unsigned int> consecutive_scan_misses_;
-  uint64_t scan_generation_{0};
   bool scan_on_next_tick_{true};
 
-  using notification_signal = signal_slot::signal<void(const notification&, std::exception_ptr&)>;
-  std::shared_ptr<notification_signal> notifications_{std::make_shared<notification_signal>()};
-  std::mutex handlers_mutex_;
-  size_t retained_handlers_{0};
-  bool shutdown_drained_{false};
-  std::vector<std::shared_ptr<stored_handler<shutdown_completion_handler>>> shutdown_completions_;
-  std::atomic<bool> abandoned_{false};
+  handlers callbacks_;
 
-  // Construct after potentially throwing members; destruction requires detach.
+  // Declare the timer after all potentially throwing members. On construction
+  // failure guard_ detaches before the timer is destroyed; on normal destruction
+  // ~dispatcher_state detaches before member destruction.
   dispatcher::extra::timer scan_timer_{*this};
 };
 } // namespace pqrs::osx

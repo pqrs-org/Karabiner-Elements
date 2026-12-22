@@ -185,189 +185,6 @@ public:
               });
           external_signal_connections_.push_back(std::move(input_event_arrived_connection));
 
-          // hid_manager_
-
-          std::vector<pqrs::cf::cf_ptr<CFDictionaryRef>> matching_dictionaries{
-              pqrs::osx::iokit_hid_manager::make_matching_dictionary(
-                  pqrs::hid::usage_page::generic_desktop,
-                  pqrs::hid::usage::generic_desktop::keyboard),
-
-              pqrs::osx::iokit_hid_manager::make_matching_dictionary(
-                  pqrs::hid::usage_page::generic_desktop,
-                  pqrs::hid::usage::generic_desktop::mouse),
-
-              pqrs::osx::iokit_hid_manager::make_matching_dictionary(
-                  pqrs::hid::usage_page::generic_desktop,
-                  pqrs::hid::usage::generic_desktop::pointer),
-
-              pqrs::osx::iokit_hid_manager::make_matching_dictionary(
-                  pqrs::hid::usage_page::generic_desktop,
-                  pqrs::hid::usage::generic_desktop::joystick),
-
-              pqrs::osx::iokit_hid_manager::make_matching_dictionary(
-                  pqrs::hid::usage_page::generic_desktop,
-                  pqrs::hid::usage::generic_desktop::game_pad),
-
-              // Headset
-              pqrs::osx::iokit_hid_manager::make_matching_dictionary(
-                  pqrs::hid::usage_page::consumer,
-                  pqrs::hid::usage::consumer::consumer_control),
-
-              // Special devices (e.g., VEC USB Footpedal INFINITY USB-3)
-              pqrs::osx::iokit_hid_manager::make_matching_dictionary(
-                  pqrs::hid::usage_page::consumer,
-                  pqrs::hid::usage::consumer::programmable_buttons),
-          };
-
-          auto on_device_matched = [this](auto&& registry_entry_id, auto&& device_ptr) {
-            if (device_ptr) {
-              auto device_id = make_device_id(registry_entry_id);
-
-              //
-              // entries_
-              //
-
-              pqrs::not_null_shared_ptr_t<device_grabber_details::entry> entry =
-                  std::make_shared<device_grabber_details::entry>(device_id,
-                                                                  *device_ptr,
-                                                                  core_configuration_);
-              entry_connections_.erase(device_id);
-              entries_.insert_or_assign(device_id,
-                                        entry);
-
-              connected_devices_changed();
-
-              entry->set_temporarily_ignore(
-                  temporarily_ignored_device_ids_.contains(device_id));
-
-              auto& entry_connections = entry_connections_.try_emplace(device_id).first->second;
-              entry_connections.add(entry->hid_values_arrived.connect([this](auto&& entry,
-                                                                             auto&& event_queue_entries,
-                                                                             bool seized) {
-                hid_values_arrived(entry,
-                                   event_queue_entries,
-                                   seized);
-              }));
-
-              // Notify observers when properties or capabilities change after
-              // the device's initial connected_devices notification.
-              entry_connections.add(entry->connected_device_changed.connect([this] {
-                connected_devices_changed();
-              }));
-
-              entry_connections.add(entry->get_hid_device_events_monitor()->started.connect([this, device_id](bool seized) {
-                if (auto it = entries_.find(device_id);
-                    it != entries_.end()) {
-                  if (!remapping_paused_for_keyboard_recreation_ && seized) {
-                    it->second->set_wait_for_native_input_before_seize(false);
-                  }
-                  logger::get_logger()->info("{0} hid device events monitor is started ({1}).",
-                                             it->second->get_device_name(),
-                                             seized ? "grabbed" : "observed");
-                  logger_unique_filter_.reset();
-
-                  post_device_grabbed_event(it->second->get_device_properties());
-
-                  update_caps_lock_led();
-
-                  update_virtual_hid_pointing();
-                }
-              }));
-
-              entry_connections.add(entry->get_hid_device_events_monitor()->stopped.connect([this, device_id] {
-                if (auto it = entries_.find(device_id);
-                    it != entries_.end()) {
-                  logger::get_logger()->info("{0} hid device events monitor is stopped.",
-                                             it->second->get_device_name());
-                  logger_unique_filter_.reset();
-
-                  input_press_tracker_.erase_device(device_id);
-                  post_device_ungrabbed_event(device_id);
-
-                  update_virtual_hid_pointing();
-                }
-              }));
-
-              entry_connections.add(entry->get_hid_device_events_monitor()->error_occurred.connect([](auto&& message, auto&& kr) {
-                if (kr.not_permitted()) {
-                  logger::get_logger()->warn("hid_device_events_monitor not_permitted error");
-                  process_lifecycle_manager::async_request_termination();
-                }
-              }));
-
-              // ----------------------------------------
-
-              update_virtual_hid_pointing();
-
-              // ----------------------------------------
-
-              update_devices_disabled();
-              async_grab_devices();
-            }
-          };
-
-          auto on_device_terminated = [this](auto&& registry_entry_id) {
-            auto device_id = make_device_id(registry_entry_id);
-
-            // Disposing the entry can suppress an in-flight stop completion.
-            // A removed device no longer needs to be stopped.
-            if (physical_hid_stop_attempt_) {
-              physical_hid_stop_attempt_->pending_device_ids.erase(device_id);
-            }
-
-            // entries_
-
-            {
-              if (auto it = entries_.find(device_id);
-                  it != entries_.end()) {
-                logger::get_logger()->info("{0} is terminated.",
-                                           it->second->get_device_name());
-                logger_unique_filter_.reset();
-
-                it->second->handle_device_terminated();
-                entry_connections_.erase(device_id);
-                entries_.erase(it);
-                connected_devices_changed();
-              }
-            }
-
-            //
-            // Unregister device
-            //
-
-            input_press_tracker_.erase_device(device_id);
-            hat_switch_converter::get_global_hat_switch_converter()->erase_device(device_id);
-
-            // ----------------------------------------
-
-            post_device_ungrabbed_event(device_id);
-
-            update_virtual_hid_pointing();
-
-            // ----------------------------------------
-            update_devices_disabled();
-            async_grab_devices();
-            finish_releasing_input_for_keyboard_recreation();
-          };
-
-          auto on_error_occurred = [this](auto&& message, auto&& kern_return) {
-            logger::get_logger()->error("{0}: {1}", message, kern_return.to_string());
-            logger_unique_filter_.reset();
-          };
-
-          hid_manager_ = pqrs::osx::iokit_hid_manager::make(
-              weak_dispatcher_,
-              matching_dictionaries,
-              {
-                  .device_matched = std::move(on_device_matched),
-                  .device_terminated = std::move(on_device_terminated),
-                  .error_occurred = std::move(on_error_occurred),
-              },
-              std::chrono::milliseconds(1000));
-          if (!hid_manager_) {
-            logger::get_logger()->error("Failed to create IOKit HID manager");
-          }
-
           //
           // secure_event_input_monitor_
           //
@@ -482,12 +299,11 @@ public:
                 std::chrono::milliseconds(core_configuration_->get_global_configuration().get_delay_milliseconds_before_sleep_shortcut()));
           }
 
+          auto device_matched_delay = profile.get_parameters()->get_delay_milliseconds_before_open_device();
           if (hid_manager_) {
-            hid_manager_->async_set_device_matched_delay(
-                profile.get_parameters()->get_delay_milliseconds_before_open_device());
-            if (!hid_manager_->async_start()) {
-              logger::get_logger()->error("Failed to start HID manager");
-            }
+            hid_manager_->async_set_device_matched_delay(device_matched_delay);
+          } else {
+            start_hid_manager(device_matched_delay);
           }
 
           device_key_code_manipulator_manager_->update(profile);
@@ -662,6 +478,189 @@ public:
   }
 
 private:
+  void start_hid_manager(pqrs::dispatcher::duration device_matched_delay) {
+    std::vector<pqrs::cf::cf_ptr<CFDictionaryRef>> matching_dictionaries{
+        pqrs::osx::iokit_hid_manager::make_matching_dictionary(
+            pqrs::hid::usage_page::generic_desktop,
+            pqrs::hid::usage::generic_desktop::keyboard),
+
+        pqrs::osx::iokit_hid_manager::make_matching_dictionary(
+            pqrs::hid::usage_page::generic_desktop,
+            pqrs::hid::usage::generic_desktop::mouse),
+
+        pqrs::osx::iokit_hid_manager::make_matching_dictionary(
+            pqrs::hid::usage_page::generic_desktop,
+            pqrs::hid::usage::generic_desktop::pointer),
+
+        pqrs::osx::iokit_hid_manager::make_matching_dictionary(
+            pqrs::hid::usage_page::generic_desktop,
+            pqrs::hid::usage::generic_desktop::joystick),
+
+        pqrs::osx::iokit_hid_manager::make_matching_dictionary(
+            pqrs::hid::usage_page::generic_desktop,
+            pqrs::hid::usage::generic_desktop::game_pad),
+
+        // Headset
+        pqrs::osx::iokit_hid_manager::make_matching_dictionary(
+            pqrs::hid::usage_page::consumer,
+            pqrs::hid::usage::consumer::consumer_control),
+
+        // Special devices (e.g., VEC USB Footpedal INFINITY USB-3)
+        pqrs::osx::iokit_hid_manager::make_matching_dictionary(
+            pqrs::hid::usage_page::consumer,
+            pqrs::hid::usage::consumer::programmable_buttons),
+    };
+
+    auto on_device_matched = [this](auto&& registry_entry_id, auto&& device_ptr) {
+      if (device_ptr) {
+        auto device_id = make_device_id(registry_entry_id);
+
+        //
+        // entries_
+        //
+
+        pqrs::not_null_shared_ptr_t<device_grabber_details::entry> entry =
+            std::make_shared<device_grabber_details::entry>(device_id,
+                                                            *device_ptr,
+                                                            core_configuration_);
+        entry_connections_.erase(device_id);
+        entries_.insert_or_assign(device_id,
+                                  entry);
+
+        connected_devices_changed();
+
+        entry->set_temporarily_ignore(
+            temporarily_ignored_device_ids_.contains(device_id));
+
+        auto& entry_connections = entry_connections_.try_emplace(device_id).first->second;
+        entry_connections.add(entry->hid_values_arrived.connect([this](auto&& entry,
+                                                                       auto&& event_queue_entries,
+                                                                       bool seized) {
+          hid_values_arrived(entry,
+                             event_queue_entries,
+                             seized);
+        }));
+
+        // Notify observers when properties or capabilities change after
+        // the device's initial connected_devices notification.
+        entry_connections.add(entry->connected_device_changed.connect([this] {
+          connected_devices_changed();
+        }));
+
+        entry_connections.add(entry->get_hid_device_events_monitor()->started.connect([this, device_id](bool seized) {
+          if (auto it = entries_.find(device_id);
+              it != entries_.end()) {
+            if (!remapping_paused_for_keyboard_recreation_ && seized) {
+              it->second->set_wait_for_native_input_before_seize(false);
+            }
+            logger::get_logger()->info("{0} hid device events monitor is started ({1}).",
+                                       it->second->get_device_name(),
+                                       seized ? "grabbed" : "observed");
+            logger_unique_filter_.reset();
+
+            post_device_grabbed_event(it->second->get_device_properties());
+
+            update_caps_lock_led();
+
+            update_virtual_hid_pointing();
+          }
+        }));
+
+        entry_connections.add(entry->get_hid_device_events_monitor()->stopped.connect([this, device_id] {
+          if (auto it = entries_.find(device_id);
+              it != entries_.end()) {
+            logger::get_logger()->info("{0} hid device events monitor is stopped.",
+                                       it->second->get_device_name());
+            logger_unique_filter_.reset();
+
+            input_press_tracker_.erase_device(device_id);
+            post_device_ungrabbed_event(device_id);
+
+            update_virtual_hid_pointing();
+          }
+        }));
+
+        entry_connections.add(entry->get_hid_device_events_monitor()->error_occurred.connect([](auto&& message, auto&& kr) {
+          if (kr.not_permitted()) {
+            logger::get_logger()->warn("hid_device_events_monitor not_permitted error");
+            process_lifecycle_manager::async_request_termination();
+          }
+        }));
+
+        // ----------------------------------------
+
+        update_virtual_hid_pointing();
+
+        // ----------------------------------------
+
+        update_devices_disabled();
+        async_grab_devices();
+      }
+    };
+
+    auto on_device_terminated = [this](auto&& registry_entry_id) {
+      auto device_id = make_device_id(registry_entry_id);
+
+      // Disposing the entry can suppress an in-flight stop completion.
+      // A removed device no longer needs to be stopped.
+      if (physical_hid_stop_attempt_) {
+        physical_hid_stop_attempt_->pending_device_ids.erase(device_id);
+      }
+
+      // entries_
+
+      {
+        if (auto it = entries_.find(device_id);
+            it != entries_.end()) {
+          logger::get_logger()->info("{0} is terminated.",
+                                     it->second->get_device_name());
+          logger_unique_filter_.reset();
+
+          it->second->handle_device_terminated();
+          entry_connections_.erase(device_id);
+          entries_.erase(it);
+          connected_devices_changed();
+        }
+      }
+
+      //
+      // Unregister device
+      //
+
+      input_press_tracker_.erase_device(device_id);
+      hat_switch_converter::get_global_hat_switch_converter()->erase_device(device_id);
+
+      // ----------------------------------------
+
+      post_device_ungrabbed_event(device_id);
+
+      update_virtual_hid_pointing();
+
+      // ----------------------------------------
+      update_devices_disabled();
+      async_grab_devices();
+      finish_releasing_input_for_keyboard_recreation();
+    };
+
+    auto on_error_occurred = [this](auto&& message, auto&& kern_return) {
+      logger::get_logger()->error("{0}: {1}", message, kern_return.to_string());
+      logger_unique_filter_.reset();
+    };
+
+    hid_manager_ = pqrs::osx::iokit_hid_manager::make(
+        weak_dispatcher_,
+        matching_dictionaries,
+        {
+            .device_matched = std::move(on_device_matched),
+            .device_terminated = std::move(on_device_terminated),
+            .error_occurred = std::move(on_error_occurred),
+        },
+        device_matched_delay);
+    if (!hid_manager_) {
+      logger::get_logger()->error("Failed to create IOKit HID manager");
+    }
+  }
+
   void cleanup() {
     hid_manager_ = nullptr;
 

@@ -110,12 +110,6 @@ public:
     return lease(*this, thread_);
   }
 
-  // Used by the library's native-thread tests.
-  [[nodiscard]] std::shared_ptr<cf::run_loop_thread> get() const {
-    std::lock_guard lock(mutex_);
-    return thread_;
-  }
-
 private:
   void release() {
     std::lock_guard lock(mutex_);

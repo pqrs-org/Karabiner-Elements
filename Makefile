@@ -47,8 +47,12 @@ staple:
 	xcrun stapler staple Karabiner-Elements-$(VERSION).dmg
 
 .PHONY: format
-format: clang-format swift-format shell-format ruff-format prettier-format test-json-format simple-modifications-format localization-format
+format: clang-format swift-format shell-format ruff-format prettier-format test-json-format simple-modifications-format localization-format xcode-project-format
 	clang-format -i -- vendor/pqrs-vendor-lock.json
+
+.PHONY: xcode-project-format
+xcode-project-format:
+	find src/apps src/bin appendix -name build -prune -o -type f -name '*.xcproj' -print0 | xargs -0 -n 1 sh -c 'xcrun xcprojformatter --update "$$(dirname "$$0")"'
 
 clang-format:
 	git ls-files -z -- $(CLANG_FORMAT_FILES) | xargs -0 clang-format -i

@@ -1,11 +1,9 @@
 all:
 	/bin/bash ../../../scripts/check-env.sh
 	/usr/bin/python3 ../../../scripts/update_version.py
-	xcodegen generate
 	xcodebuild -configuration Release -alltargets SYMROOT="$(CURDIR)/build"
 
 clean: purge-swift-package-manager-cache
-	rm -fr *.xcodeproj
 	rm -fr build
 
 purge-swift-package-manager-cache:

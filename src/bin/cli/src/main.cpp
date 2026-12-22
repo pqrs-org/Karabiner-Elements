@@ -506,7 +506,7 @@ int main(int argc, char** argv) {
       if (parse_result.count(key)) {
         krbn::cli::set_variables_from_stdin::runner runner(
             parse_result["verbose"].as<bool>());
-        exit_code = runner.run(std::cin);
+        exit_code = runner.run();
         goto finish;
       }
     }

@@ -1,14 +1,12 @@
 all:
 	/bin/bash ../../../scripts/check-env.sh
 	/usr/bin/python3 ../../../scripts/update_version.py
-	xcodegen generate
 	xcodebuild -configuration Release -alltargets SYMROOT="$(CURDIR)/build"
 # Copy LaunchAgents
 	mkdir -p 'build/Release/Karabiner-Elements Non-Privileged Agents v3.app/Contents/Library/LaunchAgents'
 	cp LaunchAgents/*.plist 'build/Release/Karabiner-Elements Non-Privileged Agents v3.app/Contents/Library/LaunchAgents'
 
 clean:
-	rm -rf *.xcodeproj
 	rm -rf build
 
 xcode:

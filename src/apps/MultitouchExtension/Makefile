@@ -1,11 +1,9 @@
 all:
 	/bin/bash ../../../scripts/check-env.sh
 	/usr/bin/python3 ../../../scripts/update_version.py
-	xcodegen generate
 	xcodebuild -configuration Release -alltargets SYMROOT="$(CURDIR)/build"
 
 clean:
-	rm -fr *.xcodeproj
 	rm -fr build
 
 xcode:

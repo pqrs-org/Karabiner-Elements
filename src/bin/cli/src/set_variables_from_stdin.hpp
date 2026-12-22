@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core_service_daemon_client.hpp"
+#include "interruptible_line_reader.hpp"
 #include "json_utility.hpp"
 #include "process_lifecycle_manager.hpp"
 #include "termination_signal_monitor.hpp"
@@ -35,7 +36,7 @@ public:
     detach_from_dispatcher();
   }
 
-  int run(std::istream& input);
+  int run();
 
 private:
   class components_manager final : public pqrs::dispatcher::dispatcher_client {
@@ -299,7 +300,7 @@ private:
   components_manager* components_manager_{nullptr};
 };
 
-inline int runner::run(std::istream& input) {
+inline int runner::run() {
   auto termination_wait = pqrs::make_thread_wait();
   std::atomic_int termination_signal{0};
 
@@ -324,16 +325,11 @@ inline int runner::run(std::istream& input) {
   process_lifecycle_manager::async_start();
 
   size_t line_number = 0;
-  std::string line;
-  while (termination_signal == 0) {
-    if (!std::getline(input, line)) {
-      break;
-    }
-
+  auto read_result = interruptible_line_reader::read_lines(STDIN_FILENO, termination_signal, [&](const std::string& line) {
     ++line_number;
 
     if (line.find_first_not_of(" \t\r\n") == std::string::npos) {
-      continue;
+      return;
     }
 
     try {
@@ -353,10 +349,10 @@ inline int runner::run(std::istream& input) {
       std::cerr << "set-variables-from-stdin error at line "
                 << line_number << ": " << e.what() << std::endl;
     }
-  }
+  });
 
   if (termination_signal == 0 &&
-      input.bad()) {
+      read_result == interruptible_line_reader::result::error) {
     std::cerr << "set-variables-from-stdin error: failed to read stdin" << std::endl;
   }
 
@@ -376,7 +372,7 @@ inline int runner::run(std::istream& input) {
     return 128 + termination_signal;
   }
 
-  return input.bad() ? 1 : 0;
+  return read_result == interruptible_line_reader::result::error ? 1 : 0;
 }
 
 } // namespace krbn::cli::set_variables_from_stdin

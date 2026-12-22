@@ -32,8 +32,6 @@ jobs:
           submodules: recursive
       - name: select Xcode
         run: sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer
-      - name: brew install
-        run: brew install xcodegen
       - name: package
         run: make package
       - name: appendix

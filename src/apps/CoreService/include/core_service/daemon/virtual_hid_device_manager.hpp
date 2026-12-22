@@ -211,39 +211,37 @@ private:
     }
 
     caps_lock_delay_monitor_ = pqrs::osx::iokit_service_monitor::make(weak_dispatcher_,
-                                                                      matching_dictionary.get());
+                                                                      matching_dictionary.get(),
+                                                                      {
+                                                                          .service_matched = [this](auto registry_entry_id, const auto& service) {
+                                                                            pqrs::osx::iokit_registry_entry entry(service);
+                                                                            const auto serial_number = entry.find_string_property(CFSTR("SerialNumber"));
+                                                                            if (serial_number != "pqrs.org:Karabiner-DriverKit-VirtualHIDKeyboard") {
+                                                                              return;
+                                                                            }
+
+                                                                            const auto start_retry = pending_caps_lock_delay_services_.empty();
+                                                                            pending_caps_lock_delay_services_.insert(registry_entry_id);
+                                                                            if (start_retry) {
+                                                                              caps_lock_delay_retry_.start([this] {
+                                                                                apply_pending_caps_lock_delay_overrides();
+                                                                              },
+                                                                                                           std::chrono::seconds(3));
+                                                                            }
+                                                                          },
+                                                                          .service_terminated = [this](auto registry_entry_id) {
+                                                                            if (pending_caps_lock_delay_services_.erase(registry_entry_id) != 0 &&
+                                                                                pending_caps_lock_delay_services_.empty()) {
+                                                                              caps_lock_delay_retry_.stop();
+                                                                            }
+                                                                          },
+                                                                          .error_occurred = [](const auto& message, auto kern_return) {
+                                                                            logger::get_logger()->error("hid_event_system_monitor {0} {1}", message, kern_return);
+                                                                          },
+                                                                      });
     if (!caps_lock_delay_monitor_) {
       logger::get_logger()->error("Failed to create caps lock delay monitor");
-      return;
     }
-    caps_lock_delay_subscription_ = caps_lock_delay_monitor_->connect({
-        .service_matched = [this](auto registry_entry_id, const auto& service) {
-          pqrs::osx::iokit_registry_entry entry(service);
-          const auto serial_number = entry.find_string_property(CFSTR("SerialNumber"));
-          if (serial_number != "pqrs.org:Karabiner-DriverKit-VirtualHIDKeyboard") {
-            return;
-          }
-
-          const auto start_retry = pending_caps_lock_delay_services_.empty();
-          pending_caps_lock_delay_services_.insert(registry_entry_id);
-          if (start_retry) {
-            caps_lock_delay_retry_.start([this] {
-              apply_pending_caps_lock_delay_overrides();
-            },
-                                         std::chrono::seconds(3));
-          }
-        },
-        .service_terminated = [this](auto registry_entry_id) {
-          if (pending_caps_lock_delay_services_.erase(registry_entry_id) != 0 &&
-              pending_caps_lock_delay_services_.empty()) {
-            caps_lock_delay_retry_.stop();
-          }
-        },
-        .error_occurred = [](const auto& message, auto kern_return) {
-          logger::get_logger()->error("hid_event_system_monitor {0} {1}", message, kern_return);
-        },
-    });
-    caps_lock_delay_monitor_->async_start();
   }
 
   void apply_pending_caps_lock_delay_overrides() {
@@ -265,7 +263,6 @@ private:
   void stop_caps_lock_delay_monitor() {
     pending_caps_lock_delay_services_.clear();
     caps_lock_delay_retry_.stop();
-    caps_lock_delay_subscription_.reset();
     caps_lock_delay_monitor_.reset();
   }
 
@@ -393,7 +390,6 @@ private:
   keyboard_type configured_keyboard_type_ = pqrs::osx::iokit_keyboard_type::ansi;
   std::optional<keyboard_type> requested_keyboard_type_;
   std::unique_ptr<pqrs::osx::iokit_service_monitor> caps_lock_delay_monitor_;
-  pqrs::signal_slot::scoped_connection caps_lock_delay_subscription_;
   std::unordered_set<pqrs::osx::iokit_registry_entry_id::value_t> pending_caps_lock_delay_services_;
   bool disable_caps_lock_delay_ = false;
   bool caps_lock_delay_restore_pending_ = false;

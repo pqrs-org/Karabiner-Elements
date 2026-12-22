@@ -60,11 +60,7 @@ public:
                                                                                                        krbn::logger::get_logger()->error("{0}: {1}", message, error.to_string());
                                                                                                      },
                                                                                                  });
-      if (hid_manager_) {
-        if (!hid_manager_->async_start()) {
-          krbn::logger::get_logger()->error("Failed to start IOKit HID manager");
-        }
-      } else {
+      if (!hid_manager_) {
         krbn::logger::get_logger()->error("Failed to create IOKit HID manager");
       }
     });

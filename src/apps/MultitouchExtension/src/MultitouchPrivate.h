@@ -28,8 +28,8 @@ typedef struct {
   float zDensity;
 } Finger;
 
-typedef struct CF_BRIDGED_TYPE(id) MTDevice *MTDeviceRef;
-typedef int (*MTContactCallbackFunction)(MTDeviceRef, Finger *, int, double, int);
+typedef struct CF_BRIDGED_TYPE(id) MTDevice* MTDeviceRef;
+typedef int (*MTContactCallbackFunction)(MTDeviceRef, Finger*, int, double, int);
 
 CFMutableArrayRef MTDeviceCreateList(void);
 io_service_t MTDeviceGetService(MTDeviceRef);
