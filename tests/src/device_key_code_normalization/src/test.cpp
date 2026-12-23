@@ -138,6 +138,54 @@ int main() {
                                                      });
   };
 
+  "device Simple Modifications honor a configured USB location"_test = [&] {
+    const auto a = pqrs::hid::usage::keyboard_or_keypad::keyboard_a;
+    const auto b = pqrs::hid::usage::keyboard_or_keypad::keyboard_b;
+    const auto c = pqrs::hid::usage::keyboard_or_keypad::keyboard_c;
+    test_environment environment;
+
+    auto add_keyboard = [&](krbn::device_id id, krbn::location_id location) {
+      auto keyboard = std::make_shared<krbn::device_properties>(
+          krbn::device_properties::initialization_parameters{
+              .device_id = id,
+              .vendor_id = pqrs::hid::vendor_id::value_t(0x1234),
+              .product_id = pqrs::hid::product_id::value_t(0x5678),
+              .location_id = location,
+              .is_keyboard = true,
+              .additional_device_identifier_fields = {"location_id"},
+          });
+      // Device conditions in the Simple Modifications stage use its output queue.
+      environment.output_queue->get_manipulator_environment().insert_device_properties(id, keyboard);
+      return keyboard;
+    };
+
+    auto first = add_keyboard(krbn::device_id(2), krbn::location_id(0x10000));
+    auto second = add_keyboard(krbn::device_id(3), krbn::location_id(0x20000));
+    auto& profile = environment.core_configuration->get_selected_profile();
+    auto scoped = profile.get_device(first->get_device_identifiers())->get_simple_modifications();
+    scoped->push_back_pair();
+    scoped->replace_pair(0, R"({"key_code":"a"})", R"([{"key_code":"b"}])");
+
+    auto model_wide = profile.get_device(environment.device_properties->get_device_identifiers())->get_simple_modifications();
+    model_wide->push_back_pair();
+    model_wide->replace_pair(0, R"({"key_code":"c"})", R"([{"key_code":"b"}])");
+    environment.simple_modifications_manipulator_manager->update(profile);
+
+    uint64_t time_stamp = 1;
+    for (const auto& keyboard : {first, second}) {
+      for (const auto usage : {a, c}) {
+        for (const auto value : {1, 0}) {
+          manipulate(make_entries(keyboard, usage, value, krbn::absolute_time_point(time_stamp++)),
+                     environment.input_queue,
+                     environment.connector,
+                     environment.core_configuration);
+        }
+      }
+    }
+
+    expect(make_usages(*environment.output_queue) == std::vector<pqrs::hid::usage::value_t>{b, b, b, b, a, a, b, b});
+  };
+
   "an active manipulation retains its mapping across a configuration update"_test = [&] {
     test_environment environment;
     auto& profile = environment.core_configuration->get_selected_profile();

@@ -29,7 +29,7 @@ public:
       for (const auto& pair : device->get_simple_modifications()->get_pairs()) {
         try {
           if (auto m = make_manipulator(pair)) {
-            auto c = manipulator::condition_factory::make_device_if_condition(*device);
+            auto c = manipulator::condition_factory::make_device_if_condition(*device, true);
             m->push_back_condition(c);
             manipulator_manager_->push_back_manipulator(m);
           }
