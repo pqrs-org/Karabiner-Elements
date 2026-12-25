@@ -58,19 +58,23 @@ inline pqrs::not_null_shared_ptr_t<conditions::base> make_condition(const nlohma
   }
 }
 
-inline pqrs::not_null_shared_ptr_t<conditions::base> make_device_if_condition(const core_configuration::details::device& device) {
+inline pqrs::not_null_shared_ptr_t<conditions::base> make_device_if_condition(const core_configuration::details::device& device,
+                                                                              bool match_configured_location = false) {
+  const auto& identifiers = device.get_identifiers();
+  nlohmann::json definition = {
+      {"vendor_id", type_safe::get(identifiers.get_vendor_id())},
+      {"product_id", type_safe::get(identifiers.get_product_id())},
+      {"is_keyboard", identifiers.get_is_keyboard()},
+      {"is_pointing_device", identifiers.get_is_pointing_device()},
+      // Skip is_touch_bar in order to override by is_keyboard.
+  };
+  // An omitted location keeps model-wide matching across USB ports.
+  if (match_configured_location && identifiers.get_location_id() != location_id(0)) {
+    definition["location_id"] = type_safe::get(identifiers.get_location_id());
+  }
   nlohmann::json json;
   json["type"] = "device_if";
-  json["identifiers"] = nlohmann::json::array({
-      nlohmann::json::object({
-          {"vendor_id", type_safe::get(device.get_identifiers().get_vendor_id())},
-          {"product_id", type_safe::get(device.get_identifiers().get_product_id())},
-          {"is_keyboard", device.get_identifiers().get_is_keyboard()},
-          {"is_pointing_device", device.get_identifiers().get_is_pointing_device()},
-          // Skip location_id because it changes according to the location of the connected USB port.
-          // Skip is_touch_bar in order to override by is_keyboard.
-      }),
-  });
+  json["identifiers"] = nlohmann::json::array({definition});
   return std::make_shared<conditions::device>(json);
 }
 
