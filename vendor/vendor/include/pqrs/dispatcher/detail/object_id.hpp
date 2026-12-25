@@ -75,16 +75,22 @@ private:
 
   private:
     static std::mutex& mutex() noexcept {
-      static std::mutex mutex;
-      return mutex;
+      // Process-lifetime bookkeeping: IDs can be released, or accepted peers
+      // can still allocate IDs, while global owners are being destroyed.
+      static auto* const mutex = new std::mutex;
+      return *mutex;
     }
 
     static std::unordered_set<uint64_t>& set() {
-      static std::unordered_set<uint64_t> set;
-      return set;
+      // Process-lifetime bookkeeping: IDs can be released, or accepted peers
+      // can still allocate IDs, while global owners are being destroyed.
+      static auto* const set = new std::unordered_set<uint64_t>;
+      return *set;
     }
 
     static uint64_t& last_value() noexcept {
+      // Constant-initialized scalar with no destructor; it remains usable
+      // during global destruction without heap allocation.
       static uint64_t value = 0;
       return value;
     }
