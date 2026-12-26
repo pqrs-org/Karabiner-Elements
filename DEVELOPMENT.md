@@ -201,7 +201,7 @@ Thus, `IOHIDPostEvent` will be ignored in accessibility functions and mouse even
 We can get hid reports from devices via `IOHIDDeviceRegisterInputReportCallback`.
 The hid report contains a list of pressed keys, so it seems suitable information to observe.
 
-But `Karabiner-Core-Service` does not use it in order to reduce the device dependancy.
+But `Karabiner-Core-Service` does not use it in order to reduce the device dependency.
 
 ### The limitation of device reports
 

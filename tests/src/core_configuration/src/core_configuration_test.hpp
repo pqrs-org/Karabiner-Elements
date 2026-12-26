@@ -514,7 +514,7 @@ void run_core_configuration_test() {
       expect(expected["machine_specific"] == json["machine_specific"]);
     }
 
-    // from emtpy json
+    // from empty json
     {
       krbn::core_configuration::core_configuration configuration("",
                                                                  geteuid(),
