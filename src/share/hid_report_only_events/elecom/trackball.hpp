@@ -1,8 +1,8 @@
 #pragma once
 
-// Some ELECOM trackballs drive buttons in bits which their HID report descriptor
-// declares as constant padding. macOS creates no IOHIDElement for those bits, so they
-// have to be recovered from the raw input report.
+// Some ELECOM trackballs drive buttons in padding or in bits with no corresponding
+// button usage. macOS creates no IOHIDElement for those buttons, so they have to
+// be recovered from the raw input report.
 
 #include "hid_report_only_events/report_handler.hpp"
 #include "types/device_identifiers.hpp"
@@ -72,6 +72,7 @@ namespace details {
           product_id == pqrs::hid::product_id::value_t(0x010c) ||                // M-HT1URBK HUGE Optical TrackBall
           product_id == pqrs::hid::product_id::value_t(0x010d) ||                // M-HT1DRBK HUGE Wireless Optical TrackBall
           product_id == pqrs::hid::product_id::value_t(0x011c) ||                // M-HT1DRBK HUGE Wireless Optical TrackBall (new)
+          product_id == pqrs::hid::product_id::value_t(0x018e) ||                // M-XT4DR EX-G Wireless TrackBall
           product_id == pqrs::hid::product_id::value_t(0x01aa) ||                // M-HT1MRBK HUGE PLUS TrackBall
           product_id == pqrs::hid::product_id::value_t(0x01ab) ||                // M-HT1MRBK HUGE PLUS TrackBall
           product_id == pqrs::hid::product_id::value_t(0x01ac));                 // M-HT1MRBK HUGE PLUS TrackBall
@@ -94,20 +95,20 @@ namespace details {
 
   const auto& fields = parse_result->get_descriptor().get_report_fields();
   using flag = pqrs::hid::report_descriptor::report_field_flag;
+  const bool is_xt4dr = identifiers.get_product_id() == pqrs::hid::product_id::value_t(0x018e);
 
   for (size_t i = 0; i + 1 < fields.size(); ++i) {
     const auto& buttons = fields[i];
     const auto& padding = fields[i + 1];
 
-    // The normal button field declares buttons 1-5. The affected firmware drives
-    // additional buttons in the otherwise unused padding bits immediately after it.
+    // Both layouts declare usages for buttons 1-5 only.
     if (buttons.get_report_type() != pqrs::hid::report_descriptor::report_type::input ||
         buttons.has_flag(flag::constant) ||
         !buttons.has_flag(flag::variable) ||
         buttons.has_flag(flag::relative) ||
         buttons.get_usage_page() != pqrs::hid::usage_page::button ||
         buttons.get_size_bits() != 1 ||
-        buttons.get_count() != 5 ||
+        buttons.get_count() != (is_xt4dr ? 8u : 5u) ||
         buttons.get_logical_minimum() != 0 ||
         buttons.get_logical_maximum() != 1 ||
         !buttons.get_usage_minimum() ||
@@ -124,7 +125,7 @@ namespace details {
     if (padding.get_report_type() != buttons.get_report_type() ||
         padding.get_report_id() != buttons.get_report_id() ||
         !padding.has_flag(flag::constant) ||
-        padding.get_bit_offset() != buttons.get_bit_offset() + 5 ||
+        padding.get_bit_offset() != buttons.get_bit_offset() + buttons.get_count() ||
         !padding.get_usages().empty() ||
         !padding.get_usage_sets().empty() ||
         padding.get_usage_minimum() ||
@@ -134,6 +135,26 @@ namespace details {
     }
 
     auto report_id = type_safe::get(buttons.get_report_id());
+    if (is_xt4dr) {
+      // EX-G sends eight data bits followed by a zero-width constant field.
+      // Only bit 5 of the first payload byte is an additional physical button.
+      if (report_id != 1 ||
+          buttons.get_bit_offset() != 0 ||
+          !buttons.get_usages().empty() ||
+          !buttons.get_usage_sets().empty() ||
+          padding.get_size_bits() != 0 ||
+          padding.get_count() != 1) {
+        continue;
+      }
+
+      return configuration{
+          .report_id = 1,
+          .buttons_bit_offset = 8 + 5, // Leading report ID byte, then five standard buttons.
+          .button_count = 1,
+          .first_button = 6,
+      };
+    }
+
     auto padding_size_bits = static_cast<uint64_t>(padding.get_size_bits());
     auto padding_count = static_cast<uint64_t>(padding.get_count());
     if (padding_count != 0 &&
