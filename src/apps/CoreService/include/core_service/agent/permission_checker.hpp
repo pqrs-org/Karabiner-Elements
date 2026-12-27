@@ -3,6 +3,7 @@
 #include "constants.hpp"
 #include "filesystem_utility.hpp"
 #include "logger.hpp"
+#include "permission_check_retry.hpp"
 #include "process_lifecycle_manager.hpp"
 #include "types/core_service_permission_check_result.hpp"
 #include <IOKit/hidsystem/IOHIDLib.h>
@@ -37,13 +38,18 @@ public:
   void async_set_on_console(std::optional<bool> value) {
     enqueue_to_dispatcher([this, value] {
       on_console_ = value;
+      retry_.reset();
       check_permissions();
     });
   }
 
   void enqueue_check_permissions(std::chrono::milliseconds delay = std::chrono::milliseconds(0)) {
     check_permissions_task_.debounce_after(
-        [this] {
+        [this, delay] {
+          // A daemon reconnect or an explicit refresh starts a new fast polling period.
+          if (delay == std::chrono::milliseconds::zero()) {
+            retry_.reset();
+          }
           check_permissions();
         },
         delay);
@@ -92,7 +98,9 @@ private:
 
     if (!result->required_permissions_granted()) {
       restart_required_after_permissions_granted_ = true;
-      enqueue_check_permissions(std::chrono::seconds(1));
+      enqueue_check_permissions(retry_.next_delay(last_bundle_permission_check_result_,
+                                                  *result,
+                                                  std::chrono::steady_clock::now()));
     }
 
     last_bundle_permission_check_result_ = *result;
@@ -167,6 +175,7 @@ private:
 
   std::optional<bool> on_console_;
   std::optional<core_service_permission_check_result> last_bundle_permission_check_result_;
+  permission_check_retry retry_;
   bool restart_required_after_permissions_granted_ = false;
 
   // Construct after potentially throwing members; destruction requires detach.
